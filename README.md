@@ -190,13 +190,24 @@ depends on.
 
 [`examples/tasks-quickstart-jetty-jersey/`](examples/tasks-quickstart-jetty-jersey/) enables
 `withAppbaseCoreServlets()` (Core's real, live management endpoints) alongside its own live
-`TasksResource`, and serves one combined OpenAPI document covering both -- real, not fabricated: a
-real headless-Chrome screenshot of that running service's Swagger UI, tagged by category and laid
-out as a wrapping multi-column grid so every category's real endpoint rows (method + path) are
-visible, not just its name: the example's own Tasks endpoints, plus Core's full real REST surface
-(Configuration, Core, Exception, JMX, Log, Mediator, Metrics, Service Registry, Status):
+`TasksResource`, and serves one combined OpenAPI document covering both -- real, not fabricated:
+real headless-Chrome screenshots of that running service's Swagger UI, one per category so every
+category's real endpoint rows (method + path) are visible, not pre-composited into one image: the
+example's own Tasks endpoints, plus Core's full real REST surface (Configuration, Core, Exception,
+JMX, Log, Mediator, Metrics, Service Registry, Status).
 
-![Swagger UI: Tasks Quickstart (Jetty/Jersey) alongside every Appbase Core REST endpoint category](docs/images/examples-swagger/tasks-quickstart-jetty-jersey-swagger.png)
+<div style="display:flex;flex-wrap:wrap;gap:16px;">
+  <img alt="Swagger UI: Tasks category" src="docs/images/examples-swagger/tasks-quickstart-jetty-jersey-swagger-tasks.png" width="420">
+  <img alt="Swagger UI: Configuration category" src="docs/images/examples-swagger/tasks-quickstart-jetty-jersey-swagger-configuration.png" width="420">
+  <img alt="Swagger UI: Core category" src="docs/images/examples-swagger/tasks-quickstart-jetty-jersey-swagger-core.png" width="420">
+  <img alt="Swagger UI: Exception category" src="docs/images/examples-swagger/tasks-quickstart-jetty-jersey-swagger-exception.png" width="420">
+  <img alt="Swagger UI: JMX category" src="docs/images/examples-swagger/tasks-quickstart-jetty-jersey-swagger-jmx.png" width="420">
+  <img alt="Swagger UI: Log category" src="docs/images/examples-swagger/tasks-quickstart-jetty-jersey-swagger-log.png" width="420">
+  <img alt="Swagger UI: Mediator category" src="docs/images/examples-swagger/tasks-quickstart-jetty-jersey-swagger-mediator.png" width="420">
+  <img alt="Swagger UI: Metrics category" src="docs/images/examples-swagger/tasks-quickstart-jetty-jersey-swagger-metrics.png" width="420">
+  <img alt="Swagger UI: Service Registry category" src="docs/images/examples-swagger/tasks-quickstart-jetty-jersey-swagger-service-registry.png" width="420">
+  <img alt="Swagger UI: Status category" src="docs/images/examples-swagger/tasks-quickstart-jetty-jersey-swagger-status.png" width="420">
+</div>
 
 ### Reactor Netty example
 

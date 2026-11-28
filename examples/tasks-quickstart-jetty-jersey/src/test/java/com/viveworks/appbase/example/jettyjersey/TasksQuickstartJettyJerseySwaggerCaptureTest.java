@@ -73,30 +73,6 @@ class TasksQuickstartJettyJerseySwaggerCaptureTest {
               <meta charset="UTF-8">
               <title>Appbase Core + Tasks Quickstart (Jetty/Jersey)</title>
               <link rel="stylesheet" href="swagger-ui.css">
-              <style>
-                /* Lays Swagger UI's per-category sections out as a wrapping multi-column grid
-                   instead of one tall single-column scroll, so every category's real endpoint
-                   rows are visible in one reasonably-sized screenshot. Targets the real DOM
-                   structure confirmed via --dump-dom against this same page: each category
-                   renders as <span><div class="opblock-tag-section">...</div></span>, and every
-                   one of those <span> siblings lives directly inside .block-desktop's child div.
-                   Deliberately does not touch Swagger UI's own row/path styling (e.g.
-                   .opblock-summary-path) -- overriding its internal flex layout there broke the
-                   row rendering (description text collapsed to an unreadable sliver); the default
-                   single-line ellipsis truncation for very long paths is an acceptable trade-off
-                   for keeping every row's real layout intact. */
-                .wrapper .block-desktop > div {
-                  display: flex !important;
-                  flex-wrap: wrap !important;
-                  align-items: flex-start !important;
-                  gap: 16px !important;
-                }
-                .wrapper .block-desktop > div > span {
-                  display: block !important;
-                  width: 620px;
-                  max-width: 100%;
-                }
-              </style>
             </head>
             <body>
               <div id="swagger-ui"></div>
@@ -109,7 +85,44 @@ class TasksQuickstartJettyJerseySwaggerCaptureTest {
                     presets: [SwaggerUIBundle.presets.apis],
                     layout: "BaseLayout",
                     docExpansion: "list",
-                    defaultModelsExpandDepth: -1
+                    defaultModelsExpandDepth: -1,
+                    onComplete: function () {
+                      // ?measure=1 (read via --dump-dom, a real screenshot is captured separately
+                      // against the same plain, unfiltered render): once all 10 known categories
+                      // are in the DOM, records each one's real on-page pixel bounds in a <pre>
+                      // element so an external process can crop one real screenshot of the whole
+                      // page into 10 separate per-category images -- more robust than trying to
+                      // hide categories via JS before a screenshot, which raced Chrome's own
+                      // --screenshot capture timing (confirmed directly: the exact same hide logic
+                      // was provably correct under --dump-dom but still showed unfiltered content
+                      // under --screenshot against the same page and timing flags).
+                      if (new URLSearchParams(window.location.search).get("measure")) {
+                        var deadline = Date.now() + 5000;
+                        var poll = function () {
+                          var sections = document.querySelectorAll(".opblock-tag-section");
+                          if (sections.length >= 10 || Date.now() > deadline) {
+                            var results = {};
+                            sections.forEach(function (section) {
+                              var heading = section.querySelector("h3.opblock-tag");
+                              var tag = heading ? heading.getAttribute("data-tag") : null;
+                              var wrapper = section.closest("span") || section;
+                              var rect = wrapper.getBoundingClientRect();
+                              results[tag] = [
+                                Math.round(rect.top + window.scrollY),
+                                Math.round(rect.bottom + window.scrollY)
+                              ];
+                            });
+                            var pre = document.createElement("pre");
+                            pre.id = "measurements";
+                            pre.textContent = JSON.stringify(results);
+                            document.body.appendChild(pre);
+                          } else {
+                            setTimeout(poll, 100);
+                          }
+                        };
+                        poll();
+                      }
+                    }
                   });
                 };
               </script>
