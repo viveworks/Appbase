@@ -87,7 +87,7 @@ public class JpaExceptionStoreTest {
 
     private void runTests(final JpaExceptionStore jpaExceptionStore) throws Exception {
         final long timestamp1 = System.currentTimeMillis();
-        final ExceptionMessage exceptionMessage1 = CoreTestFixtures.getExceptionMessage();
+        final ExceptionMessage exceptionMessage1 = CoreTestFixtures.getExceptionMessage(timestamp1);
         jpaExceptionStore.writeExceptionMessage(exceptionMessage1);
 
 
@@ -111,14 +111,22 @@ public class JpaExceptionStoreTest {
         Assertions.assertNotNull(exceptionMessageDetails0);
         Assertions.assertEquals(exceptionMessageDetails1, exceptionMessageDetails0);
 
-        final long timestamp2 = System.currentTimeMillis();
-        final ExceptionMessage exceptionMessage2 = CoreTestFixtures.getExceptionMessage();
+        // Deterministic, strictly-increasing timestamps rather than fresh System.currentTimeMillis()
+        // reads: the range queries below use a half-open interval with an EXCLUSIVE upper bound, so a
+        // fresh clock read that happens to land in the same millisecond as the message it is meant to
+        // be strictly after (easily possible under millisecond clock granularity, especially on a
+        // loaded CI runner) silently excludes that message instead of racing. This is not a
+        // thread-safety gap in JpaExceptionStore itself -- writeExceptionMessage and
+        // asyncWriteExceptionMessage(...).get() already complete synchronously before the next line
+        // runs; the bug was the test relying on the ambient clock to produce a strictly later tick.
+        final long timestamp2 = timestamp1 + 1;
+        final ExceptionMessage exceptionMessage2 = CoreTestFixtures.getExceptionMessage(timestamp2);
         exceptionMessage2.setThrowable(new NullPointerException());
         final Void writeResult2 = jpaExceptionStore
                 .asyncWriteExceptionMessage(exceptionMessage2)
                 .get();
         Assertions.assertNull(writeResult2);
-        final long timestamp3 = System.currentTimeMillis();
+        final long timestamp3 = timestamp2 + 1;
         final Collection<ExceptionMessageDetails> exceptionMessageDetailsByTimestamps1 = jpaExceptionStore
                 .asyncReadAllExceptionMessageDetailsByTimestamps(timestamp1, timestamp2)
                 .get();
