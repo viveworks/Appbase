@@ -191,10 +191,10 @@ depends on.
 [`examples/tasks-quickstart-jetty-jersey/`](examples/tasks-quickstart-jetty-jersey/) enables
 `withAppbaseCoreServlets()` (Core's real, live management endpoints) alongside its own live
 `TasksResource`, and serves one combined OpenAPI document covering both -- real, not fabricated: a
-real headless-Chrome screenshot of that running service's Swagger UI, tagged by category so every
-endpoint group is visible in one view: the example's own Tasks endpoints, plus Core's full real
-REST surface (Configuration, Core, Exception, JMX, Log, Mediator, Metrics, Service Registry,
-Status):
+real headless-Chrome screenshot of that running service's Swagger UI, tagged by category and laid
+out as a wrapping multi-column grid so every category's real endpoint rows (method + path) are
+visible, not just its name: the example's own Tasks endpoints, plus Core's full real REST surface
+(Configuration, Core, Exception, JMX, Log, Mediator, Metrics, Service Registry, Status):
 
 ![Swagger UI: Tasks Quickstart (Jetty/Jersey) alongside every Appbase Core REST endpoint category](docs/images/examples-swagger/tasks-quickstart-jetty-jersey-swagger.png)
 

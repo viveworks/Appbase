@@ -73,6 +73,30 @@ class TasksQuickstartJettyJerseySwaggerCaptureTest {
               <meta charset="UTF-8">
               <title>Appbase Core + Tasks Quickstart (Jetty/Jersey)</title>
               <link rel="stylesheet" href="swagger-ui.css">
+              <style>
+                /* Lays Swagger UI's per-category sections out as a wrapping multi-column grid
+                   instead of one tall single-column scroll, so every category's real endpoint
+                   rows are visible in one reasonably-sized screenshot. Targets the real DOM
+                   structure confirmed via --dump-dom against this same page: each category
+                   renders as <span><div class="opblock-tag-section">...</div></span>, and every
+                   one of those <span> siblings lives directly inside .block-desktop's child div.
+                   Deliberately does not touch Swagger UI's own row/path styling (e.g.
+                   .opblock-summary-path) -- overriding its internal flex layout there broke the
+                   row rendering (description text collapsed to an unreadable sliver); the default
+                   single-line ellipsis truncation for very long paths is an acceptable trade-off
+                   for keeping every row's real layout intact. */
+                .wrapper .block-desktop > div {
+                  display: flex !important;
+                  flex-wrap: wrap !important;
+                  align-items: flex-start !important;
+                  gap: 16px !important;
+                }
+                .wrapper .block-desktop > div > span {
+                  display: block !important;
+                  width: 620px;
+                  max-width: 100%;
+                }
+              </style>
             </head>
             <body>
               <div id="swagger-ui"></div>
@@ -84,7 +108,8 @@ class TasksQuickstartJettyJerseySwaggerCaptureTest {
                     dom_id: "#swagger-ui",
                     presets: [SwaggerUIBundle.presets.apis],
                     layout: "BaseLayout",
-                    docExpansion: "none"
+                    docExpansion: "list",
+                    defaultModelsExpandDepth: -1
                   });
                 };
               </script>
