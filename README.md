@@ -11,14 +11,22 @@
 adapters, application services, and a choice of embedded server, assembled from one or more YAML
 configurations.**
 
-**Contents:** [What is Appbase](#what-is-appbase) · [Capabilities](#capabilities) ·
-[Release 1 support](#release-1-support) · [Quick start](#quick-start)
-([Reactor Netty example](#1-reactor-netty-embedded-jpa--h2),
-[Jetty + Jersey example](#2-embedded-jetty--jersey-embedded-jpa--h2)) ·
-[Swagger UI](#swagger-ui) ([Reactor Netty](#reactor-netty-example),
-[Jetty + Jersey](#jetty--jersey-example)) · [Documentation](#documentation) ·
-[Artifacts](#artifacts) · [Appbase Core REST Endpoints](#appbase-core-rest-endpoints) ·
-[What comes next](#what-comes-next) · [License](#license)
+**Contents:**
+
+- [What is Appbase](#what-is-appbase)
+- [Capabilities](#capabilities)
+- [Release 1 support](#release-1-support)
+- [Quick start](#quick-start)
+  - [Reactor Netty example](#1-reactor-netty-embedded-jpa--h2)
+  - [Jetty + Jersey example](#2-embedded-jetty--jersey-embedded-jpa--h2)
+- [Swagger UI](#swagger-ui)
+  - [Reactor Netty](#reactor-netty-example)
+  - [Jetty + Jersey](#jetty--jersey-example)
+- [Documentation](#documentation)
+- [Artifacts](#artifacts)
+- [Appbase Core REST Endpoints](#appbase-core-rest-endpoints)
+- [What comes next](#what-comes-next)
+- [License](#license)
 
 ## What is Appbase
 
@@ -98,8 +106,7 @@ service stack a YAML configuration assembles. A real YAML-configured service, ge
 configuration wizard, is demonstrated end to end by `appbase-stacktest` (see
 [Configuration reference](docs/Configuration-Reference.md)).
 
-<details>
-<summary>How this example builds and starts the server (click to show)</summary>
+Start the server using the route registry and the Reactor Netty web server configuration:
 
 ```java
 final AppbaseRouteRegistry registry = new AppbaseRouteRegistry();
@@ -112,8 +119,6 @@ final ReactorNettyAppbaseWebServer server = new ReactorNettyAppbaseWebServer(
         new ObjectMapper());
 server.start();
 ```
-
-</details>
 
 ### 2. Embedded Jetty + Jersey (embedded JPA + H2)
 
@@ -137,8 +142,8 @@ public Response create(final Map<String, Object> request) {
 
 Like the Reactor Netty example, this is configured programmatically, not from a YAML file.
 
-<details>
-<summary>How this example builds and starts the server (click to show)</summary>
+Start the server using the core services, the Jersey resource config, and the embedded Jetty
+container:
 
 ```java
 final AppbaseCoreServices coreServices = AppbaseCoreServices.builder().from(coreConfig).build();
@@ -158,8 +163,6 @@ server.start();
 
 `coreConfig` builds the nine mandatory core-service sub-configurations (see the file linked above
 for the full, real listing).
-
-</details>
 
 > **NOTE:** The servlet bootstraps use Jersey 3.1.11, whose embedded ASM supports
 > `ResourceConfig.packages(...)` scanning on JDK 25.
