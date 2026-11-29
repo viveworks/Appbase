@@ -193,3 +193,7 @@ docs/superpowers/sdd/*-fix-report.md
 appbase-config-wizard/test/web/playwright-report/
 # Host-downloaded Druid distributions are verified build inputs, not source artifacts.
 appbase-java/appbase-client/appbase-client-druid/infra/docker/druid/.druid-dist/
+
+# flatten-maven-plugin's generated output (release-profile only) -- re-derived from each module's
+# real pom.xml plus inherited parent metadata every release run, never hand-edited.
+**/.flattened-pom.xml
