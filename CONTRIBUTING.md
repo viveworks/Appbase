@@ -29,6 +29,7 @@ outside contributors do not need the private maintainer lineage convention:
 ```sh
 git clone https://github.com/<your-account>/Appbase.git
 cd Appbase
+git config core.hooksPath .githooks   # once per clone: auto-signs off your commits (see below)
 git remote add upstream https://github.com/viveworks/Appbase.git
 git fetch upstream develop
 git switch -c issue-1234-my-change upstream/develop
@@ -82,7 +83,13 @@ These provenance and dependency obligations are additional to the commit sign-of
 
 Appbase uses the [Developer Certificate of Origin 1.1](https://developercertificate.org/).
 The sign-off certifies your right to submit the contribution under the project's licence.
-Use your own real name and email, matching the commit author; never sign for someone else:
+Use your own real name and email, matching the commit author; never sign for someone else.
+
+If you ran `git config core.hooksPath .githooks` when you cloned (see [Get the
+source](#get-the-source)), every commit is signed off for you automatically — the
+`.githooks/prepare-commit-msg` hook appends the trailer from your own configured `user.name`/
+`user.email` unless one is already present (a manual `--signoff` or an amend/rebase replaying an
+already-signed message), so it is never doubled. Otherwise, sign off by hand:
 
 ```sh
 git config user.name "Your Name"
@@ -130,7 +137,7 @@ Release publication is a separate maintainer decision, not automatic on PR merge
 | Module build misses something | Use a repository path with `--modules`; see `./build.sh --help`. Run unnarrowed `compile` before the PR. |
 | Docker-backed tests do not run | They are opt-in. Check Docker and the backend, then use the flag listed by `./build.sh --help`. Skipped is not passed. |
 | Wizard frontend is absent | Ordinary Java builds skip Flutter. Use `--wizard-frontend` only with the UI toolchain installed. |
-| DCO check fails | Inspect each author and sign-off with `scripts/ci/check-signoff.sh --base upstream/develop --head HEAD`; correct your own commits and push the updated branch. |
+| DCO check fails | Automatic once `git config core.hooksPath .githooks` is set for this clone (see [Sign off every commit](#sign-off-every-commit)); it only fires on *new* commits, so pre-existing unsigned ones still need `git rebase --signoff upstream/develop` or `git commit --amend --signoff`. Inspect with `scripts/ci/check-signoff.sh --base upstream/develop --head HEAD`, then push the updated branch. |
 | CI differs from local | Compare the PR head SHA, JDK, command, and flags with `.github/workflows/pr.yml`; share the failing log with secrets redacted. |
 
 For ordinary questions, open or comment on a public issue with the smallest useful

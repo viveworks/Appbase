@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+#
+# prepare-commit-msg — append a DCO Signed-off-by: trailer using the committer's own resolved git
+# identity, so every local commit satisfies scripts/ci/check-signoff.sh without a separate manual
+# step. Enable once per clone: git config core.hooksPath .githooks (see CONTRIBUTING.md).
+#
+# Idempotent: does nothing if a Signed-off-by: trailer is already present (e.g. from a manual
+# `git commit -s`, or on an amend/rebase replaying an already-signed message) — git interpret-
+# trailers' own --if-exists doNothing checks by trailer key, not by exact text.
+#
+# Never hardcodes a name or email — it reads whatever identity is actually configured
+# (git var GIT_AUTHOR_IDENT), so it produces a trailer that matches THIS commit's real author,
+# which is exactly what check-signoff.sh's author-match rule requires.
+
+set -euo pipefail
+
+MSG_FILE="$1"
+
+# GIT_AUTHOR_IDENT is "Name <email> <timestamp> <tz>"; strip the trailing timestamp/tz to get
+# "Name <email>" without ever typing a name or address ourselves.
+ident="$(git var GIT_AUTHOR_IDENT)"
+trailer_ident="$(printf '%s\n' "$ident" | sed -E 's/ [0-9]+ [+-][0-9]{4}$//')"
+
+# git interpret-trailers understands the real message body vs. the auto-generated "# Please
+# enter..." comment block, and places the trailer at the end of the real content rather than
+# after the comments — the same placement `git commit --signoff` itself produces.
+git interpret-trailers \
+  --if-exists doNothing \
+  --trailer "Signed-off-by: ${trailer_ident}" \
+  --in-place "$MSG_FILE"
