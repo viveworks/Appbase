@@ -5,14 +5,14 @@
   "package_classification": {
     "explicit": 14,
     "package_rule": "owner-approved rule-based default recorded on 2026-09-27",
-    "rule": 263
+    "rule": 264
   },
   "schema": 1,
   "summary": {
     "deferred-unsupported": 5,
     "generated-only": 1,
-    "internal-implementation": 8,
-    "supported-public": 42
+    "internal-implementation": 9,
+    "supported-public": 43
   },
   "artifacts": [
    {
@@ -34,6 +34,50 @@
     "reactor_profile": null,
     "support": "internal-implementation",
     "type": "maven-pom",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-ai",
+    "backend": null,
+    "doc_issue": 3069,
+    "docs_destination": null,
+    "entry_points": null,
+    "evidence": "aggregator (packaging=pom); per appbase-bom/pom.xml it 'produces no artifact of its own and is not a consumable dependency'.",
+    "exported_by_bom": false,
+    "family": "build",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-ai",
+    "limitations": null,
+    "module_group": "ai",
+    "module_path": "appbase-java/appbase-ai",
+    "owning_module": "appbase-java/appbase-ai",
+    "packages": [],
+    "reactor_profile": null,
+    "support": "internal-implementation",
+    "type": "maven-pom",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-ai-core",
+    "backend": "None of its own; a reactive contract provider leaves (`appbase-ai-openai`, `appbase-ai-anthropic`, N04) implement against",
+    "doc_issue": 3069,
+    "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
+    "entry_points": ["`ChatModel`, `ChatRequest`, `ChatResponse`, `ChatChunk`, `ChatMessage`, `ChatRole`, `TokenUsage`, `FinishReason`, `ChatModelCapabilities`, `ChatCapability`, `ChatLimits`, `ChatValidationException`, `ChatProviderException`, `ChatErrorCode`, `RetryDirective`, `RetryDisposition`, and the `com.viveworks.appbase.ai.testing` shared provider-conformance kit"],
+    "evidence": "Release 2.0.0, Phase-01 epic P01-E01 (navaneeth-mysore/Appbase#3069), accepted Spec+Plan navaneeth-mysore/Appbase#3079: the provider-neutral ChatModel SPI is the published contract later AI epics and provider leaves build against (test: com.viveworks.appbase.ai.ChatModelApiTest#publicApiUsesOnlyReactiveReturnTypes asserts the public surface is reactive-only and reflectively enumerated).",
+    "exported_by_bom": true,
+    "family": "ai",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-ai-core",
+    "limitations": "This task (N01) ships only the neutral models, SPI, and module-boundary tests. Budget authorization (N02), redaction/telemetry (N03), and the provider leaves themselves (N04) land in later tasks of the same epic -- this artifact alone is not yet a usable end-to-end chat client.",
+    "module_group": "ai",
+    "module_path": "appbase-java/appbase-ai/appbase-ai-core",
+    "owning_module": "appbase-java/appbase-ai/appbase-ai-core",
+    "packages": [
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai", "public_members": 16, "public_type_count": 15, "public_types": ["ChatCapability", "ChatChunk", "ChatErrorCode", "ChatMessage", "ChatModel", "ChatModelCapabilities", "ChatProviderException", "ChatRequest", "ChatResponse", "ChatRole", "ChatValidationException", "FinishReason", "RetryDirective", "RetryDisposition", "TokenUsage"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "supported-public",
+    "type": "maven-jar",
     "version": "2.0.0-SNAPSHOT"
    },
    {
