@@ -269,6 +269,7 @@ Published to Maven Central; the latest released version is 1.0.0.
 | `com.viveworks.appbase:appbase-client-zookeeper` | client |
 | `com.viveworks.appbase:appbase-config-wizard` | tool |
 | `com.viveworks.appbase:appbase-core` | core |
+| `com.viveworks.appbase:appbase-security-kms-core` | security |
 | `com.viveworks.appbase:appbase-service-core` | service |
 | `com.viveworks.appbase:appbase-service-supportmessage` | service |
 | `com.viveworks.appbase:appbase-service-user` | service |

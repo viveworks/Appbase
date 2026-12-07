@@ -5,14 +5,14 @@
   "package_classification": {
     "explicit": 14,
     "package_rule": "owner-approved rule-based default recorded on 2026-09-27",
-    "rule": 263
+    "rule": 264
   },
   "schema": 1,
   "summary": {
     "deferred-unsupported": 5,
     "generated-only": 1,
-    "internal-implementation": 8,
-    "supported-public": 42
+    "internal-implementation": 9,
+    "supported-public": 43
   },
   "artifacts": [
    {
@@ -1024,6 +1024,50 @@
     "support": "internal-implementation",
     "type": "maven-pom",
     "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-security",
+    "backend": null,
+    "doc_issue": 3096,
+    "docs_destination": null,
+    "entry_points": null,
+    "evidence": "aggregator (packaging=pom); per appbase-bom/pom.xml it 'produces no artifact of its own and is not a consumable dependency'.",
+    "exported_by_bom": false,
+    "family": "build",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-security",
+    "limitations": null,
+    "module_group": "security",
+    "module_path": "appbase-java/appbase-security",
+    "owning_module": "appbase-java/appbase-security",
+    "packages": [],
+    "reactor_profile": null,
+    "support": "internal-implementation",
+    "type": "maven-pom",
+    "version": "1.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-security-kms-core",
+    "backend": "None of its own; managed-KMS provider leaves implement the reactive SPI",
+    "doc_issue": 3096,
+    "docs_destination": "`appbase-java/appbase-security/appbase-security-kms-core/README.md`; Javadoc is not published yet (internal work item 1400)",
+    "entry_points": ["`KmsProvider`, portable key aliases/references/versions, request/result records for encryption, envelope data keys, signatures and rotation, `DestroyableSecret`, `KmsException`, `KmsErrorCode`, and the shared test-JAR provider conformance kit"],
+    "evidence": "Release 2.0.0, Phase-06 epic P06-E03 (navaneeth-mysore/Appbase#3096), accepted Spec+Plan navaneeth-mysore/Appbase#3231: the provider-neutral reactive KMS SPI and shared conformance kit are the published contracts used by managed-KMS provider leaves (test: com.viveworks.appbase.security.kms.KmsCoreAcceptanceTest and KmsProviderContract exercise the public safety and reactive behavior).",
+    "exported_by_bom": true,
+    "family": "security",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-security-kms-core",
+    "limitations": "N01 establishes only the provider-neutral core and test harness. Cryptographic semantics (N02), AWS/GCP/Azure leaves (N03), credential/audit integration (N04), and end-to-end documentation/evidence (N05) remain later tasks of the same epic and consolidate into its one implementation PR.",
+    "module_group": "security",
+    "module_path": "appbase-java/appbase-security/appbase-security-kms-core",
+    "owning_module": "appbase-java/appbase-security/appbase-security-kms-core",
+    "packages": [
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.security.kms", "public_members": 36, "public_type_count": 22, "public_types": ["AuthenticatedContext", "DataKeyRequest", "DataKeyResult", "DecryptRequest", "DecryptResult", "DestroyableSecret", "EncryptRequest", "EncryptResult", "KeyAlias", "KeyPurpose", "KeyReference", "KeyVersion", "KmsAlgorithm", "KmsErrorCode", "KmsException", "KmsProvider", "RotationRequest", "RotationResult", "SignRequest", "SignatureResult", "VerificationResult", "VerifyRequest"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "supported-public",
+    "type": "maven-jar",
+    "version": "1.0.0-SNAPSHOT"
    },
    {
     "artifact_id": "appbase-service",

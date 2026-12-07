@@ -54,6 +54,11 @@
       "prefix": "appbase-stacktest",
       "group": "stacktest",
       "issue": null
+    },
+    {
+      "prefix": "appbase-java/appbase-security",
+      "group": "security",
+      "issue": 3096
     }
   ],
   "artifacts": {
@@ -589,6 +594,22 @@
       "support": "generated-only",
       "docs_destination": "dartdoc (internal work item 1406)",
       "evidence": "publish_to: none (appbase-config-wizard/frontend/pubspec.yaml); built into and shipped only inside the appbase-config-wizard jar."
+    },
+    "com.viveworks.appbase:appbase-security": {
+      "family": "build",
+      "support": "internal-implementation",
+      "evidence": "aggregator (packaging=pom); per appbase-bom/pom.xml it 'produces no artifact of its own and is not a consumable dependency'."
+    },
+    "com.viveworks.appbase:appbase-security-kms-core": {
+      "family": "security",
+      "support": "supported-public",
+      "evidence": "Release 2.0.0, Phase-06 epic P06-E03 (navaneeth-mysore/Appbase#3096), accepted Spec+Plan navaneeth-mysore/Appbase#3231: the provider-neutral reactive KMS SPI and shared conformance kit are the published contracts used by managed-KMS provider leaves (test: com.viveworks.appbase.security.kms.KmsCoreAcceptanceTest and KmsProviderContract exercise the public safety and reactive behavior).",
+      "entry_points": [
+        "`KmsProvider`, portable key aliases/references/versions, request/result records for encryption, envelope data keys, signatures and rotation, `DestroyableSecret`, `KmsException`, `KmsErrorCode`, and the shared test-JAR provider conformance kit"
+      ],
+      "backend": "None of its own; managed-KMS provider leaves implement the reactive SPI",
+      "docs_destination": "`appbase-java/appbase-security/appbase-security-kms-core/README.md`; Javadoc is not published yet (internal work item 1400)",
+      "limitations": "N01 establishes only the provider-neutral core and test harness. Cryptographic semantics (N02), AWS/GCP/Azure leaves (N03), credential/audit integration (N04), and end-to-end documentation/evidence (N05) remain later tasks of the same epic and consolidate into its one implementation PR."
     }
   },
   "packages": [
