@@ -37,7 +37,7 @@
     <artifactId>appbase-java</artifactId>
     <packaging>pom</packaging>
     <name>Appbase Java</name>
-    <description>Java modules: core, client, service, bootstrap</description>
+    <description>Java modules: core, client, service, bootstrap, solutions</description>
     <url>https://github.com/viveworks/Appbase</url>
     <inceptionYear>2019</inceptionYear>
     <licenses>
@@ -92,5 +92,6 @@
         <module>appbase-client</module>
         <module>appbase-service</module>
         <module>appbase-bootstrap</module>
+        <module>appbase-solutions</module>
     </modules>
 </project>

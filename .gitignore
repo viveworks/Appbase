@@ -38,6 +38,7 @@ logs
 .okhttpcache
 delete
 *.log
+!docs/quality/3137-progress.log
 
 # compiled output
 dist
