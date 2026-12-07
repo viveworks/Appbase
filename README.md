@@ -285,6 +285,7 @@ Published to Maven Central; the latest released version is 1.0.0.
 | `com.viveworks.appbase:appbase-service-web-oauth-reactive` | service |
 | `com.viveworks.appbase:appbase-service-web-oauth-tokencache-aerospike` | service |
 | `com.viveworks.appbase:appbase-service-web-oauth-tokencache-redis` | service |
+| `com.viveworks.appbase:appbase-solutions-data-pipeline` | solutions |
 <!-- api-inventory:supported-public:end -->
 
 ## Appbase Core REST Endpoints
