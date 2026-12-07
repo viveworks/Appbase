@@ -92,5 +92,6 @@
         <module>appbase-client</module>
         <module>appbase-service</module>
         <module>appbase-bootstrap</module>
+        <module>appbase-solutions</module>
     </modules>
 </project>
