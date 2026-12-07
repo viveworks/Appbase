@@ -6,7 +6,7 @@
 
 ## Raw public surface
 
-**1600** `.java` files under a `src/main/java` root declare a top-level-looking `public` type. Reproduce it from the repository root with this command:
+**1615** `.java` files under a `src/main/java` root declare a top-level-looking `public` type. Reproduce it from the repository root with this command:
 
 ```sh
 grep -rlE '^\s*public\s+(final\s+|abstract\s+|sealed\s+)?(interface|class|enum|record)\s' \
@@ -15,13 +15,13 @@ grep -rlE '^\s*public\s+(final\s+|abstract\s+|sealed\s+)?(interface|class|enum|r
 
 `appbase-cloud` is absent in this tree; `find` reports it on stderr and the count is unaffected.
 
-Per module group (each `src/main/java` root attributed by the longest `module_groups` prefix, so a nested group such as `cloud` is not also counted in its parent): bootstrap 89, client 548, cloud 83, core 553, service 327.
+Per module group (each `src/main/java` root attributed by the longest `module_groups` prefix, so a nested group such as `cloud` is not also counted in its parent): ai 15, bootstrap 89, client 548, cloud 83, core 553, service 327.
 
 This raw file count is an upper bound on the surface, not the work list: it counts every artifact, internal and deferred ones included, and a `public` nested type. The measured work below counts only supported-public packages.
 
 ## Work list
 
-**Package split:** the owner-approved package rule classified 263 packages; explicit rules classified 14.
+**Package split:** the owner-approved package rule classified 264 packages; explicit rules classified 14.
 
 Counts cover **supported-public Java artifacts**, and within them only packages classified
 `supported-public`. Packages still `unclassified` are counted separately — they are an upper
@@ -40,11 +40,12 @@ Members are public methods/constructors (interface methods included), found stat
 | work item 1406 | wizard-frontend | 1 | 106 | 0 | 0 | 0 | 0 | 0 |
 | — | config-wizard | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | — | stacktest | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| work item 3069 | ai | 1 | 15 | 0 | 0 | 0 | 0 | 0 |
 | — | unassigned | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 **Total estimate: 15036 added lines over classified supported-public packages; upper bound 15036 once every still-unclassified package is counted as supported-public.**
 
-**Javadoc generation:** `release-profile` must generate cleanly for **41** supported-public jar artifacts.
+**Javadoc generation:** `release-profile` must generate cleanly for **42** supported-public jar artifacts.
 ## Javadoc configuration baseline
 
 - `release-profile` · plugins · plugin `3.12.0` · goals `jar`: `doclint`=not set, `failOnError`=not set, `author`=not set
