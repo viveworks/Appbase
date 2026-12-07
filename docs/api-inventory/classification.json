@@ -41,6 +41,11 @@
       "issue": 1404
     },
     {
+      "prefix": "appbase-java/appbase-solutions/appbase-solutions-ha-cluster",
+      "group": "solutions",
+      "issue": 3135
+    },
+    {
       "prefix": "appbase-config-wizard/frontend",
       "group": "wizard-frontend",
       "issue": 1406
@@ -77,6 +82,22 @@
       "family": "build",
       "support": "internal-implementation",
       "evidence": "aggregator (packaging=pom); per appbase-bom/pom.xml it 'produces no artifact of its own and is not a consumable dependency'."
+    },
+    "com.viveworks.appbase:appbase-solutions": {
+      "family": "build",
+      "support": "internal-implementation",
+      "evidence": "aggregator (packaging=pom); it groups self-hosted solution modules and is not a consumable dependency."
+    },
+    "com.viveworks.appbase:appbase-solutions-ha-cluster": {
+      "family": "solutions",
+      "support": "supported-public",
+      "evidence": "test: ClusterAdmissionTest exercises the canonical public contracts and admission boundary; merged planning authority navaneeth-mysore/Appbase PR #3255 and epic #3135 require a publishable open-source module.",
+      "entry_points": [
+        "`ServiceDescriptor`, `ServiceDescriptorSet`, `ClusterPolicy`, `RevisionId`, `RolloutState`, `RolloutStatus`, `RolloutProvider`, `ClusterAdmission`"
+      ],
+      "backend": "Provider-neutral contracts; later epic tasks bind the bundled Kubernetes default, providers and real-cluster acceptance.",
+      "docs_destination": "module README and deployment references are delivered by P08-E10 N05; public API is documented in source until then.",
+      "limitations": "N01 supplies contracts and a representative admission subset only (service-set graph checks, image/secret/probe/resource checks, production-default topology check, revision fencing, state-transition legality, and rollout-status monotonicity). The exhaustive admission corpus for every listed AC2/AC13 case and the fake control-plane harness for AC4/AC6/AC7 are deferred to follow-on commits on this same PR. No Kubernetes default, provider, or real-cluster evidence exists yet (N02-N05). Release coordinate: 2.0.0-SNAPSHOT."
     },
     "com.viveworks.appbase:appbase-bootstrap-core": {
       "family": "bootstrap",
