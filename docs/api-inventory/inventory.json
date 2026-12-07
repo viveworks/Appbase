@@ -1524,7 +1524,7 @@
     "module_path": "appbase-java/appbase-solutions/appbase-solutions-ha-cluster",
     "owning_module": "appbase-java/appbase-solutions/appbase-solutions-ha-cluster",
     "packages": [
-      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.solutions.hacluster", "public_members": 17, "public_type_count": 11, "public_types": ["AdmissionFailureCode", "ClusterAdmission", "ClusterAdmissionException", "ClusterPolicy", "RevisionId", "RolloutCondition", "RolloutProvider", "RolloutState", "RolloutStatus", "ServiceDescriptor", "ServiceDescriptorSet"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 2, "undocumented_types": 0}
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.solutions.hacluster", "public_members": 18, "public_type_count": 12, "public_types": ["AdmissionFailureCode", "ClusterAdmission", "ClusterAdmissionException", "ClusterCapabilities", "ClusterPolicy", "RevisionId", "RolloutCondition", "RolloutProvider", "RolloutState", "RolloutStatus", "ServiceDescriptor", "ServiceDescriptorSet"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 2, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "supported-public",

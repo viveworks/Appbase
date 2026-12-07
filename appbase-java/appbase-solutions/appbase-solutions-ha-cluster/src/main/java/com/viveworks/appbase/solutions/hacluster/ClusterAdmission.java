@@ -85,6 +85,27 @@ public final class ClusterAdmission {
         }
     }
 
+    /** Admits a {@link ClusterPolicy} against a target's reported {@link ClusterCapabilities}
+     * before any rollout is attempted against it (Spec AC1/AC3 preflight).
+     * @throws ClusterAdmissionException {@code UNAVAILABLE_CAPABILITY} if the policy declares an
+     *         HPA range ({@code minReplicas != maxReplicas}) but the metrics API is not reported
+     *         available; {@code CLOSED_SOURCE_DEPENDENCY} if the candidate declares a dependency
+     *         the Spec's boundaries forbid
+     */
+    public static void admitCapabilityPreflight(final ClusterPolicy policy, final ClusterCapabilities capabilities) {
+        Objects.requireNonNull(policy, "policy");
+        Objects.requireNonNull(capabilities, "capabilities");
+        if (capabilities.closedSourceDependencyDeclared()) {
+            throw new ClusterAdmissionException(AdmissionFailureCode.CLOSED_SOURCE_DEPENDENCY,
+                    "candidate declares a closed-source/appbase-paas dependency, forbidden by the Spec boundaries");
+        }
+        if (policy.minReplicas() != policy.maxReplicas() && !capabilities.metricsApiAvailable()) {
+            throw new ClusterAdmissionException(AdmissionFailureCode.UNAVAILABLE_CAPABILITY,
+                    "policy declares an HPA range [" + policy.minReplicas() + "," + policy.maxReplicas()
+                            + "] but the metrics API is not reported available");
+        }
+    }
+
     /** Admits a revision advance from {@code previous} to {@code candidate}.
      * @param previous the currently stored revision
      * @param candidate the proposed next revision

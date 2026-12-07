@@ -131,6 +131,34 @@ class ClusterAdmissionTest {
     }
 
     @Test
+    void test_AC3135_11a_capability_preflight_admits_clean_report() {
+        ClusterAdmission.admitCapabilityPreflight(productionPolicy(),
+                new ClusterCapabilities(true, true, false));
+    }
+
+    @Test
+    void test_AC3135_11b_capability_preflight_rejects_missing_metrics_api_for_hpa_range() {
+        final ClusterCapabilities noMetrics = new ClusterCapabilities(false, true, false);
+        final ClusterAdmissionException ex = assertThrows(ClusterAdmissionException.class,
+                () -> ClusterAdmission.admitCapabilityPreflight(productionPolicy(), noMetrics));
+        assertEquals(AdmissionFailureCode.UNAVAILABLE_CAPABILITY, ex.code());
+    }
+
+    @Test
+    void test_AC3135_11c_capability_preflight_admits_missing_metrics_api_when_replicas_fixed() {
+        final ClusterPolicy fixedReplicas = new ClusterPolicy(4, 3, 1, 3, 3, 3, 3);
+        ClusterAdmission.admitCapabilityPreflight(fixedReplicas, new ClusterCapabilities(false, true, false));
+    }
+
+    @Test
+    void test_AC3135_11d_capability_preflight_rejects_closed_source_dependency() {
+        final ClusterCapabilities closedSource = new ClusterCapabilities(true, true, true);
+        final ClusterAdmissionException ex = assertThrows(ClusterAdmissionException.class,
+                () -> ClusterAdmission.admitCapabilityPreflight(productionPolicy(), closedSource));
+        assertEquals(AdmissionFailureCode.CLOSED_SOURCE_DEPENDENCY, ex.code());
+    }
+
+    @Test
     void test_AC3135_11_first_install_generation_zero_admits() {
         final RevisionId initial = new RevisionId("rev-0", 0, 0);
         final RevisionId firstReal = new RevisionId("rev-1", 1, 0);

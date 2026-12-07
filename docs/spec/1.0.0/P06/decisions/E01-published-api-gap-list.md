@@ -6,14 +6,14 @@
 
 ## Raw public surface
 
-**1611** `.java` files under a `src/main/java` root declare a top-level-looking `public` type. Reproduce it from the repository root with this command:
+**1612** `.java` files under a `src/main/java` root declare a top-level-looking `public` type. Reproduce it from the repository root with this command:
 
 ```sh
 grep -rlE '^\s*public\s+(final\s+|abstract\s+|sealed\s+)?(interface|class|enum|record)\s' \
   --include='*.java' $(find appbase-java appbase-cloud -path '*/src/main/java' -type d) | wc -l
 ```
 
-Per module group (each `src/main/java` root attributed by the longest `module_groups` prefix, so a nested group such as `cloud` is not also counted in its parent): bootstrap 89, client 548, cloud 83, core 553, service 327, solutions 11.
+Per module group (each `src/main/java` root attributed by the longest `module_groups` prefix, so a nested group such as `cloud` is not also counted in its parent): bootstrap 89, client 548, cloud 83, core 553, service 327, solutions 12.
 
 This raw file count is an upper bound on the surface, not the work list: it counts every artifact, internal and deferred ones included, and a `public` nested type. The measured work below counts only supported-public packages.
 
@@ -35,7 +35,7 @@ Members are public methods/constructors (interface methods included), found stat
 | work item 1402 | core | 1 | 566 | 0 | 1121 | 0 | 4484 | 4484 |
 | work item 1403 | service | 16 | 322 | 0 | 1118 | 0 | 4472 | 4472 |
 | work item 1404 | cloud | 3 | 81 | 0 | 0 | 0 | 0 | 0 |
-| work item 3135 | solutions | 1 | 11 | 0 | 2 | 0 | 8 | 8 |
+| work item 3135 | solutions | 1 | 12 | 0 | 2 | 0 | 8 | 8 |
 | work item 1406 | wizard-frontend | 1 | 106 | 0 | 0 | 0 | 0 | 0 |
 | — | config-wizard | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | — | stacktest | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
