@@ -109,9 +109,44 @@ public abstract class KmsProviderContract {
         StepVerifier.create(provider.encrypt(null)).expectError(KmsException.class).verify();
         StepVerifier.create(provider.decrypt(null)).expectError(KmsException.class).verify();
         StepVerifier.create(provider.generateDataKey(null)).expectError(KmsException.class).verify();
+        StepVerifier.create(provider.decryptDataKey(null)).expectError(KmsException.class).verify();
         StepVerifier.create(provider.sign(null)).expectError(KmsException.class).verify();
         StepVerifier.create(provider.verify(null)).expectError(KmsException.class).verify();
         StepVerifier.create(provider.rotate(null)).expectError(KmsException.class).verify();
         StepVerifier.create(provider.versions(null)).expectError(KmsException.class).verify();
+    }
+
+    @Test
+    void test_AC3368_2_providerRejectsOversizedInputBeforeKeyResolution() {
+        final KmsProvider provider = createProvider();
+        final byte[] oversized = new byte[provider.capabilities().maxDirectBytes() + 1];
+
+        StepVerifier.create(provider.encrypt(new EncryptRequest(
+                        KeyReference.alias(ALIAS), KmsAlgorithm.AES_256_GCM, oversized,
+                        AuthenticatedContext.empty())))
+                .expectErrorSatisfies(error -> {
+                    assertTrue(error instanceof KmsException);
+                    assertEquals(KmsErrorCode.INVALID_REQUEST, ((KmsException) error).code());
+                })
+                .verify();
+    }
+
+    @Test
+    void test_AC3368_3_rotationRetainsPinnedVersionForSignatureVerification() {
+        final KmsProvider provider = createProvider();
+        final byte[] message = "retained-signature".getBytes(StandardCharsets.UTF_8);
+        final RotationRequest rotation = new RotationRequest(
+                ALIAS, Set.of(KeyPurpose.SIGN_VERIFY), KmsAlgorithm.RSA_PSS_SHA256);
+
+        StepVerifier.create(provider.rotate(rotation)
+                        .flatMap(first -> provider.sign(new SignRequest(
+                                KeyReference.alias(ALIAS), KmsAlgorithm.RSA_PSS_SHA256,
+                                message, AuthenticatedContext.empty())))
+                        .flatMap(signature -> provider.rotate(rotation)
+                                .flatMap(second -> provider.verify(new VerifyRequest(
+                                        signature.key(), signature.algorithm(), message,
+                                        signature.signature(), AuthenticatedContext.empty())))))
+                .assertNext(result -> assertTrue(result.valid()))
+                .verifyComplete();
     }
 }

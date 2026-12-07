@@ -30,6 +30,33 @@ Plaintext envelope data keys are held only in `DestroyableSecret`. Callers must 
 or call `close()` as soon as the operation finishes. `copyBytes()` always returns a defensive copy and
 refuses after destruction.
 
+## Authenticated envelopes
+
+`KmsEnvelopeService` requests a fresh 256-bit data key from the provider, encrypts payload bytes with
+AES-256-GCM, and destroys the plaintext key on completion, error, or cancellation. Each envelope pins
+the resolved provider version. Its authenticated header binds the portable alias, opaque version,
+key-encryption and content algorithms, encrypted data key, randomized nonce, and the caller's sorted
+authenticated context. Changing any bound value makes decryption fail with the sanitized
+`INTEGRITY_FAILURE` category.
+
+```java
+KmsEnvelopeService envelopes = new KmsEnvelopeService(provider);
+AuthenticatedContext context = AuthenticatedContext.of(Map.of("tenant", "tenant-7"));
+
+Mono<EncryptedEnvelope> encrypted = envelopes.encrypt(new EnvelopeEncryptRequest(
+        KeyReference.alias(KeyAlias.of("orders")),
+        KmsAlgorithm.AES_256_GCM,
+        payload,
+        context));
+
+Mono<DecryptResult> plaintext = encrypted.flatMap(value ->
+        envelopes.decrypt(new EnvelopeDecryptRequest(value, context)));
+```
+
+Use `KmsEnvelopeCodec` for bounded binary transport. The decoder rejects unknown formats,
+truncation, oversized fields, and trailing bytes. Provider capability and payload limits are checked
+before a provider transport is invoked; applications must not retry `INTEGRITY_FAILURE`.
+
 ## Provider conformance
 
 Provider modules consume the core test JAR and inherit `KmsProviderContract`. The deterministic

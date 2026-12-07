@@ -24,6 +24,9 @@ import reactor.core.publisher.Mono;
 
 /** Reactive provider SPI shared by managed-KMS leaves and deterministic test fixtures. */
 public interface KmsProvider {
+    /** Describes stable algorithms and payload bounds without invoking provider transport. */
+    KmsCapabilities capabilities();
+
     /** Encrypts a provider-supported bounded payload. */
     Mono<EncryptResult> encrypt(EncryptRequest request);
 
@@ -32,6 +35,9 @@ public interface KmsProvider {
 
     /** Generates a destroyable plaintext data key and encrypted copy. */
     Mono<DataKeyResult> generateDataKey(DataKeyRequest request);
+
+    /** Decrypts an envelope data key into bounded destroyable memory. */
+    Mono<DestroyableSecret> decryptDataKey(DecryptRequest request);
 
     /** Signs a bounded message with an explicitly selected algorithm. */
     Mono<SignatureResult> sign(SignRequest request);

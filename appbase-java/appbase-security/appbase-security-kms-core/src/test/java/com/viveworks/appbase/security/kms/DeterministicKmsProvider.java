@@ -31,21 +31,57 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Deterministic, non-production provider used by the shared conformance suite. */
 public final class DeterministicKmsProvider implements KmsProvider {
+    private static final KmsCapabilities CAPABILITIES = new KmsCapabilities(
+            Set.of(KmsAlgorithm.values()), 4096, 1024 * 1024, true);
     private final Map<KeyAlias, List<KeyVersion>> versions = new ConcurrentHashMap<>();
     private final AtomicLong versionSequence = new AtomicLong();
+    private final AtomicInteger transportInvocations = new AtomicInteger();
+    private final AtomicReference<DestroyableSecret> lastIssuedSecret = new AtomicReference<>();
+    private final KmsCapabilities capabilities;
 
     /** Creates an empty deterministic provider. */
     public DeterministicKmsProvider() {
+        this(CAPABILITIES);
+    }
+
+    /** Creates an empty deterministic provider with explicit capability bounds. */
+    public DeterministicKmsProvider(final KmsCapabilities capabilities) {
+        this.capabilities = capabilities;
     }
 
     /** Creates a provider seeded with portable aliases and opaque versions. */
     public DeterministicKmsProvider(final Map<KeyAlias, List<KeyVersion>> seed) {
+        this(seed, CAPABILITIES);
+    }
+
+    /** Creates a seeded provider with explicit capability bounds. */
+    public DeterministicKmsProvider(final Map<KeyAlias, List<KeyVersion>> seed,
+                                    final KmsCapabilities capabilities) {
+        this(capabilities);
         seed.forEach((alias, entries) -> versions.put(alias, new ArrayList<>(entries)));
+    }
+
+    @Override
+    public KmsCapabilities capabilities() {
+        return capabilities;
+    }
+
+    /** Returns the number of simulated provider transport calls. */
+    public int transportInvocations() {
+        return transportInvocations.get();
+    }
+
+    /** Returns the latest plaintext key so tests can assert eager destruction. */
+    public Optional<DestroyableSecret> lastIssuedSecret() {
+        return Optional.ofNullable(lastIssuedSecret.get());
     }
 
     @Override
@@ -54,6 +90,8 @@ public final class DeterministicKmsProvider implements KmsProvider {
             if (request == null) {
                 return Mono.error(KmsException.invalidRequest("Encryption request is required"));
             }
+            capabilities.requireAlgorithm(request.algorithm());
+            capabilities.requireDirectSize(request.plaintext().length);
             final KeyReference resolved = resolve(request.key());
             return Mono.just(new EncryptResult(
                     resolved, request.algorithm(), transform(request.plaintext(), resolved, request.context())));
@@ -66,6 +104,8 @@ public final class DeterministicKmsProvider implements KmsProvider {
             if (request == null) {
                 return Mono.error(KmsException.invalidRequest("Decryption request is required"));
             }
+            capabilities.requireAlgorithm(request.algorithm());
+            capabilities.requireDirectSize(request.ciphertext().length);
             final KeyReference resolved = resolve(request.key());
             return Mono.just(new DecryptResult(
                     transform(request.ciphertext(), resolved, request.context())));
@@ -75,15 +115,40 @@ public final class DeterministicKmsProvider implements KmsProvider {
     @Override
     public Mono<DataKeyResult> generateDataKey(final DataKeyRequest request) {
         return Mono.defer(() -> {
+            transportInvocations.incrementAndGet();
             if (request == null) {
                 return Mono.error(KmsException.invalidRequest("Data-key request is required"));
             }
+            capabilities.requireAlgorithm(request.algorithm());
             final KeyReference resolved = resolve(request.key());
             final byte[] plaintext = expand(digest(identity(resolved, request.context())), request.byteLength());
             try {
                 final byte[] encrypted = transform(plaintext, resolved, request.context());
+                final DestroyableSecret secret = DestroyableSecret.copyOf(plaintext);
+                lastIssuedSecret.set(secret);
                 return Mono.just(new DataKeyResult(
-                        resolved, DestroyableSecret.copyOf(plaintext), encrypted));
+                        resolved, secret, encrypted));
+            } finally {
+                Arrays.fill(plaintext, (byte) 0);
+            }
+        });
+    }
+
+    @Override
+    public Mono<DestroyableSecret> decryptDataKey(final DecryptRequest request) {
+        return Mono.defer(() -> {
+            transportInvocations.incrementAndGet();
+            if (request == null) {
+                return Mono.error(KmsException.invalidRequest("Data-key decryption request is required"));
+            }
+            capabilities.requireAlgorithm(request.algorithm());
+            capabilities.requireDirectSize(request.ciphertext().length);
+            final KeyReference resolved = resolve(request.key());
+            final byte[] plaintext = transform(request.ciphertext(), resolved, request.context());
+            try {
+                final DestroyableSecret secret = DestroyableSecret.copyOf(plaintext);
+                lastIssuedSecret.set(secret);
+                return Mono.just(secret);
             } finally {
                 Arrays.fill(plaintext, (byte) 0);
             }
@@ -96,6 +161,8 @@ public final class DeterministicKmsProvider implements KmsProvider {
             if (request == null) {
                 return Mono.error(KmsException.invalidRequest("Signing request is required"));
             }
+            capabilities.requireAlgorithm(request.algorithm());
+            capabilities.requireDirectSize(request.message().length);
             final KeyReference resolved = resolve(request.key());
             return Mono.just(new SignatureResult(
                     resolved, request.algorithm(), signature(request.message(), resolved,
@@ -109,6 +176,8 @@ public final class DeterministicKmsProvider implements KmsProvider {
             if (request == null) {
                 return Mono.error(KmsException.invalidRequest("Verification request is required"));
             }
+            capabilities.requireAlgorithm(request.algorithm());
+            capabilities.requireDirectSize(request.message().length);
             final KeyReference resolved = resolve(request.key());
             final byte[] expected = signature(
                     request.message(), resolved, request.algorithm(), request.context());
@@ -123,6 +192,10 @@ public final class DeterministicKmsProvider implements KmsProvider {
             if (request == null) {
                 return Mono.error(KmsException.invalidRequest("Rotation request is required"));
             }
+            if (!capabilities.aliasRotation()) {
+                return Mono.error(KmsException.invalidRequest("Alias rotation is not supported"));
+            }
+            capabilities.requireAlgorithm(request.algorithm());
             final List<KeyVersion> entries = versions.computeIfAbsent(
                     request.alias(), ignored -> new ArrayList<>());
             synchronized (entries) {
@@ -154,6 +227,10 @@ public final class DeterministicKmsProvider implements KmsProvider {
 
     private KeyReference resolve(final KeyReference reference) {
         if (reference.version().isPresent()) {
+            final List<KeyVersion> entries = versions.get(reference.alias());
+            if (entries == null || !entries.contains(reference.version().orElseThrow())) {
+                throw new KmsException(KmsErrorCode.NOT_FOUND, "Key version was not found", null);
+            }
             return reference;
         }
         final List<KeyVersion> entries = versions.get(reference.alias());

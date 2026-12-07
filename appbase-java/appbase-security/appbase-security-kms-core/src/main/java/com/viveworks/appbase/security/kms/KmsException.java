@@ -39,6 +39,11 @@ public final class KmsException extends RuntimeException {
         return new KmsException(KmsErrorCode.INVALID_REQUEST, safeMessage, null);
     }
 
+    /** Creates a sanitized authenticated-envelope integrity failure. */
+    public static KmsException integrityFailure(final String safeMessage) {
+        return new KmsException(KmsErrorCode.INTEGRITY_FAILURE, safeMessage, null);
+    }
+
     /**
      * Creates a provider failure while intentionally discarding unsafe provider detail.
      */
