@@ -5,14 +5,14 @@
   "package_classification": {
     "explicit": 14,
     "package_rule": "owner-approved rule-based default recorded on 2026-09-27",
-    "rule": 263
+    "rule": 264
   },
   "schema": 1,
   "summary": {
     "deferred-unsupported": 5,
     "generated-only": 1,
-    "internal-implementation": 8,
-    "supported-public": 42
+    "internal-implementation": 9,
+    "supported-public": 43
   },
   "artifacts": [
    {
@@ -1481,6 +1481,50 @@
     "owning_module": "appbase-java/appbase-service/appbase-service-web-oauth-tokencache-redis",
     "packages": [
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.service.web.oauth.tokencache.redis", "public_members": 2, "public_type_count": 2, "public_types": ["RedisTokenCache", "RedisTokenCacheGuiceModule"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "supported-public",
+    "type": "maven-jar",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-solutions",
+    "backend": null,
+    "doc_issue": 3136,
+    "docs_destination": null,
+    "entry_points": null,
+    "evidence": "aggregator (packaging=pom); it groups self-hosted solution modules and is not a consumable dependency.",
+    "exported_by_bom": false,
+    "family": "build",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-solutions",
+    "limitations": null,
+    "module_group": "solutions",
+    "module_path": "appbase-java/appbase-solutions",
+    "owning_module": "appbase-java/appbase-solutions",
+    "packages": [],
+    "reactor_profile": null,
+    "support": "internal-implementation",
+    "type": "maven-pom",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-solutions-data-pipeline",
+    "backend": "Provider-neutral contracts; later epic tasks bind source, table-format, warehouse, quality and orchestrator leaves by configuration.",
+    "doc_issue": 3136,
+    "docs_destination": "module README and deployment references are delivered by P08-E11 N06; public API is documented in source until then.",
+    "entry_points": ["`PipelineDefinition`, `PipelineRow`, `DataPipelineTransform`, `PipelineAdmission`, stage/checkpoint receipts and dimensional/SCD contracts"],
+    "evidence": "test: PipelineContractsTest exercises the canonical public contracts, admission boundary and replaceable transform SPI; merged planning authority navaneeth-mysore/Appbase PR #3257 and epic #3136 require a publishable open-source module.",
+    "exported_by_bom": true,
+    "family": "solutions",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-solutions-data-pipeline",
+    "limitations": "N01 supplies contracts and admission only. Bronze/silver/gold runtime wiring, provider leaves, orchestration and deployments follow in N02-N06. Release coordinate: 2.0.0-SNAPSHOT.",
+    "module_group": "solutions",
+    "module_path": "appbase-java/appbase-solutions/appbase-solutions-data-pipeline",
+    "owning_module": "appbase-java/appbase-solutions/appbase-solutions-data-pipeline",
+    "packages": [
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.solutions.datapipeline", "public_members": 31, "public_type_count": 29, "public_types": ["AdmissionFailureCode", "BackendCapabilities", "BronzeCommitCommand", "BronzeCommitResult", "BronzeDisposition", "BronzeIngestion", "BronzeStore", "CheckpointAuthority", "CheckpointReceipt", "DataPipelineTransform", "DimensionalMapping", "IdentityDataPipelineTransform", "ObjectStorageSourceConnector", "OrchestrationPolicy", "PipelineAdmission", "PipelineAdmissionException", "PipelineAdmissionRequest", "PipelineDefinition", "PipelineRow", "PipelineStage", "QualityDisposition", "ScdCommand", "SourceBatch", "SourceBatchReader", "SourceConnector", "SourceConnectorRegistry", "SourceReadRequest", "StageReceipt", "TableSnapshotSourceConnector"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 15, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "supported-public",

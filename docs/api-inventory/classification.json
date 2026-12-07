@@ -36,6 +36,11 @@
       "issue": 1403
     },
     {
+      "prefix": "appbase-java/appbase-solutions",
+      "group": "solutions",
+      "issue": 3136
+    },
+    {
       "prefix": "appbase-java/appbase-client/appbase-client-cloud",
       "group": "cloud",
       "issue": 1404
@@ -72,6 +77,22 @@
       "backend": "Maven `dependencyManagement` import; no runtime configuration",
       "docs_destination": "usage comment in `appbase-bom/pom.xml`",
       "limitations": "It also lists `appbase-stacktest`, which is an open classification decision (see *Open decisions*). It does NOT list ten reactor jars (also under *Open decisions*). Release coordinate: `1.0.0`."
+    },
+    "com.viveworks.appbase:appbase-solutions": {
+      "family": "build",
+      "support": "internal-implementation",
+      "evidence": "aggregator (packaging=pom); it groups self-hosted solution modules and is not a consumable dependency."
+    },
+    "com.viveworks.appbase:appbase-solutions-data-pipeline": {
+      "family": "solutions",
+      "support": "supported-public",
+      "evidence": "test: PipelineContractsTest exercises the canonical public contracts, admission boundary and replaceable transform SPI; merged planning authority navaneeth-mysore/Appbase PR #3257 and epic #3136 require a publishable open-source module.",
+      "entry_points": [
+        "`PipelineDefinition`, `PipelineRow`, `DataPipelineTransform`, `PipelineAdmission`, stage/checkpoint receipts and dimensional/SCD contracts"
+      ],
+      "backend": "Provider-neutral contracts; later epic tasks bind source, table-format, warehouse, quality and orchestrator leaves by configuration.",
+      "docs_destination": "module README and deployment references are delivered by P08-E11 N06; public API is documented in source until then.",
+      "limitations": "N01 supplies contracts and admission only. Bronze/silver/gold runtime wiring, provider leaves, orchestration and deployments follow in N02-N06. Release coordinate: 2.0.0-SNAPSHOT."
     },
     "com.viveworks.appbase:appbase-bootstrap": {
       "family": "build",
