@@ -244,6 +244,7 @@ Published to Maven Central; the latest released version is 1.0.0.
 | Supported public artifact | Family |
 |---|---|
 | `com.viveworks.appbase:appbase-ai-core` | ai |
+| `com.viveworks.appbase:appbase-ai-core-blocking` | ai |
 | `com.viveworks.appbase:appbase-bom` | build |
 | `com.viveworks.appbase:appbase-bootstrap-core` | bootstrap |
 | `com.viveworks.appbase:appbase-bootstrap-reactor-netty` | bootstrap |

@@ -15,5 +15,6 @@
 
     <modules>
         <module>appbase-ai-core</module>
+        <module>appbase-ai-core-blocking</module>
     </modules>
 </project>
