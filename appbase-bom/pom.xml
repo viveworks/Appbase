@@ -272,6 +272,16 @@
             </dependency>
             <dependency>
                 <groupId>com.viveworks.appbase</groupId>
+                <artifactId>appbase-ai-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.viveworks.appbase</groupId>
+                <artifactId>appbase-ai-core-blocking</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.viveworks.appbase</groupId>
                 <artifactId>appbase-config-wizard</artifactId>
                 <version>${project.version}</version>
             </dependency>

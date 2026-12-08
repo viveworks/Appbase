@@ -54,6 +54,11 @@
       "prefix": "appbase-stacktest",
       "group": "stacktest",
       "issue": null
+    },
+    {
+      "prefix": "appbase-java/appbase-ai",
+      "group": "ai",
+      "issue": 3069
     }
   ],
   "artifacts": {
@@ -589,6 +594,33 @@
       "support": "generated-only",
       "docs_destination": "dartdoc (internal work item 1406)",
       "evidence": "publish_to: none (appbase-config-wizard/frontend/pubspec.yaml); built into and shipped only inside the appbase-config-wizard jar."
+    },
+    "com.viveworks.appbase:appbase-ai": {
+      "family": "build",
+      "support": "internal-implementation",
+      "evidence": "aggregator (packaging=pom); per appbase-bom/pom.xml it 'produces no artifact of its own and is not a consumable dependency'."
+    },
+    "com.viveworks.appbase:appbase-ai-core": {
+      "family": "ai",
+      "support": "supported-public",
+      "evidence": "Release 2.0.0, Phase-01 epic P01-E01 (navaneeth-mysore/Appbase#3069), accepted Spec+Plan navaneeth-mysore/Appbase#3079: the provider-neutral ChatModel SPI is the published contract later AI epics and provider leaves build against (test: com.viveworks.appbase.ai.ChatModelApiTest#publicApiUsesOnlyReactiveReturnTypes asserts the public surface is reactive-only and reflectively enumerated).",
+      "entry_points": [
+        "`ChatModel`, `ChatRequest`, `ChatResponse`, `ChatChunk`, `ChatMessage`, `ChatRole`, `TokenUsage`, `FinishReason`, `ChatModelCapabilities`, `ChatCapability`, `ChatLimits`, `ChatValidationException`, `ChatProviderException`, `ChatErrorCode`, `RetryDirective`, `RetryDisposition`, and the `com.viveworks.appbase.ai.testing` shared provider-conformance kit"
+      ],
+      "backend": "None of its own; a reactive contract provider leaves (`appbase-ai-openai`, `appbase-ai-anthropic`, N04) implement against",
+      "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
+      "limitations": "This task (N01) ships only the neutral models, SPI, and module-boundary tests. Budget authorization (N02), redaction/telemetry (N03), and the provider leaves themselves (N04) land in later tasks of the same epic -- this artifact alone is not yet a usable end-to-end chat client."
+    },
+    "com.viveworks.appbase:appbase-ai-core-blocking": {
+      "family": "ai",
+      "support": "supported-public",
+      "evidence": "Release 2.0.0, Phase-01 epic P01-E01 (navaneeth-mysore/Appbase#3069), accepted Spec+Plan navaneeth-mysore/Appbase#3079 plus the owner-merged dual-API Plan+Spec amendment (navaneeth-mysore/Appbase#4044, develop): the owner-required provider-neutral synchronous sibling of ChatModel is a published contract in its own right (test: com.viveworks.appbase.ai.blocking.BlockingChatModelApiTest#publicApiUsesOnlyBlockingReturnTypes asserts the public surface is blocking-only and reflectively enumerated).",
+      "entry_points": [
+        "`BlockingChatModel`, and the `com.viveworks.appbase.ai.blocking.testing` shared provider-conformance kit; reuses `appbase-ai-core`'s `ChatRequest`, `ChatResponse`, `ChatChunk`, `ChatMessage`, `ChatModelCapabilities`, `ChatProviderException`, and related neutral models rather than duplicating them"
+      ],
+      "backend": "None of its own; a synchronous contract provider leaves implement against, mirroring appbase-ai-core's reactive ChatModel",
+      "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
+      "limitations": "At this stage (N01 dual-API amendment) this artifact ships only the neutral-model-reusing synchronous SPI and module-boundary tests, mirroring appbase-ai-core's own N01 scope. The full governed call chain (BudgetLedger authorization/reconciliation, redaction, native synchronous provider-leaf invocation, and the ChatModelClientServiceConfiguration/Guice-module tier) is explicitly N06's job per the amendment, blocked by N01-N04 and not reopening N01-N05 -- this artifact alone is not yet a usable end-to-end chat client."
     }
   },
   "packages": [
