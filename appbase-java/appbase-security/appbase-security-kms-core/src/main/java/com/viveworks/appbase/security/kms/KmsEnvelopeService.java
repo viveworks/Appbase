@@ -19,8 +19,6 @@
 
 package com.viveworks.appbase.security.kms;
 
-import reactor.core.publisher.Mono;
-
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
@@ -52,50 +50,53 @@ public final class KmsEnvelopeService {
     }
 
     /** Encrypts with a fresh data key and a randomized AES-GCM nonce. */
-    public Mono<EncryptedEnvelope> encrypt(final EnvelopeEncryptRequest request) {
-        return Mono.defer(() -> {
-            if (request == null) {
-                return Mono.error(KmsException.invalidRequest("Envelope encryption request is required"));
-            }
-            final KmsCapabilities capabilities = provider.capabilities();
-            capabilities.requireAlgorithm(request.keyEncryptionAlgorithm());
-            capabilities.requireAlgorithm(KmsAlgorithm.AES_256_GCM);
-            capabilities.requireEnvelopeSize(request.plaintext().length);
-            final DataKeyRequest dataKeyRequest = new DataKeyRequest(
-                    request.key(), request.keyEncryptionAlgorithm(), DATA_KEY_BYTES, request.context());
-            return Mono.usingWhen(provider.generateDataKey(dataKeyRequest),
-                    result -> Mono.fromCallable(() -> encrypt(request, result)),
-                    result -> destroy(result.plaintextKey()),
-                    (result, error) -> destroy(result.plaintextKey()),
-                    result -> destroy(result.plaintextKey()));
-        });
+    public EncryptedEnvelope encrypt(final EnvelopeEncryptRequest request) {
+        if (request == null) {
+            throw KmsException.invalidRequest("Envelope encryption request is required");
+        }
+        final KmsCapabilities capabilities = provider.capabilities();
+        capabilities.requireAlgorithm(request.keyEncryptionAlgorithm());
+        capabilities.requireAlgorithm(KmsAlgorithm.AES_256_GCM);
+        capabilities.requireEnvelopeSize(request.plaintext().length);
+        final DataKeyRequest dataKeyRequest = new DataKeyRequest(
+                request.key(), request.keyEncryptionAlgorithm(), DATA_KEY_BYTES, request.context());
+        final DataKeyResult dataKey = provider.generateDataKey(dataKeyRequest);
+        try {
+            return encrypt(request, dataKey);
+        } finally {
+            destroy(dataKey.plaintextKey());
+        }
     }
 
     /** Decrypts only when every bound header and authenticated-context value matches. */
-    public Mono<DecryptResult> decrypt(final EnvelopeDecryptRequest request) {
-        return Mono.defer(() -> {
-            if (request == null) {
-                return Mono.error(KmsException.invalidRequest("Envelope decryption request is required"));
+    public DecryptResult decrypt(final EnvelopeDecryptRequest request) {
+        if (request == null) {
+            throw KmsException.invalidRequest("Envelope decryption request is required");
+        }
+        final EncryptedEnvelope envelope = request.envelope();
+        final KmsCapabilities capabilities = provider.capabilities();
+        capabilities.requireAlgorithm(envelope.keyEncryptionAlgorithm());
+        capabilities.requireAlgorithm(envelope.contentAlgorithm());
+        if (envelope.ciphertext().length > capabilities.maxEnvelopeBytes() + GCM_TAG_BITS / 8) {
+            throw KmsException.invalidRequest("Envelope ciphertext is outside provider bounds");
+        }
+        final DecryptRequest dataKeyRequest = new DecryptRequest(
+                envelope.key(), envelope.keyEncryptionAlgorithm(), envelope.encryptedDataKey(),
+                request.context());
+        DestroyableSecret secret = null;
+        try {
+            secret = provider.decryptDataKey(dataKeyRequest);
+            return decrypt(request, secret);
+        } catch (final KmsException error) {
+            if (error.code() == KmsErrorCode.INTEGRITY_FAILURE) {
+                throw error;
             }
-            final EncryptedEnvelope envelope = request.envelope();
-            final KmsCapabilities capabilities = provider.capabilities();
-            capabilities.requireAlgorithm(envelope.keyEncryptionAlgorithm());
-            capabilities.requireAlgorithm(envelope.contentAlgorithm());
-            if (envelope.ciphertext().length > capabilities.maxEnvelopeBytes() + GCM_TAG_BITS / 8) {
-                return Mono.error(KmsException.invalidRequest("Envelope ciphertext is outside provider bounds"));
+            throw KmsException.integrityFailure("Envelope authentication failed");
+        } finally {
+            if (secret != null) {
+                destroy(secret);
             }
-            final DecryptRequest dataKeyRequest = new DecryptRequest(
-                    envelope.key(), envelope.keyEncryptionAlgorithm(), envelope.encryptedDataKey(),
-                    request.context());
-            return Mono.usingWhen(provider.decryptDataKey(dataKeyRequest),
-                    secret -> Mono.fromCallable(() -> decrypt(request, secret)),
-                    KmsEnvelopeService::destroy,
-                    (secret, error) -> destroy(secret),
-                    KmsEnvelopeService::destroy)
-                    .onErrorMap(error -> error instanceof KmsException
-                                    && ((KmsException) error).code() != KmsErrorCode.INTEGRITY_FAILURE,
-                            error -> KmsException.integrityFailure("Envelope authentication failed"));
-        });
+        }
     }
 
     private EncryptedEnvelope encrypt(final EnvelopeEncryptRequest request,
@@ -199,7 +200,7 @@ public final class KmsEnvelopeService {
         }
     }
 
-    private static Mono<Void> destroy(final DestroyableSecret secret) {
-        return Mono.fromRunnable(secret::close);
+    private static void destroy(final DestroyableSecret secret) {
+        secret.close();
     }
 }

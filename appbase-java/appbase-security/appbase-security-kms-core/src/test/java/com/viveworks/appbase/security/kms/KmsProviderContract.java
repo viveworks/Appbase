@@ -20,17 +20,18 @@
 package com.viveworks.appbase.security.kms;
 
 import org.junit.jupiter.api.Test;
-import reactor.test.StepVerifier;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Shared behavioral contract inherited by every KMS provider leaf. */
+/** Shared behavioral contract inherited by every KMS provider leaf, in both native styles. */
 public abstract class KmsProviderContract {
     private static final KeyAlias ALIAS = KeyAlias.of("contract-key");
 
@@ -38,29 +39,24 @@ public abstract class KmsProviderContract {
     protected abstract KmsProvider createProvider();
 
     @Test
-    void test_AC3363_1_providerSupportsReactiveRoundTripAndVersionDemand() {
+    void test_AC3363_1_providerSupportsBlockingRoundTripAndVersionListing() {
         final KmsProvider provider = createProvider();
         final RotationRequest rotation = new RotationRequest(
                 ALIAS, Set.of(KeyPurpose.ENCRYPT_DECRYPT), KmsAlgorithm.AES_256_GCM);
 
-        StepVerifier.create(provider.rotate(rotation)
-                        .flatMap(result -> provider.encrypt(new EncryptRequest(
-                                KeyReference.alias(ALIAS), KmsAlgorithm.AES_256_GCM,
-                                "contract-payload".getBytes(StandardCharsets.UTF_8),
-                                AuthenticatedContext.empty()))))
-                .assertNext(encrypted -> StepVerifier.create(provider.decrypt(new DecryptRequest(
-                                encrypted.key(), encrypted.algorithm(), encrypted.ciphertext(),
-                                AuthenticatedContext.empty())))
-                        .assertNext(decrypted -> assertArrayEquals(
-                                "contract-payload".getBytes(StandardCharsets.UTF_8),
-                                decrypted.plaintext()))
-                        .verifyComplete())
-                .verifyComplete();
+        provider.rotate(rotation);
+        final EncryptResult encrypted = provider.encrypt(new EncryptRequest(
+                KeyReference.alias(ALIAS), KmsAlgorithm.AES_256_GCM,
+                "contract-payload".getBytes(StandardCharsets.UTF_8),
+                AuthenticatedContext.empty()));
+        final DecryptResult decrypted = provider.decrypt(new DecryptRequest(
+                encrypted.key(), encrypted.algorithm(), encrypted.ciphertext(),
+                AuthenticatedContext.empty()));
+        assertArrayEquals("contract-payload".getBytes(StandardCharsets.UTF_8), decrypted.plaintext());
 
-        StepVerifier.create(provider.versions(ALIAS), 0)
-                .thenRequest(1)
-                .assertNext(version -> assertEquals("opaque-1", version.value()))
-                .verifyComplete();
+        final List<KeyVersion> versions = provider.versions(ALIAS);
+        assertEquals(1, versions.size());
+        assertEquals("opaque-1", versions.get(0).value());
     }
 
     @Test
@@ -70,50 +66,45 @@ public abstract class KmsProviderContract {
                 ALIAS, Set.of(KeyPurpose.ENCRYPT_DECRYPT, KeyPurpose.SIGN_VERIFY),
                 KmsAlgorithm.AES_256_GCM);
 
-        StepVerifier.create(provider.rotate(rotation)
-                        .flatMap(result -> provider.generateDataKey(new DataKeyRequest(
-                                KeyReference.alias(ALIAS), KmsAlgorithm.AES_256_GCM, 32,
-                                AuthenticatedContext.empty()))))
-                .assertNext(dataKey -> {
-                    assertEquals(32, dataKey.plaintextKey().copyBytes().length);
-                    assertTrue(dataKey.encryptedKey().length > 0);
-                    dataKey.plaintextKey().close();
-                    assertTrue(dataKey.plaintextKey().isDestroyed());
-                })
-                .verifyComplete();
+        provider.rotate(rotation);
+        final DataKeyResult dataKey = provider.generateDataKey(new DataKeyRequest(
+                KeyReference.alias(ALIAS), KmsAlgorithm.AES_256_GCM, 32,
+                AuthenticatedContext.empty()));
+        assertEquals(32, dataKey.plaintextKey().copyBytes().length);
+        assertTrue(dataKey.encryptedKey().length > 0);
+        dataKey.plaintextKey().close();
+        assertTrue(dataKey.plaintextKey().isDestroyed());
 
         final KmsProvider signingProvider = createProvider();
         final byte[] message = "contract-message".getBytes(StandardCharsets.UTF_8);
-        StepVerifier.create(signingProvider.rotate(rotation)
-                        .flatMap(result -> signingProvider.sign(new SignRequest(
-                                KeyReference.alias(ALIAS), KmsAlgorithm.RSA_PSS_SHA256,
-                                message, AuthenticatedContext.empty())))
-                        .flatMap(signature -> signingProvider.verify(new VerifyRequest(
-                                signature.key(), signature.algorithm(), message, signature.signature(),
-                                AuthenticatedContext.empty()))))
-                .assertNext(result -> assertTrue(result.valid()))
-                .verifyComplete();
+        signingProvider.rotate(rotation);
+        final SignatureResult signature = signingProvider.sign(new SignRequest(
+                KeyReference.alias(ALIAS), KmsAlgorithm.RSA_PSS_SHA256,
+                message, AuthenticatedContext.empty()));
+        final VerificationResult result = signingProvider.verify(new VerifyRequest(
+                signature.key(), signature.algorithm(), message, signature.signature(),
+                AuthenticatedContext.empty()));
+        assertTrue(result.valid());
 
-        StepVerifier.create(signingProvider.verify(new VerifyRequest(
-                        KeyReference.alias(ALIAS), KmsAlgorithm.RSA_PSS_SHA256,
-                        "tampered".getBytes(StandardCharsets.UTF_8), new byte[]{1},
-                        AuthenticatedContext.empty())))
-                .assertNext(result -> assertFalse(result.valid()))
-                .verifyComplete();
+        final VerificationResult tampered = signingProvider.verify(new VerifyRequest(
+                KeyReference.alias(ALIAS), KmsAlgorithm.RSA_PSS_SHA256,
+                "tampered".getBytes(StandardCharsets.UTF_8), new byte[]{1},
+                AuthenticatedContext.empty()));
+        assertFalse(tampered.valid());
     }
 
     @Test
     void test_AC3363_1_providerRejectsNullInputsAsStableFailures() {
         final KmsProvider provider = createProvider();
 
-        StepVerifier.create(provider.encrypt(null)).expectError(KmsException.class).verify();
-        StepVerifier.create(provider.decrypt(null)).expectError(KmsException.class).verify();
-        StepVerifier.create(provider.generateDataKey(null)).expectError(KmsException.class).verify();
-        StepVerifier.create(provider.decryptDataKey(null)).expectError(KmsException.class).verify();
-        StepVerifier.create(provider.sign(null)).expectError(KmsException.class).verify();
-        StepVerifier.create(provider.verify(null)).expectError(KmsException.class).verify();
-        StepVerifier.create(provider.rotate(null)).expectError(KmsException.class).verify();
-        StepVerifier.create(provider.versions(null)).expectError(KmsException.class).verify();
+        assertThrows(KmsException.class, () -> provider.encrypt(null));
+        assertThrows(KmsException.class, () -> provider.decrypt(null));
+        assertThrows(KmsException.class, () -> provider.generateDataKey(null));
+        assertThrows(KmsException.class, () -> provider.decryptDataKey(null));
+        assertThrows(KmsException.class, () -> provider.sign(null));
+        assertThrows(KmsException.class, () -> provider.verify(null));
+        assertThrows(KmsException.class, () -> provider.rotate(null));
+        assertThrows(KmsException.class, () -> provider.versions(null));
     }
 
     @Test
@@ -121,14 +112,10 @@ public abstract class KmsProviderContract {
         final KmsProvider provider = createProvider();
         final byte[] oversized = new byte[provider.capabilities().maxDirectBytes() + 1];
 
-        StepVerifier.create(provider.encrypt(new EncryptRequest(
-                        KeyReference.alias(ALIAS), KmsAlgorithm.AES_256_GCM, oversized,
-                        AuthenticatedContext.empty())))
-                .expectErrorSatisfies(error -> {
-                    assertTrue(error instanceof KmsException);
-                    assertEquals(KmsErrorCode.INVALID_REQUEST, ((KmsException) error).code());
-                })
-                .verify();
+        final KmsException error = assertThrows(KmsException.class, () -> provider.encrypt(new EncryptRequest(
+                KeyReference.alias(ALIAS), KmsAlgorithm.AES_256_GCM, oversized,
+                AuthenticatedContext.empty())));
+        assertEquals(KmsErrorCode.INVALID_REQUEST, error.code());
     }
 
     @Test
@@ -138,15 +125,14 @@ public abstract class KmsProviderContract {
         final RotationRequest rotation = new RotationRequest(
                 ALIAS, Set.of(KeyPurpose.SIGN_VERIFY), KmsAlgorithm.RSA_PSS_SHA256);
 
-        StepVerifier.create(provider.rotate(rotation)
-                        .flatMap(first -> provider.sign(new SignRequest(
-                                KeyReference.alias(ALIAS), KmsAlgorithm.RSA_PSS_SHA256,
-                                message, AuthenticatedContext.empty())))
-                        .flatMap(signature -> provider.rotate(rotation)
-                                .flatMap(second -> provider.verify(new VerifyRequest(
-                                        signature.key(), signature.algorithm(), message,
-                                        signature.signature(), AuthenticatedContext.empty())))))
-                .assertNext(result -> assertTrue(result.valid()))
-                .verifyComplete();
+        provider.rotate(rotation);
+        final SignatureResult signature = provider.sign(new SignRequest(
+                KeyReference.alias(ALIAS), KmsAlgorithm.RSA_PSS_SHA256,
+                message, AuthenticatedContext.empty()));
+        provider.rotate(rotation);
+        final VerificationResult result = provider.verify(new VerifyRequest(
+                signature.key(), signature.algorithm(), message,
+                signature.signature(), AuthenticatedContext.empty()));
+        assertTrue(result.valid());
     }
 }

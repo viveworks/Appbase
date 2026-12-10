@@ -19,35 +19,49 @@
 
 package com.viveworks.appbase.security.kms;
 
-import reactor.core.publisher.Flux;
-import reactor.core.publisher.Mono;
+import java.util.List;
 
-/** Reactive provider SPI shared by managed-KMS leaves and deterministic test fixtures. */
+/**
+ * Provider-neutral blocking SPI shared by managed-KMS leaves and deterministic test fixtures.
+ *
+ * <p>This is the one adapter seam a provider leaf implements: {@code appbase-security-kms-core}'s
+ * {@code KeyManagementService} calls it directly, and {@code appbase-security-kms-reactive}'s
+ * {@code ReactiveKeyManagementService} calls the same instance offloaded onto a bounded elastic
+ * scheduler so unavoidable blocking provider-SDK work never runs on an event-loop thread. A leaf
+ * implements this interface exactly once; neither sibling style wraps the other.
+ */
 public interface KmsProvider {
     /** Describes stable algorithms and payload bounds without invoking provider transport. */
     KmsCapabilities capabilities();
 
     /** Encrypts a provider-supported bounded payload. */
-    Mono<EncryptResult> encrypt(EncryptRequest request);
+    EncryptResult encrypt(EncryptRequest request);
 
     /** Decrypts a provider-produced bounded ciphertext. */
-    Mono<DecryptResult> decrypt(DecryptRequest request);
+    DecryptResult decrypt(DecryptRequest request);
 
     /** Generates a destroyable plaintext data key and encrypted copy. */
-    Mono<DataKeyResult> generateDataKey(DataKeyRequest request);
+    DataKeyResult generateDataKey(DataKeyRequest request);
 
     /** Decrypts an envelope data key into bounded destroyable memory. */
-    Mono<DestroyableSecret> decryptDataKey(DecryptRequest request);
+    DestroyableSecret decryptDataKey(DecryptRequest request);
 
     /** Signs a bounded message with an explicitly selected algorithm. */
-    Mono<SignatureResult> sign(SignRequest request);
+    SignatureResult sign(SignRequest request);
 
     /** Verifies a signature without converting provider failures into false. */
-    Mono<VerificationResult> verify(VerifyRequest request);
+    VerificationResult verify(VerifyRequest request);
 
     /** Advances a portable alias to a new opaque provider version. */
-    Mono<RotationResult> rotate(RotationRequest request);
+    RotationResult rotate(RotationRequest request);
 
-    /** Lists versions lazily and with downstream demand. */
-    Flux<KeyVersion> versions(KeyAlias alias);
+    /** Lists every known version for an alias, oldest first, in one bounded call. */
+    List<KeyVersion> versions(KeyAlias alias);
+
+    /**
+     * Releases any native provider-client or rotation-worker resource this leaf owns. The default
+     * implementation is a no-op for leaves, such as the deterministic test fixture, that own nothing.
+     */
+    default void close() {
+    }
 }

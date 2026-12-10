@@ -26,17 +26,13 @@
     <artifactId>appbase-security-kms-core</artifactId>
     <packaging>jar</packaging>
     <name>Appbase Security KMS Core</name>
-    <description>Provider-neutral reactive KMS contracts, models, errors, and conformance kit.</description>
+    <description>Provider-neutral standard/blocking KMS contracts, models, errors, and conformance kit.</description>
 
     <dependencies>
         <dependency>
-            <groupId>io.projectreactor</groupId>
-            <artifactId>reactor-core</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>io.projectreactor</groupId>
-            <artifactId>reactor-test</artifactId>
-            <scope>test</scope>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-core</artifactId>
+            <version>${appbase.version}</version>
         </dependency>
     </dependencies>
 

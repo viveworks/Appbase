@@ -20,17 +20,15 @@
 package com.viveworks.appbase.security.kms;
 
 import org.junit.jupiter.api.Test;
-import reactor.core.publisher.Mono;
-import reactor.test.StepVerifier;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -48,20 +46,15 @@ class KmsEnvelopeServiceTest {
         final KmsEnvelopeService service = new KmsEnvelopeService(provider);
         final EnvelopeEncryptRequest request = request("sensitive-order");
 
-        StepVerifier.create(Mono.zip(service.encrypt(request), service.encrypt(request)))
-                .assertNext(pair -> {
-                    assertFalse(Arrays.equals(pair.getT1().nonce(), pair.getT2().nonce()));
-                    assertFalse(Arrays.equals(pair.getT1().ciphertext(), pair.getT2().ciphertext()));
-                })
-                .verifyComplete();
+        final EncryptedEnvelope first = service.encrypt(request);
+        final EncryptedEnvelope second = service.encrypt(request);
+        assertFalse(Arrays.equals(first.nonce(), second.nonce()));
+        assertFalse(Arrays.equals(first.ciphertext(), second.ciphertext()));
         assertTrue(provider.lastIssuedSecret().orElseThrow().isDestroyed());
 
-        StepVerifier.create(service.encrypt(request)
-                        .flatMap(envelope -> service.decrypt(
-                                new EnvelopeDecryptRequest(envelope, CONTEXT))))
-                .assertNext(result -> assertArrayEquals(
-                        "sensitive-order".getBytes(StandardCharsets.UTF_8), result.plaintext()))
-                .verifyComplete();
+        final EncryptedEnvelope envelope = service.encrypt(request);
+        final DecryptResult result = service.decrypt(new EnvelopeDecryptRequest(envelope, CONTEXT));
+        assertArrayEquals("sensitive-order".getBytes(StandardCharsets.UTF_8), result.plaintext());
         assertTrue(provider.lastIssuedSecret().orElseThrow().isDestroyed());
     }
 
@@ -69,11 +62,7 @@ class KmsEnvelopeServiceTest {
     void test_AC3368_1_tamperContextKeyVersionAndAlgorithmFailClosed() {
         final DeterministicKmsProvider provider = provider();
         final KmsEnvelopeService service = new KmsEnvelopeService(provider);
-        final AtomicReference<EncryptedEnvelope> captured = new AtomicReference<>();
-        StepVerifier.create(service.encrypt(request("payload")))
-                .assertNext(captured::set)
-                .verifyComplete();
-        final EncryptedEnvelope envelope = captured.get();
+        final EncryptedEnvelope envelope = service.encrypt(request("payload"));
 
         final byte[] tamperedCiphertext = envelope.ciphertext();
         tamperedCiphertext[0] ^= 1;
@@ -98,14 +87,10 @@ class KmsEnvelopeServiceTest {
                 Map.of(ALIAS, List.of(VERSION)), bounded);
         final KmsEnvelopeService service = new KmsEnvelopeService(provider);
 
-        StepVerifier.create(service.encrypt(request("oversized")))
-                .expectErrorSatisfies(error -> assertTrue(error instanceof KmsException))
-                .verify();
-        StepVerifier.create(service.encrypt(new EnvelopeEncryptRequest(
-                        KeyReference.alias(ALIAS), KmsAlgorithm.RSA_OAEP_SHA256,
-                        new byte[]{1}, CONTEXT)))
-                .expectErrorSatisfies(error -> assertTrue(error instanceof KmsException))
-                .verify();
+        assertThrows(KmsException.class, () -> service.encrypt(request("oversized")));
+        assertThrows(KmsException.class, () -> service.encrypt(new EnvelopeEncryptRequest(
+                KeyReference.alias(ALIAS), KmsAlgorithm.RSA_OAEP_SHA256,
+                new byte[]{1}, CONTEXT)));
         assertTrue(provider.transportInvocations() == 0);
     }
 
@@ -115,37 +100,29 @@ class KmsEnvelopeServiceTest {
         final KmsEnvelopeService service = new KmsEnvelopeService(provider);
         final EnvelopeEncryptRequest request = request("rotating-payload");
 
-        StepVerifier.create(service.encrypt(request).flatMap(oldEnvelope ->
-                        provider.rotate(new RotationRequest(ALIAS,
-                                        Set.of(KeyPurpose.ENCRYPT_DECRYPT), KmsAlgorithm.AES_256_GCM))
-                                .then(service.encrypt(request))
-                                .flatMap(newEnvelope -> Mono.zip(
-                                        service.decrypt(new EnvelopeDecryptRequest(oldEnvelope, CONTEXT)),
-                                        service.decrypt(new EnvelopeDecryptRequest(newEnvelope, CONTEXT)))
-                                        .doOnNext(results -> {
-                                            assertNotEquals(oldEnvelope.key(), newEnvelope.key());
-                                            assertArrayEquals(results.getT1().plaintext(),
-                                                    results.getT2().plaintext());
-                                            final EncryptedEnvelope rolledBack = copy(newEnvelope,
-                                                    oldEnvelope.key(),
-                                                    newEnvelope.keyEncryptionAlgorithm(),
-                                                    newEnvelope.ciphertext());
-                                            expectIntegrity(service, rolledBack, CONTEXT);
-                                        }))))
-                .expectNextCount(1)
-                .verifyComplete();
+        final EncryptedEnvelope oldEnvelope = service.encrypt(request);
+        provider.rotate(new RotationRequest(ALIAS, Set.of(KeyPurpose.ENCRYPT_DECRYPT), KmsAlgorithm.AES_256_GCM));
+        final EncryptedEnvelope newEnvelope = service.encrypt(request);
+
+        final DecryptResult oldResult = service.decrypt(new EnvelopeDecryptRequest(oldEnvelope, CONTEXT));
+        final DecryptResult newResult = service.decrypt(new EnvelopeDecryptRequest(newEnvelope, CONTEXT));
+        assertNotEquals(oldEnvelope.key(), newEnvelope.key());
+        assertArrayEquals(oldResult.plaintext(), newResult.plaintext());
+
+        final EncryptedEnvelope rolledBack = copy(newEnvelope,
+                oldEnvelope.key(), newEnvelope.keyEncryptionAlgorithm(), newEnvelope.ciphertext());
+        expectIntegrity(service, rolledBack, CONTEXT);
     }
 
     @Test
     void test_AC3368_1_codecRejectsMalformedTruncatedAndTrailingEnvelopes() {
         final DeterministicKmsProvider provider = provider();
         final KmsEnvelopeService service = new KmsEnvelopeService(provider);
-        final AtomicReference<EncryptedEnvelope> captured = new AtomicReference<>();
-        StepVerifier.create(service.encrypt(request("codec"))).assertNext(captured::set).verifyComplete();
+        final EncryptedEnvelope captured = service.encrypt(request("codec"));
 
-        final byte[] encoded = KmsEnvelopeCodec.encode(captured.get());
+        final byte[] encoded = KmsEnvelopeCodec.encode(captured);
         final EncryptedEnvelope decoded = KmsEnvelopeCodec.decode(encoded);
-        assertArrayEquals(captured.get().ciphertext(), decoded.ciphertext());
+        assertArrayEquals(captured.ciphertext(), decoded.ciphertext());
         assertThrows(KmsException.class,
                 () -> KmsEnvelopeCodec.decode(Arrays.copyOf(encoded, encoded.length - 1)));
         final byte[] trailing = Arrays.copyOf(encoded, encoded.length + 1);
@@ -175,11 +152,8 @@ class KmsEnvelopeServiceTest {
     private static void expectIntegrity(final KmsEnvelopeService service,
                                         final EncryptedEnvelope envelope,
                                         final AuthenticatedContext context) {
-        StepVerifier.create(service.decrypt(new EnvelopeDecryptRequest(envelope, context)))
-                .expectErrorSatisfies(error -> {
-                    assertTrue(error instanceof KmsException);
-                    assertTrue(((KmsException) error).code() == KmsErrorCode.INTEGRITY_FAILURE);
-                })
-                .verify();
+        final KmsException error = assertThrows(KmsException.class,
+                () -> service.decrypt(new EnvelopeDecryptRequest(envelope, context)));
+        assertTrue(error.code() == KmsErrorCode.INTEGRITY_FAILURE);
     }
 }

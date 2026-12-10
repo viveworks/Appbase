@@ -20,7 +20,6 @@
 package com.viveworks.appbase.security.kms;
 
 import org.junit.jupiter.api.Test;
-import reactor.test.StepVerifier;
 
 import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
@@ -37,23 +36,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class KmsCoreAcceptanceTest {
 
     @Test
-    void test_AC3363_1_reactiveProviderHonorsDemandCancellationAndFailClosedValidation() {
+    void test_AC3363_1_blockingProviderListsVersionsAndFailsClosedOnNullValidation() {
         final KeyAlias alias = KeyAlias.of("tenant-data");
         final DeterministicKmsProvider provider = new DeterministicKmsProvider(
                 Map.of(alias, List.of(KeyVersion.of("opaque-a"), KeyVersion.of("opaque-b"))));
 
-        StepVerifier.create(provider.versions(alias), 0)
-                .thenRequest(1)
-                .expectNext(KeyVersion.of("opaque-a"))
-                .thenCancel()
-                .verify();
+        assertEquals(
+                List.of(KeyVersion.of("opaque-a"), KeyVersion.of("opaque-b")),
+                provider.versions(alias));
 
-        StepVerifier.create(provider.encrypt(null))
-                .expectErrorSatisfies(error -> {
-                    assertTrue(error instanceof KmsException);
-                    assertEquals(KmsErrorCode.INVALID_REQUEST, ((KmsException) error).code());
-                })
-                .verify();
+        final KmsException error = assertThrows(KmsException.class, () -> provider.encrypt(null));
+        assertEquals(KmsErrorCode.INVALID_REQUEST, error.code());
     }
 
     @Test

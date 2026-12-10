@@ -30,5 +30,6 @@
 
     <modules>
         <module>appbase-security-kms-core</module>
+        <module>appbase-security-kms-reactive</module>
     </modules>
 </project>
