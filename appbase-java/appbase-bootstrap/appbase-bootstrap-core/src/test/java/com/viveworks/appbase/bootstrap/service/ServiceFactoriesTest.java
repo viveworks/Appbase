@@ -24,6 +24,8 @@ import com.viveworks.appbase.core.AppbaseCore;
 import com.viveworks.appbase.core.service.AppbaseConfiguration;
 import com.viveworks.appbase.core.service.configuration.ConfigurationService;
 import com.viveworks.appbase.bootstrap.service.factory.DefaultAuthorizationServiceFactory;
+import com.viveworks.appbase.bootstrap.service.factory.DefaultKeyManagementServiceFactory;
+import com.viveworks.appbase.bootstrap.service.factory.DefaultReactiveKeyManagementServiceFactory;
 import com.viveworks.appbase.bootstrap.service.factory.StaticClusterServiceFactory;
 import com.viveworks.appbase.bootstrap.service.factory.DefaultFirebaseAuthServiceFactory;
 import com.viveworks.appbase.bootstrap.service.factory.DefaultHealthCheckServiceFactory;
@@ -39,6 +41,8 @@ import com.viveworks.appbase.core.AppbaseException;
 import com.viveworks.appbase.service.authorization.AuthorizationService;
 import com.viveworks.appbase.service.cluster.ClusterService;
 import com.viveworks.appbase.service.cluster.StaticClusterServiceConfiguration;
+import com.viveworks.appbase.security.kms.KeyManagementService;
+import com.viveworks.appbase.security.kms.reactive.ReactiveKeyManagementService;
 import com.viveworks.appbase.service.health.HealthCheckService;
 import com.viveworks.appbase.service.id.IdService;
 import com.viveworks.appbase.service.password.PasswordService;
@@ -62,7 +66,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * Unit tests for all 11 built-in {@link AppbaseServiceFactory} implementations.
+ * Unit tests for all 13 built-in {@link AppbaseServiceFactory} implementations.
  *
  * <p>Tests cover three behaviours per factory:
  * <ol>
@@ -364,5 +368,48 @@ class ServiceFactoriesTest {
     void supportMessageStoreFactory_jdbiClientServiceConstructor_serviceType() {
         assertEquals(SupportMessageStore.class,
             new JdbiSupportMessageStoreFactory(mock(JdbiClientService.class)).serviceType());
+    }
+
+    // ── DefaultKeyManagementServiceFactory / DefaultReactiveKeyManagementServiceFactory ────────────
+
+    @Test
+    void keyManagementServiceFactory_predefined_returnsSameInstance() throws AppbaseException {
+        KeyManagementService svc = mock(KeyManagementService.class);
+        assertSame(svc,
+            new DefaultKeyManagementServiceFactory(svc).create(mock(AppbaseCoreServices.class), null, emptyPartial()));
+    }
+
+    @Test
+    void keyManagementServiceFactory_serviceType_isKeyManagementService() {
+        assertEquals(KeyManagementService.class,
+            new DefaultKeyManagementServiceFactory(mock(KeyManagementService.class)).serviceType());
+    }
+
+    @Test
+    void keyManagementServiceFactory_order_matchesFactoryConstant() {
+        assertEquals(DefaultKeyManagementServiceFactory.ORDER,
+            new DefaultKeyManagementServiceFactory(mock(KeyManagementService.class)).initializationOrder());
+    }
+
+    @Test
+    void reactiveKeyManagementServiceFactory_predefined_returnsSameInstance() throws AppbaseException {
+        ReactiveKeyManagementService svc = mock(ReactiveKeyManagementService.class);
+        assertSame(svc,
+            new DefaultReactiveKeyManagementServiceFactory(svc)
+                .create(mock(AppbaseCoreServices.class), null, emptyPartial()));
+    }
+
+    @Test
+    void reactiveKeyManagementServiceFactory_serviceType_isReactiveKeyManagementService() {
+        assertEquals(ReactiveKeyManagementService.class,
+            new DefaultReactiveKeyManagementServiceFactory(mock(ReactiveKeyManagementService.class)).serviceType());
+    }
+
+    @Test
+    void reactiveKeyManagementServiceFactory_order_afterStandardFactory() {
+        assertEquals(DefaultReactiveKeyManagementServiceFactory.ORDER,
+            new DefaultReactiveKeyManagementServiceFactory(mock(ReactiveKeyManagementService.class))
+                .initializationOrder());
+        assertEquals(DefaultKeyManagementServiceFactory.ORDER + 1, DefaultReactiveKeyManagementServiceFactory.ORDER);
     }
 }

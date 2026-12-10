@@ -203,6 +203,17 @@
             <artifactId>appbase-service-supportmessage</artifactId>
             <version>${appbase.version}</version>
         </dependency>
+        <!-- Security sub-modules -->
+        <dependency>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-security-kms-core</artifactId>
+            <version>${appbase.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-security-kms-reactive</artifactId>
+            <version>${appbase.version}</version>
+        </dependency>
         <!-- Guice for module-based bootstrap path -->
         <dependency>
             <groupId>com.google.inject</groupId>
