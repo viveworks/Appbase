@@ -19,6 +19,7 @@
 
 package com.viveworks.appbase.client.cloud.core.naming;
 
+import com.viveworks.appbase.client.cloud.core.SafeIdentifiers;
 import com.viveworks.appbase.client.cloud.core.credential.CloudCredentialReference;
 import com.viveworks.appbase.core.util.AppbaseUtil;
 
@@ -53,14 +54,14 @@ public final class CloudClientNames {
      * @param reference the credential reference the labeled client/operation runs under
      * @param concern a short name for the SPI concern (e.g. {@code "objectstore"}, {@code "secrets"})
      * @return {@code provider:tenantId:referenceId:concern}
-     * @throws IllegalArgumentException if {@code concern} is blank or contains the reserved {@code ':'} delimiter
+     * @throws IllegalArgumentException if {@code concern} does not match {@link SafeIdentifiers#SAFE_IDENTIFIER}
+     *         (round-3 review follow-up: {@code concern} is held to the same bound as
+     *         {@code tenantId}/{@code referenceId} now, not just a blank/{@code ':'} check -- the
+     *         rejection message never echoes {@code concern} itself)
      */
     public static String label(final CloudCredentialReference reference, final String concern) {
         AppbaseUtil.notNull(reference, "reference");
-        AppbaseUtil.notBlank(concern, "concern");
-        if (concern.indexOf(':') >= 0) {
-            throw new IllegalArgumentException("concern may not contain reserved delimiter ':': " + concern);
-        }
+        SafeIdentifiers.require(concern, "concern");
         return reference.getProvider() + ":" + reference.getTenantId() + ":" + reference.getReferenceId() + ":" + concern;
     }
 }

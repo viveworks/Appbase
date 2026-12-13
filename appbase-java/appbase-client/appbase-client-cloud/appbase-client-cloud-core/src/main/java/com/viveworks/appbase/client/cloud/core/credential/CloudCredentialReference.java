@@ -21,11 +21,11 @@ package com.viveworks.appbase.client.cloud.core.credential;
 
 import com.viveworks.appbase.client.core.clientkey.comparablevalue.ComparableValue;
 import com.viveworks.appbase.client.cloud.core.CloudProvider;
+import com.viveworks.appbase.client.cloud.core.SafeIdentifiers;
 import com.viveworks.appbase.core.util.AppbaseUtil;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
-import java.util.regex.Pattern;
 
 /**
  * An opaque, tenant-scoped pointer to cloud credential material -- never the material itself.
@@ -37,15 +37,11 @@ import java.util.regex.Pattern;
  * unlike {@link CloudCredential}, which does wrap real material and is deliberately a
  * completely separate, non-{@link Comparable}, non-key type so the two are never confused.
  *
- * <p>{@code tenantId} and {@code referenceId} must match {@link #SAFE_IDENTIFIER} -- bounded
- * length (128 chars), a narrow charset (alphanumeric, {@code .}, {@code _}, {@code -}),
- * starting with a letter or digit. This is a secret-safe/low-cardinality IDENTIFIER contract,
- * not a secret-detection one: it cannot prove a value is never a credential (no pattern check
- * can), but it does reject the shapes a real secret value overwhelmingly has in practice --
- * base64/hex blobs carrying {@code +}, {@code /}, {@code =}, whitespace, or run well past 128
- * characters -- while still accepting every reference id a configuration path, profile name, or
- * key id actually needs. The charset excludes {@code ':'} and {@code '|'} by construction, which
- * is also exactly what lets {@link com.viveworks.appbase.client.cloud.core.naming.CloudClientNames}
+ * <p>{@code tenantId} and {@code referenceId} must match {@link SafeIdentifiers#SAFE_IDENTIFIER}
+ * -- bounded length (128 chars), a narrow charset (alphanumeric, {@code .}, {@code _},
+ * {@code -}), starting with a letter or digit; see that type for the full rationale and its one
+ * honest caveat. The charset excludes {@code ':'} and {@code '|'} by construction, which is also
+ * exactly what lets {@link com.viveworks.appbase.client.cloud.core.naming.CloudClientNames}
  * build a delimiter-joined label from this reference's fields without two different
  * (provider, tenantId, referenceId) triples ever producing the same label string.
  *
@@ -61,30 +57,15 @@ import java.util.regex.Pattern;
  */
 public final class CloudCredentialReference implements ComparableValue {
 
-    /**
-     * Bounded, narrow-charset identifier shape required of {@code tenantId}/{@code referenceId}:
-     * starts with a letter or digit, then up to 127 more of letter/digit/{@code .}/{@code _}/
-     * {@code -}, 128 characters total at most.
-     */
-    static final Pattern SAFE_IDENTIFIER = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$");
-
     private final CloudProvider provider;
     private final String tenantId;
     private final String referenceId;
 
     public CloudCredentialReference(final CloudProvider provider, final String tenantId, final String referenceId) {
         this.provider = AppbaseUtil.notNull(provider, "provider");
-        this.tenantId = requireSafeIdentifier(AppbaseUtil.notBlank(tenantId, "tenantId").toString(), "tenantId");
-        this.referenceId = requireSafeIdentifier(AppbaseUtil.notBlank(referenceId, "referenceId").toString(), "referenceId");
-    }
-
-    private static String requireSafeIdentifier(final String value, final String argumentName) {
-        if (!SAFE_IDENTIFIER.matcher(value).matches()) {
-            throw new IllegalArgumentException(
-                    argumentName + " must match " + SAFE_IDENTIFIER.pattern() + " (bounded, narrow-charset identifier, " +
-                            "not a secret value): rejected the supplied value");
-        }
-        return value;
+        this.tenantId = SafeIdentifiers.require(AppbaseUtil.notBlank(tenantId, "tenantId").toString(), "tenantId");
+        this.referenceId = SafeIdentifiers.require(
+                AppbaseUtil.notBlank(referenceId, "referenceId").toString(), "referenceId");
     }
 
     public CloudProvider getProvider() {

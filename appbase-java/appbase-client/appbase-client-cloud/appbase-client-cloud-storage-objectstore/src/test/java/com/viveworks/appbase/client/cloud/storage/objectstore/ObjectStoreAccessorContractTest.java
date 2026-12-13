@@ -93,6 +93,27 @@ public abstract class ObjectStoreAccessorContractTest {
     }
 
     @Test
+    void getRangeStartingBeyondIntegerMaxValueFailsWithObjectStoreExceptionRatherThanWrapping() {
+        final ObjectStoreAccessor accessor = accessor();
+        accessor.put("put", "k6", bodyOf("0123456789")).block(Duration.ofSeconds(5));
+
+        final long beyondIntRange = (long) Integer.MAX_VALUE + 1L;
+        StepVerifier.create(accessor.get("get", "k6", ByteRange.from(beyondIntRange)))
+                .expectErrorMatches(ObjectStoreException.class::isInstance)
+                .verify(Duration.ofSeconds(5));
+    }
+
+    @Test
+    void getRangeEndingBeyondIntegerMaxValueStillReturnsOnlyTheRealContent() {
+        final ObjectStoreAccessor accessor = accessor();
+        accessor.put("put", "k7", bodyOf("0123456789")).block(Duration.ofSeconds(5));
+
+        final long beyondIntRange = (long) Integer.MAX_VALUE + 1L;
+        final InputStream result = accessor.get("get", "k7", ByteRange.of(0, beyondIntRange)).block(Duration.ofSeconds(5));
+        Assertions.assertDoesNotThrow(() -> Assertions.assertEquals("0123456789", readAll(result)));
+    }
+
+    @Test
     void listReturnsOnlyBlobsMatchingThePrefix() {
         final ObjectStoreAccessor accessor = accessor();
         accessor.put("put", "a/1", bodyOf("x")).block(Duration.ofSeconds(5));

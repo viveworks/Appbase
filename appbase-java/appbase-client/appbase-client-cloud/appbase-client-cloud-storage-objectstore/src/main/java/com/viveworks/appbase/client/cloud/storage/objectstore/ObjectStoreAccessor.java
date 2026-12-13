@@ -47,6 +47,12 @@ import java.nio.ByteBuffer;
  * increment's five operations (put/get/get-range/list/delete) are each fully specified and
  * fully tested rather than left as a larger, partially-thought-through surface.
  *
+ * <p>Every {@code op} argument below is held to
+ * {@link com.viveworks.appbase.client.cloud.core.SafeIdentifiers#SAFE_IDENTIFIER} (round-3
+ * review follow-up: {@code op} was previously unbounded despite reaching every failure's
+ * message verbatim) -- every real call site already passes a short literal like {@code "put"},
+ * so this closes a real gap without narrowing anything a real caller needs.
+ *
  * <p>Every {@code key} argument below is held to {@link ObjectKeys#requireValid(String)}'s bound
  * (round-2 review follow-up): at most 1024 characters, no control characters, matching every
  * real provider's own key-name limit. This is a shape bound, not a secret-detection control --
@@ -81,7 +87,14 @@ public interface ObjectStoreAccessor {
     Mono<InputStream> get(String op, String key);
 
     /**
-     * Only the bytes in {@code range}.
+     * Only the bytes in {@code range}. {@code range}'s offsets are {@code long} precisely so a
+     * leaf never has to narrow them before it has first checked them against the real object's
+     * length (round-3 review follow-up, M1: this fake previously narrowed to {@code int} before
+     * checking, so a start past {@link Integer#MAX_VALUE} silently wrapped instead of failing
+     * cleanly) -- every leaf must reject an out-of-bounds {@code range} with
+     * {@link ObjectStoreException}, never let a raw {@code long}-to-{@code int} narrowing bug
+     * surface as an unrelated exception type, enforced by
+     * {@code ObjectStoreAccessorContractTest}'s own {@code Integer.MAX_VALUE} boundary tests.
      *
      * @param op operation name, for metrics/tracing/failure reporting
      * @param key the object key

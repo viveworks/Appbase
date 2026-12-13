@@ -19,6 +19,7 @@
 
 package com.viveworks.appbase.client.cloud.storage.objectstore;
 
+import com.viveworks.appbase.client.cloud.core.SafeIdentifiers;
 import com.viveworks.appbase.core.util.AppbaseUtil;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -50,7 +51,7 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
 
     @Override
     public Mono<Void> put(final String op, final String key, final Flux<ByteBuffer> content) {
-        AppbaseUtil.notBlank(op, "op");
+        SafeIdentifiers.require(op, "op");
         ObjectKeys.requireValid(key);
         AppbaseUtil.notNull(content, "content");
         return content
@@ -66,7 +67,7 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
 
     @Override
     public Mono<InputStream> get(final String op, final String key) {
-        AppbaseUtil.notBlank(op, "op");
+        SafeIdentifiers.require(op, "op");
         ObjectKeys.requireValid(key);
         return Mono.defer(() -> {
             final StoredObject stored = objects.get(key);
@@ -79,7 +80,7 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
 
     @Override
     public Mono<InputStream> get(final String op, final String key, final ByteRange range) {
-        AppbaseUtil.notBlank(op, "op");
+        SafeIdentifiers.require(op, "op");
         ObjectKeys.requireValid(key);
         AppbaseUtil.notNull(range, "range");
         return Mono.defer(() -> {
@@ -87,19 +88,21 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
             if (stored == null) {
                 return Mono.error(ObjectStoreException.notFound(op, key));
             }
-            final int from = (int) range.getStart();
-            final int to = (int) range.getEnd().orElse(stored.getContent().length - 1L);
-            if (from >= stored.getContent().length) {
-                return Mono.error(ObjectStoreException.rangeOutOfBounds(op, key, stored.getContent().length, from));
+            final long contentLength = stored.getContent().length;
+            final long start = range.getStart();
+            final long end = range.getEnd().orElse(contentLength - 1L);
+            if (start >= contentLength) {
+                return Mono.error(ObjectStoreException.rangeOutOfBounds(op, key, contentLength, start));
             }
-            final int clampedTo = Math.min(to, stored.getContent().length - 1);
-            return Mono.just(new ByteArrayInputStream(Arrays.copyOfRange(stored.getContent(), from, clampedTo + 1)));
+            final long clampedEnd = Math.min(end, contentLength - 1);
+            return Mono.just(new ByteArrayInputStream(
+                    Arrays.copyOfRange(stored.getContent(), (int) start, (int) clampedEnd + 1)));
         });
     }
 
     @Override
     public Flux<Blob> list(final String op, final String prefix) {
-        AppbaseUtil.notBlank(op, "op");
+        SafeIdentifiers.require(op, "op");
         AppbaseUtil.notNull(prefix, "prefix");
         return Flux.fromIterable(objects.entrySet())
                 .filter(entry -> entry.getKey().startsWith(prefix))
@@ -113,7 +116,7 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
 
     @Override
     public Mono<Void> delete(final String op, final String key) {
-        AppbaseUtil.notBlank(op, "op");
+        SafeIdentifiers.require(op, "op");
         ObjectKeys.requireValid(key);
         return Mono.fromRunnable(() -> objects.remove(key));
     }
