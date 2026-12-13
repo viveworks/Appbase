@@ -20,6 +20,7 @@
 package com.viveworks.appbase.client.cloud.core.error;
 
 import com.viveworks.appbase.client.core.AppbaseClientRuntimeException;
+import com.viveworks.appbase.client.cloud.core.SafeIdentifiers;
 import com.viveworks.appbase.client.cloud.core.credential.CloudCredentialReference;
 import com.viveworks.appbase.core.util.AppbaseUtil;
 
@@ -83,7 +84,10 @@ public class CloudClientException extends AppbaseClientRuntimeException {
      * Builds a message naming the failed operation and the (secret-free) reference it ran
      * under, never the resolved credential itself.
      *
-     * @param op operation name, same convention as a reactive accessor's own {@code op} argument
+     * @param op operation name, same convention as a reactive accessor's own {@code op} argument,
+     *           held to {@link SafeIdentifiers#SAFE_IDENTIFIER} (round-3 review follow-up: a
+     *           caller-controlled {@code op} was previously unbounded before reaching this
+     *           message)
      * @param reference the credential reference the operation ran under
      * @param cause the originating failure
      * @return a new {@link CloudClientException}
@@ -91,7 +95,7 @@ public class CloudClientException extends AppbaseClientRuntimeException {
     public static CloudClientException forOperation(
             final String op, final CloudCredentialReference reference, final Throwable cause)
     {
-        AppbaseUtil.notBlank(op, "op");
+        SafeIdentifiers.require(op, "op");
         AppbaseUtil.notNull(reference, "reference");
         return new CloudClientException(
                 "Cloud operation '" + op + "' failed for " + reference,

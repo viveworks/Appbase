@@ -19,6 +19,7 @@
 
 package com.viveworks.appbase.client.cloud.storage.objectstore;
 
+import com.viveworks.appbase.client.cloud.core.SafeIdentifiers;
 import com.viveworks.appbase.core.util.AppbaseUtil;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -50,7 +51,7 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
 
     @Override
     public Mono<Void> put(final String op, final String key, final Flux<ByteBuffer> content) {
-        AppbaseUtil.notBlank(op, "op");
+        SafeIdentifiers.require(op, "op");
         ObjectKeys.requireValid(key);
         AppbaseUtil.notNull(content, "content");
         return content
@@ -66,7 +67,7 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
 
     @Override
     public Mono<InputStream> get(final String op, final String key) {
-        AppbaseUtil.notBlank(op, "op");
+        SafeIdentifiers.require(op, "op");
         ObjectKeys.requireValid(key);
         return Mono.defer(() -> {
             final StoredObject stored = objects.get(key);
@@ -79,7 +80,7 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
 
     @Override
     public Mono<InputStream> get(final String op, final String key, final ByteRange range) {
-        AppbaseUtil.notBlank(op, "op");
+        SafeIdentifiers.require(op, "op");
         ObjectKeys.requireValid(key);
         AppbaseUtil.notNull(range, "range");
         return Mono.defer(() -> {
@@ -101,7 +102,7 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
 
     @Override
     public Flux<Blob> list(final String op, final String prefix) {
-        AppbaseUtil.notBlank(op, "op");
+        SafeIdentifiers.require(op, "op");
         AppbaseUtil.notNull(prefix, "prefix");
         return Flux.fromIterable(objects.entrySet())
                 .filter(entry -> entry.getKey().startsWith(prefix))
@@ -115,7 +116,7 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
 
     @Override
     public Mono<Void> delete(final String op, final String key) {
-        AppbaseUtil.notBlank(op, "op");
+        SafeIdentifiers.require(op, "op");
         ObjectKeys.requireValid(key);
         return Mono.fromRunnable(() -> objects.remove(key));
     }

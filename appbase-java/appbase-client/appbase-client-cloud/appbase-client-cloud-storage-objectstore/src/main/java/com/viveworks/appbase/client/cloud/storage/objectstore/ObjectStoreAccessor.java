@@ -47,6 +47,12 @@ import java.nio.ByteBuffer;
  * increment's five operations (put/get/get-range/list/delete) are each fully specified and
  * fully tested rather than left as a larger, partially-thought-through surface.
  *
+ * <p>Every {@code op} argument below is held to
+ * {@link com.viveworks.appbase.client.cloud.core.SafeIdentifiers#SAFE_IDENTIFIER} (round-3
+ * review follow-up: {@code op} was previously unbounded despite reaching every failure's
+ * message verbatim) -- every real call site already passes a short literal like {@code "put"},
+ * so this closes a real gap without narrowing anything a real caller needs.
+ *
  * <p>Every {@code key} argument below is held to {@link ObjectKeys#requireValid(String)}'s bound
  * (round-2 review follow-up): at most 1024 characters, no control characters, matching every
  * real provider's own key-name limit. This is a shape bound, not a secret-detection control --

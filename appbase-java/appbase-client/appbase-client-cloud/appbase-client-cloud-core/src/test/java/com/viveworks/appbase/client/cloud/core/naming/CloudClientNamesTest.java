@@ -59,4 +59,21 @@ class CloudClientNamesTest {
         Assertions.assertThrows(RuntimeException.class, () -> CloudClientNames.label(null, "x"));
         Assertions.assertThrows(RuntimeException.class, () -> CloudClientNames.label(ref, " "));
     }
+
+    @Test
+    void rejectsAnOverLengthConcern() {
+        final CloudCredentialReference ref = new CloudCredentialReference(CloudProvider.AWS, "tenant", "ref");
+        Assertions.assertThrows(IllegalArgumentException.class, () -> CloudClientNames.label(ref, "c".repeat(129)));
+    }
+
+    @Test
+    void rejectionMessageNeverEchoesTheRejectedConcern() {
+        final CloudCredentialReference ref = new CloudCredentialReference(CloudProvider.AWS, "tenant", "ref");
+        final String sentinelSecret = "super-secret-token-value-should-never-appear-in-a-message";
+
+        final IllegalArgumentException thrown = Assertions.assertThrows(IllegalArgumentException.class,
+                () -> CloudClientNames.label(ref, sentinelSecret + ":with-colon"));
+
+        Assertions.assertFalse(thrown.getMessage().contains(sentinelSecret));
+    }
 }
