@@ -31,8 +31,8 @@ Nothing here is aspirational: an entry exists only for an artifact the build pro
 rejects any entry the inventory does not contain. Modules planned for later releases (for example the gRPC
 face, P-038, or multi-cloud clients, P-018) do not appear at all.
 
-⚠️ **Release-1 status.** Every release coordinate is pinned to `1.0.0`; Javadoc publication
-remains pending across these artifacts.
+⚠️ **Release status.** Existing Release-1 coordinates are pinned to `1.0.0`; the data-engineering
+contracts target `2.0.0` and are not yet released. Javadoc publication remains pending.
 
 ## Supported-public artifacts at a glance
 
@@ -41,6 +41,8 @@ remains pending across these artifacts.
 |---|---|
 | `com.viveworks.appbase:appbase-bom` | Bill of Materials |
 | `com.viveworks.appbase:appbase-core` | The Appbase core runtime every other module builds on |
+| `com.viveworks.appbase:appbase-dataeng-subject-registry` | Tenant-authorized canonical subject identity and erasure-generation contracts |
+| `com.viveworks.appbase:appbase-dataeng-erasure` | Provider-neutral erasure request, policy, manifest and receipt contracts |
 | `com.viveworks.appbase:appbase-bootstrap-core` | Bootstraps a complete Appbase stack |
 | `com.viveworks.appbase:appbase-bootstrap-servlet` | Container-neutral servlet-API deployment and registration layer shared by the Jetty, Tomcat and Undertow faces |
 | `com.viveworks.appbase:appbase-bootstrap-servlet-jetty` | Embedded Jetty 11 servlet-container implementation of `AppbaseWebServer` |

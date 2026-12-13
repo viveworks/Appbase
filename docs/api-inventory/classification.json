@@ -31,6 +31,11 @@
       "issue": 1402
     },
     {
+      "prefix": "appbase-java/appbase-dataeng",
+      "group": "data-engineering",
+      "issue": 4031
+    },
+    {
       "prefix": "appbase-java/appbase-service",
       "group": "service",
       "issue": 1403
@@ -387,6 +392,33 @@
       "backend": "YAML core configuration (`AppbaseCoreBootstrapConfiguration`); no external backend required — the JPA and Lucene stores are optional",
       "docs_destination": "stack-test configuration `appbase-stacktest/src/main/resources/appbase-stacktest-core.yaml`; Javadoc is not published yet (internal work item 1402)",
       "limitations": "The largest public surface (about 560 public types); the published-vs-internal package split is still undecided (internal work item 1399 work list). Release coordinate: `1.0.0`."
+    },
+    "com.viveworks.appbase:appbase-dataeng": {
+      "family": "build",
+      "support": "internal-implementation",
+      "evidence": "aggregator (packaging=pom); it produces no consumable API of its own."
+    },
+    "com.viveworks.appbase:appbase-dataeng-erasure": {
+      "family": "data-engineering",
+      "support": "supported-public",
+      "evidence": "test: ErasureContractTest verifies the P053-E3566 provider-neutral request, policy, manifest, and receipt contracts.",
+      "entry_points": [
+        "`ErasureService`, `ErasurePolicy`, `ErasureRequest`, `ErasurePolicyDecision`, `ErasureReceipt`"
+      ],
+      "backend": "Provider-neutral reactive contracts; implementations supply registry, policy, storage, key-management, and downstream-processor backends.",
+      "docs_destination": "`appbase-java/appbase-dataeng/appbase-dataeng-erasure/README.md`; P053-E3566 data-subject erasure specification",
+      "limitations": "Contracts only in N01; provider adapters and runtime orchestration are delivered by later P053-E3566 nodes. Planned release coordinate: `2.0.0`."
+    },
+    "com.viveworks.appbase:appbase-dataeng-subject-registry": {
+      "family": "data-engineering",
+      "support": "supported-public",
+      "evidence": "test: SubjectIdentityContractTest verifies tenant-bound canonical identities, generation fencing, and non-disclosing raw identifiers.",
+      "entry_points": [
+        "`SubjectResolutionService`, `CanonicalSubjectRef`, `RawSubjectIdentifier`, `ErasureGeneration`"
+      ],
+      "backend": "Provider-neutral reactive contracts; implementations supply the tenant-authorized subject registry.",
+      "docs_destination": "`appbase-java/appbase-dataeng/appbase-dataeng-subject-registry/README.md`; P053-E3566 data-subject erasure specification",
+      "limitations": "Contracts only in N01; durable registry implementations and adapters are delivered by later P053-E3566 nodes. Planned release coordinate: `2.0.0`."
     },
     "com.viveworks.appbase:appbase-java": {
       "family": "build",

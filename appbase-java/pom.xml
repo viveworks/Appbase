@@ -90,6 +90,7 @@
     <modules>
         <module>appbase-core</module>
         <module>appbase-client</module>
+        <module>appbase-dataeng</module>
         <module>appbase-service</module>
         <module>appbase-bootstrap</module>
     </modules>
