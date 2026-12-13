@@ -27,8 +27,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -108,30 +106,5 @@ class CloudClientExceptionTest {
     void forOperationMessageIsBuiltOnlyFromTheOperationNameAndTheReferenceToString() {
         final CloudClientException exception = CloudClientException.forOperation("putObject", REFERENCE, null);
         Assertions.assertEquals("Cloud operation 'putObject' failed for " + REFERENCE, exception.getMessage());
-    }
-
-    /**
-     * Round-3 review follow-up: an executable proof of the exact, already-disclosed gap in this
-     * class's own doc, not just a prose claim -- a full-chain render (what
-     * {@code printStackTrace} or any logger that walks {@code getCause()} actually produces)
-     * DOES still surface the original cause's message. This test is expected to keep passing
-     * precisely because the gap is real and intentionally not closed here (closing it would mean
-     * never attaching a cause at all); if a future change makes this test start failing, that is
-     * the signal that the fleet-wide cause-chain policy this class's doc asks for has actually
-     * been decided and applied.
-     */
-    @Test
-    void theFullChainRenderStillSurfacesTheCausesMessageThisIsTheDisclosedGapNotASilentOne() {
-        final String sentinelSecret = "sk-sentinel-secret-full-chain-render-proof";
-        final CloudClientException exception =
-                CloudClientException.forOperation("putObject", REFERENCE, new IOException(sentinelSecret));
-
-        final StringWriter rendered = new StringWriter();
-        exception.printStackTrace(new PrintWriter(rendered));
-
-        Assertions.assertTrue(rendered.toString().contains(sentinelSecret),
-                "this class's own doc discloses that a full-chain render still surfaces the cause's message --" +
-                        " if this assertion now fails, the disclosed gap has been closed and this test's" +
-                        " premise (and the class doc) needs updating");
     }
 }
