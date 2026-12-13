@@ -46,12 +46,14 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BlockingChatModelApiTest {
@@ -105,13 +107,36 @@ class BlockingChatModelApiTest {
         }
     }
 
+    /**
+     * The literal-pom check above only proves this module's own direct dependency entries don't
+     * name Reactor; it would stay green even if a direct dependency transitively pulled Reactor
+     * back in. This test instead inspects the module's actual resolved runtime classpath -- the
+     * classloader that loaded this test class itself, built by Surefire from Maven's resolved
+     * dependency graph -- and proves no Reactor class is reachable from it at all.
+     */
+    @Test
+    void resolvedRuntimeClasspathNeverContainsReactor() {
+        final List<String> reactiveTypes = List.of(
+                "reactor.core.publisher.Mono",
+                "reactor.core.publisher.Flux",
+                "reactor.core.CoreSubscriber",
+                "com.viveworks.appbase.ai.ChatModel");
+        final ClassLoader classpath = BlockingChatModelApiTest.class.getClassLoader();
+        for (String typeName : reactiveTypes) {
+            assertThrows(ClassNotFoundException.class, () -> Class.forName(typeName, false, classpath),
+                    typeName + " must not be resolvable from the blocking module's resolved " +
+                            "classpath -- a blocking-only consumer must never receive Reactor " +
+                            "or the reactive ChatModel transitively");
+        }
+    }
+
     @Test
     void fullCoordinateAllowlistRejectsWrongGroupAndScope() {
         final Set<DependencyCoordinate> wrongGroup = Set.of(
-                new DependencyCoordinate("example.invalid", "appbase-ai-core", "compile", false,
+                new DependencyCoordinate("example.invalid", "appbase-ai-core-common", "compile", false,
                         "jar", ""));
         final Set<DependencyCoordinate> wrongScope = Set.of(
-                new DependencyCoordinate("com.viveworks.appbase", "appbase-ai-core", "test", false,
+                new DependencyCoordinate("com.viveworks.appbase", "appbase-ai-core-common", "test", false,
                         "jar", ""));
 
         assertFalse(allowedDependencies().equals(wrongGroup));
@@ -194,6 +219,24 @@ class BlockingChatModelApiTest {
         }
 
         @Override
+        public BlockingChatModelConformance.LazyFailureProbe lazyStreamFailure() {
+            final AtomicBoolean closed = new AtomicBoolean();
+            final AtomicInteger pulls = new AtomicInteger();
+            final ChatProviderException failure = new ChatProviderException("provider",
+                    ChatErrorCode.TIMEOUT, RetryDirective.retryableDelayUnknown());
+            final BlockingChatModel model = model(() -> {
+                throw new AssertionError("completion not under test");
+            }, () -> Stream.generate(() -> {
+                if (pulls.getAndIncrement() == 0) {
+                    return new ChatChunk("request-1", 0, "part", Optional.empty(), Optional.empty(),
+                            Map.of());
+                }
+                throw failure;
+            }).onClose(() -> closed.set(true)));
+            return new BlockingChatModelConformance.LazyFailureProbe(model, failure, closed::get);
+        }
+
+        @Override
         public BlockingChatModelConformance.ClosureProbe closure() {
             final AtomicBoolean streamClosed = new AtomicBoolean();
             final List<ChatChunk> chunks = new ArrayList<>(List.of(
@@ -214,8 +257,8 @@ class BlockingChatModelApiTest {
 
     private Set<DependencyCoordinate> allowedDependencies() {
         return Set.of(
-                new DependencyCoordinate("com.viveworks.appbase", "appbase-ai-core", "compile", false,
-                        "jar", ""));
+                new DependencyCoordinate("com.viveworks.appbase", "appbase-ai-core-common", "compile",
+                        false, "jar", ""));
     }
 
     private DependencyCoordinate coordinate(final Element dependency) {

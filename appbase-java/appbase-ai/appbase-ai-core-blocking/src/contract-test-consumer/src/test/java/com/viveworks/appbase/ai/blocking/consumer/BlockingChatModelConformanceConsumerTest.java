@@ -41,6 +41,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -101,6 +102,22 @@ class BlockingChatModelConformanceConsumerTest {
             }, () -> {
                 throw failure;
             }), failure);
+        }
+
+        @Override public BlockingChatModelConformance.LazyFailureProbe lazyStreamFailure() {
+            final AtomicBoolean closed = new AtomicBoolean();
+            final AtomicInteger pulls = new AtomicInteger();
+            final ChatProviderException failure = failure(ChatErrorCode.TIMEOUT);
+            final BlockingChatModel cancellable = model(() -> {
+                throw new AssertionError("completion not under test");
+            }, () -> Stream.generate(() -> {
+                if (pulls.getAndIncrement() == 0) {
+                    return new ChatChunk("request-1", 0, "chunk-0", Optional.empty(),
+                            Optional.empty(), Map.of());
+                }
+                throw failure;
+            }).onClose(() -> closed.set(true)));
+            return new BlockingChatModelConformance.LazyFailureProbe(cancellable, failure, closed::get);
         }
 
         @Override public BlockingChatModelConformance.ClosureProbe closure() {

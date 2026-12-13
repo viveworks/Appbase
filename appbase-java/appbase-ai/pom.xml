@@ -14,6 +14,7 @@
     <description>Aggregator for provider-neutral and provider-specific AI modules</description>
 
     <modules>
+        <module>appbase-ai-core-common</module>
         <module>appbase-ai-core</module>
         <module>appbase-ai-core-blocking</module>
     </modules>

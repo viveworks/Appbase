@@ -59,6 +59,7 @@ public final class BlockingChatModelConformance {
         verifySuccess(factory.success(), request);
         verifyCompletionFailure(factory.completionFailure(), request);
         verifyStreamFailure(factory.streamFailure(), request);
+        verifyLazyStreamFailure(factory.lazyStreamFailure(), request);
         verifyCloseBeforeFirst(factory.closure(), request);
         verifyCloseMidstream(factory.closure(), request);
     }
@@ -85,6 +86,24 @@ public final class BlockingChatModelConformance {
         final Throwable thrown = Assertions.assertThrows(Throwable.class,
                 () -> probe.model().stream(request));
         Assertions.assertSame(probe.failure(), thrown);
+    }
+
+    /**
+     * A {@link Stream} is lazy: {@link BlockingChatModel#stream} returning normally only proves
+     * the stream was constructed, not that the provider has produced anything yet. This checks
+     * the other, more common failure shape -- the stream opens successfully and the provider
+     * fails later, during iteration or a terminal operation -- and that closing the stream (as a
+     * caller's try-with-resources must) still reaches the transport probe on that path.
+     */
+    private static void verifyLazyStreamFailure(final LazyFailureProbe probe, final ChatRequest request) {
+        try (Stream<ChatChunk> stream = probe.model().stream(request)) {
+            final Throwable thrown = Assertions.assertThrows(Throwable.class, stream::toList,
+                    "a provider failure during traversal must surface from the terminal " +
+                            "operation, not from the lazy stream() call itself");
+            Assertions.assertSame(probe.failure(), thrown);
+        }
+        Assertions.assertTrue(probe.closed().getAsBoolean(),
+                "closing a stream that failed during traversal must still release the transport");
     }
 
     private static void verifyCloseBeforeFirst(final ClosureProbe probe, final ChatRequest request) {
@@ -121,9 +140,17 @@ public final class BlockingChatModelConformance {
         FailureProbe completionFailure();
 
         /**
-         * @return stream-error scenario with an identity-stable failure
+         * @return stream-error scenario with an identity-stable failure, failing eagerly from
+         *     the {@code stream()} call itself
          */
         FailureProbe streamFailure();
+
+        /**
+         * @return stream-error scenario where {@code stream()} returns successfully and the
+         *     identity-stable failure instead surfaces lazily, during iteration/a terminal
+         *     operation, with a transport-closure observation
+         */
+        LazyFailureProbe lazyStreamFailure();
 
         /**
          * @return fresh early-close scenario
@@ -161,6 +188,24 @@ public final class BlockingChatModelConformance {
         public FailureProbe {
             Objects.requireNonNull(model, "model");
             Objects.requireNonNull(failure, "failure");
+        }
+    }
+
+    /**
+     * Error scenario whose exact failure instance must surface from a terminal operation on an
+     * already-successfully-returned stream, with an observation connected to the model's
+     * transport boundary so closing after that failure can be proven to release it.
+     *
+     * @param model model under test
+     * @param failure exact expected failure instance, thrown lazily during traversal
+     * @param closed streaming transport closure observation
+     */
+    public record LazyFailureProbe(BlockingChatModel model, Throwable failure, BooleanSupplier closed) {
+        /** Validates the model, expected failure, and closure observation. */
+        public LazyFailureProbe {
+            Objects.requireNonNull(model, "model");
+            Objects.requireNonNull(failure, "failure");
+            Objects.requireNonNull(closed, "closed");
         }
     }
 

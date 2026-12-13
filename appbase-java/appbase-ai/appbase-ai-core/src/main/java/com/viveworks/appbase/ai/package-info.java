@@ -17,7 +17,10 @@
  * limitations under the License.
  */
 /**
- * Provider-neutral reactive AI contracts and immutable request/response models.
+ * The reactive {@code ChatModel} SPI. The provider-neutral request/response models it uses live
+ * in {@code appbase-ai-core-common} instead, under this same package name -- a split package
+ * across the two jars, deliberate and import-transparent, so a blocking-only consumer of
+ * {@code appbase-ai-core-blocking} never pulls in Reactor or this module.
  *
  * @author Navaneeth Mysore G
  * @author Claude
