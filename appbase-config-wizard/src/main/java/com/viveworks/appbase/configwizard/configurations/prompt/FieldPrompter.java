@@ -318,10 +318,11 @@ public final class FieldPrompter {
      *
      * <p>Shows a menu-driven loop where the user can add entries (key then value),
      * delete entries by index number, or finish. The default value (if any) is
-     * offered as a one-keystroke shortcut. A tip is shown when the value type is
+     * offered as a one-keystroke shortcut that omits the property so the enclosing
+     * builder retains its exact collection, including contextual type metadata. A tip is shown when the value type is
      * itself a collection or object (to explain JSON syntax).
      */
-    private void handleMapField(final FieldInfo field, final PromptUtil promptUtil,
+    void handleMapField(final FieldInfo field, final PromptUtil promptUtil,
             final Terminal terminal, final Map<String, Object> fieldValues,
             final int depth) throws Exception {
         PrintWriter out = terminal.writer();
@@ -342,7 +343,6 @@ public final class FieldPrompter {
                     "  Use defaults and skip? [y]: ", "y");
             if (useDefault == null || "y".equalsIgnoreCase(useDefault)
                     || "yes".equalsIgnoreCase(useDefault)) {
-                fieldValues.put(field.name(), defaultEntries);
                 return;
             }
         }
@@ -401,10 +401,11 @@ public final class FieldPrompter {
      * Interactively collects values for a {@code List} or {@code Set} field.
      *
      * <p>Shows a menu-driven loop where the user can add values, delete values by
-     * index number, or finish. JSON arrays/objects are accepted when the element type
-     * is complex.
+     * index number, or finish. Accepting the default omits the property so the enclosing
+     * builder retains its exact collection, including contextual polymorphic type metadata.
+     * JSON arrays/objects are accepted when the element type is complex.
      */
-    private void handleCollectionField(final FieldInfo field, final PromptUtil promptUtil,
+    void handleCollectionField(final FieldInfo field, final PromptUtil promptUtil,
             final Terminal terminal, final Map<String, Object> fieldValues,
             final int depth) throws Exception {
         PrintWriter out = terminal.writer();
@@ -427,7 +428,6 @@ public final class FieldPrompter {
                     "  Use defaults and skip? [y]: ", "y");
             if (useDefault == null || "y".equalsIgnoreCase(useDefault)
                     || "yes".equalsIgnoreCase(useDefault)) {
-                fieldValues.put(field.name(), defaultValues);
                 return;
             }
         }

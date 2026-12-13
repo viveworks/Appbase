@@ -28,11 +28,14 @@ import com.viveworks.appbase.core.bootstrap.DefaultAppbaseCoreBootstrapConfigura
 import com.viveworks.appbase.core.service.configuration.DefaultConfigurationServiceConfiguration;
 import com.viveworks.appbase.core.service.mediator.DefaultMediatorServiceConfiguration;
 import com.viveworks.appbase.core.service.reactive.reactor.DefaultReactorServiceConfiguration;
+import com.viveworks.appbase.core.service.tracer.configuration.DefaultTracerServiceConfiguration;
+import com.viveworks.appbase.core.util.disruptor.configuration.DefaultDisruptorServiceConfiguration;
 import com.viveworks.appbase.core.util.jackson.ObjectMapperConfigurator;
 import com.viveworks.appbase.core.util.jackson.YamlUtil;
-import com.viveworks.appbase.core.util.disruptor.configuration.DefaultDisruptorServiceConfiguration;
 import org.junit.jupiter.api.Test;
+import org.jline.terminal.Terminal;
 
+import java.io.PrintWriter;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -44,6 +47,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 /**
  * Unit tests for {@link FieldPrompter} — introspect and buildFromMap.
@@ -259,6 +263,36 @@ class FieldPrompterTest {
                 built.getConfigurationAccessorSchedulableConfiguration());
     }
 
+    @Test
+    void test_AC4056_7_polymorphicSchedulerCollectionDefaultIsOmittedAndRetained() throws Exception {
+        final var info = configInfo(DefaultReactorServiceConfiguration.class);
+        final var field = field(info, "schedulerConfigurations");
+        final Map<String, Object> values = new LinkedHashMap<>();
+
+        prompter.handleCollectionField(field,
+                mock(com.viveworks.appbase.configwizard.menu.PromptUtil.class), terminal(), values, 0);
+        final var built = (DefaultReactorServiceConfiguration) prompter.buildFromMap(info, values);
+
+        assertFalse(values.containsKey(field.name()));
+        assertEquals(((DefaultReactorServiceConfiguration) info.defaultInstance())
+                .getSchedulerConfigurations(), built.getSchedulerConfigurations());
+    }
+
+    @Test
+    void test_AC4056_8_polymorphicReporterCollectionDefaultIsOmittedAndRetained() throws Exception {
+        final var info = configInfo(DefaultTracerServiceConfiguration.class);
+        final var field = field(info, "jaegerReporterConfigurations");
+        final Map<String, Object> values = new LinkedHashMap<>();
+
+        prompter.handleCollectionField(field,
+                mock(com.viveworks.appbase.configwizard.menu.PromptUtil.class), terminal(), values, 0);
+        final var built = (DefaultTracerServiceConfiguration) prompter.buildFromMap(info, values);
+
+        assertFalse(values.containsKey(field.name()));
+        assertEquals(((DefaultTracerServiceConfiguration) info.defaultInstance())
+                .getJaegerReporterConfigurations(), built.getJaegerReporterConfigurations());
+    }
+
     private ConfigClassInfo firebaseInfo() {
         return configInfo(DefaultFirebaseAppClientIntegrationServiceConfiguration.class);
     }
@@ -268,6 +302,12 @@ class FieldPrompterTest {
                 .filter(field -> name.equals(field.name()))
                 .findFirst()
                 .orElseThrow();
+    }
+
+    private Terminal terminal() {
+        final var terminal = mock(Terminal.class);
+        when(terminal.writer()).thenReturn(mock(PrintWriter.class));
+        return terminal;
     }
 
     private ConfigClassInfo configInfo(final Class<?> configClass) {
