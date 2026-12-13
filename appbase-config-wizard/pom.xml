@@ -362,6 +362,22 @@
                             <transformers>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                                     <mainClass>com.viveworks.appbase.configwizard.ConfigWizardApp</mainClass>
+                                    <!--
+                                      #4054. lucene-core ships classes like MemorySegmentIndexInputProvider
+                                      ONLY under META-INF/versions/{19,20,21}/ (no base-path copy) and marks
+                                      itself Multi-Release: true so the JVM knows to look there. Shading keeps
+                                      the versioned .class files themselves (shade does not drop MRJAR entries),
+                                      but this transformer replaces the merged manifest wholesale and does NOT
+                                      carry Multi-Release forward from any input jar: the shaded jar's own
+                                      manifest silently lost it, and the JVM then ignores every META-INF/versions
+                                      entry in the jar, including Lucene's, and fails class lookup as if those
+                                      classes were never packaged at all. Confirmed via `unzip -p ... MANIFEST.MF`:
+                                      present on lucene-core-9.11.1.jar itself, absent from the shaded jar before
+                                      this fix.
+                                    -->
+                                    <manifestEntries>
+                                        <Multi-Release>true</Multi-Release>
+                                    </manifestEntries>
                                 </transformer>
                                 <!-- Merge META-INF/services for Jersey SPI -->
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
