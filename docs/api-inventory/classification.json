@@ -54,6 +54,11 @@
       "prefix": "appbase-stacktest",
       "group": "stacktest",
       "issue": null
+    },
+    {
+      "prefix": "appbase-java/appbase-ai",
+      "group": "ai",
+      "issue": 3069
     }
   ],
   "artifacts": {
@@ -617,6 +622,44 @@
       "backend": "None in this module -- the neutral fake is in-memory only; a real backend (S3/GCS/Azure Blob) is supplied by the provider-specific leaf this task still owes.",
       "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
       "limitations": "SPI contract (put/get/ranged-get/list/delete) and neutral fake only in this increment -- conditional/versioned put, pagination, multipart upload, and the AWS/GCP/Azure leaf implementations are this task's own disclosed remaining scope (see this module's README). Release coordinate: `2.0.0`."
+    },
+    "com.viveworks.appbase:appbase-ai": {
+      "family": "build",
+      "support": "internal-implementation",
+      "evidence": "aggregator (packaging=pom); per appbase-bom/pom.xml it 'produces no artifact of its own and is not a consumable dependency'."
+    },
+    "com.viveworks.appbase:appbase-ai-core": {
+      "family": "ai",
+      "support": "supported-public",
+      "evidence": "Release 2.0.0, Phase-01 epic P01-E01 (navaneeth-mysore/Appbase#3069), accepted Spec+Plan navaneeth-mysore/Appbase#3079: the provider-neutral ChatModel SPI is the published contract later AI epics and provider leaves build against (test: com.viveworks.appbase.ai.ChatModelApiTest#publicApiUsesOnlyReactiveReturnTypes asserts the public surface is reactive-only and reflectively enumerated).",
+      "entry_points": [
+        "`ChatModel`, `ChatRequest`, `ChatResponse`, `ChatChunk`, `ChatMessage`, `ChatRole`, `TokenUsage`, `FinishReason`, `ChatModelCapabilities`, `ChatCapability`, `ChatLimits`, `ChatValidationException`, `ChatProviderException`, `ChatErrorCode`, `RetryDirective`, `RetryDisposition`, and the `com.viveworks.appbase.ai.testing` shared provider-conformance kit"
+      ],
+      "backend": "None of its own; a reactive contract provider leaves (`appbase-ai-openai`, `appbase-ai-anthropic`, N04) implement against",
+      "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
+      "limitations": "This task (N01) ships only the neutral models, SPI, and module-boundary tests. Budget authorization (N02), redaction/telemetry (N03), and the provider leaves themselves (N04) land in later tasks of the same epic -- this artifact alone is not yet a usable end-to-end chat client."
+    },
+    "com.viveworks.appbase:appbase-ai-core-blocking": {
+      "family": "ai",
+      "support": "supported-public",
+      "evidence": "Release 2.0.0, Phase-01 epic P01-E01 (navaneeth-mysore/Appbase#3069), accepted Spec+Plan navaneeth-mysore/Appbase#3079 plus the owner-merged dual-API Plan+Spec amendment (navaneeth-mysore/Appbase#4044, develop): the owner-required provider-neutral synchronous sibling of ChatModel is a published contract in its own right (test: com.viveworks.appbase.ai.blocking.BlockingChatModelApiTest#publicApiUsesOnlyBlockingReturnTypes asserts the public surface is blocking-only and reflectively enumerated).",
+      "entry_points": [
+        "`BlockingChatModel`, and the `com.viveworks.appbase.ai.blocking.testing` shared provider-conformance kit; reuses `appbase-ai-core`'s `ChatRequest`, `ChatResponse`, `ChatChunk`, `ChatMessage`, `ChatModelCapabilities`, `ChatProviderException`, and related neutral models rather than duplicating them"
+      ],
+      "backend": "None of its own; a synchronous contract provider leaves implement against, mirroring appbase-ai-core's reactive ChatModel",
+      "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
+      "limitations": "At this stage (N01 dual-API amendment) this artifact ships only the neutral-model-reusing synchronous SPI and module-boundary tests, mirroring appbase-ai-core's own N01 scope. The full governed call chain (BudgetLedger authorization/reconciliation, redaction, native synchronous provider-leaf invocation, and the ChatModelClientServiceConfiguration/Guice-module tier) is explicitly N06's job per the amendment, blocked by N01-N04 and not reopening N01-N05 -- this artifact alone is not yet a usable end-to-end chat client."
+    },
+    "com.viveworks.appbase:appbase-ai-core-common": {
+      "family": "ai",
+      "support": "supported-public",
+      "evidence": "Release 2.0.0, Phase-01 epic P01-E01 (navaneeth-mysore/Appbase#3069), split out of appbase-ai-core during PR#52's round-2 H1 review fix (PR#52, not yet merged as of this entry): the neutral request/response/error-taxonomy models both appbase-ai-core and appbase-ai-core-blocking publish as part of their own contracts now ship from this module, so a blocking-only consumer never pulls in Reactor transitively (test: com.viveworks.appbase.ai.blocking.BlockingChatModelApiTest#resolvedRuntimeClasspathNeverContainsReactor proves the resolved classpath, not just the literal pom, is Reactor-free).",
+      "entry_points": [
+        "`ChatRequest`, `ChatResponse`, `ChatChunk`, `ChatMessage`, `ChatRole`, `TokenUsage`, `FinishReason`, `ChatModelCapabilities`, `ChatCapability`, `ChatLimits`, `ChatValidationException`, `ChatProviderException`, `ChatErrorCode`, `RetryDirective`, `RetryDisposition` -- the same package (`com.viveworks.appbase.ai`) as appbase-ai-core, a deliberate split-package-across-jars so no consumer import changes"
+      ],
+      "backend": "None of its own; depended on by both appbase-ai-core (reactive) and appbase-ai-core-blocking (synchronous) as their shared, Reactor-free neutral-model layer",
+      "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
+      "limitations": "Pure model/validation/error-taxonomy layer -- no SPI of its own. The reactive and synchronous SPIs that consume it (ChatModel, BlockingChatModel) live in their own sibling modules, each with its own entry in this file."
     }
   },
   "packages": [
