@@ -5,14 +5,14 @@
   "package_classification": {
     "explicit": 14,
     "package_rule": "owner-approved rule-based default recorded on 2026-09-27",
-    "rule": 263
+    "rule": 265
   },
   "schema": 1,
   "summary": {
     "deferred-unsupported": 5,
     "generated-only": 1,
-    "internal-implementation": 8,
-    "supported-public": 42
+    "internal-implementation": 9,
+    "supported-public": 44
   },
   "artifacts": [
    {
@@ -998,6 +998,73 @@
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.core.util.net.ssl", "public_members": 61, "public_type_count": 17, "public_types": ["SslApplicationProtocol", "SslApplicationProtocolConfiguration", "SslApplicationProtocolNegotiation", "SslClientAuth", "SslClientContextConfiguration", "SslClientContextFactory", "SslClientContextQualifier", "SslContextCommonConfiguration", "SslImplementation", "SslKeyManagerConfiguration", "SslKeyStore", "SslSelectedListenerFailureBehavior", "SslSelectorFailureBehavior", "SslServerContextConfiguration", "SslServerContextFactory", "SslServerContextQualifier", "SslTrustManagerConfiguration"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 35, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.core.util.objectpool", "public_members": 7, "public_type_count": 3, "public_types": ["ObjectFactory", "ObjectPool", "Poolable"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.core.util.objectpool.queued", "public_members": 14, "public_type_count": 3, "public_types": ["AbstractQueuedPipeObjectPool", "ManyToManyQueuedFixedObjectPool", "ManyToManyQueuedFixedObjectPoolConfiguration"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 7, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "supported-public",
+    "type": "maven-jar",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-dataeng",
+    "backend": null,
+    "doc_issue": 4031,
+    "docs_destination": null,
+    "entry_points": null,
+    "evidence": "aggregator (packaging=pom); it produces no consumable API of its own.",
+    "exported_by_bom": false,
+    "family": "build",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-dataeng",
+    "limitations": null,
+    "module_group": "data-engineering",
+    "module_path": "appbase-java/appbase-dataeng",
+    "owning_module": "appbase-java/appbase-dataeng",
+    "packages": [],
+    "reactor_profile": null,
+    "support": "internal-implementation",
+    "type": "maven-pom",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-dataeng-erasure",
+    "backend": "Provider-neutral reactive contracts; implementations supply registry, policy, storage, key-management, and downstream-processor backends.",
+    "doc_issue": 4031,
+    "docs_destination": "`appbase-java/appbase-dataeng/appbase-dataeng-erasure/README.md`; P053-E3566 data-subject erasure specification",
+    "entry_points": ["`ErasureService`, `ErasurePolicy`, `ErasureRequest`, `ErasurePolicyDecision`, `ErasureReceipt`"],
+    "evidence": "test: ErasureContractTest verifies the P053-E3566 provider-neutral request, policy, manifest, and receipt contracts.",
+    "exported_by_bom": true,
+    "family": "data-engineering",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-dataeng-erasure",
+    "limitations": "Contracts only in N01; provider adapters and runtime orchestration are delivered by later P053-E3566 nodes. Planned release coordinate: `2.0.0`.",
+    "module_group": "data-engineering",
+    "module_path": "appbase-java/appbase-dataeng/appbase-dataeng-erasure",
+    "owning_module": "appbase-java/appbase-dataeng/appbase-dataeng-erasure",
+    "packages": [
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.dataeng.erasure", "public_members": 4, "public_type_count": 15, "public_types": ["ErasureLegalBasis", "ErasureManifestEntry", "ErasureMechanism", "ErasurePolicy", "ErasurePolicyDecision", "ErasurePolicyOutcome", "ErasureReceipt", "ErasureRequest", "ErasureScope", "ErasureService", "ErasureStatus", "LocationClass", "ManifestEntryState", "RequesterVerification", "RetainedScopeEntry"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 4, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "supported-public",
+    "type": "maven-jar",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-dataeng-subject-registry",
+    "backend": "Provider-neutral reactive contracts; implementations supply the tenant-authorized subject registry.",
+    "doc_issue": 4031,
+    "docs_destination": "`appbase-java/appbase-dataeng/appbase-dataeng-subject-registry/README.md`; P053-E3566 data-subject erasure specification",
+    "entry_points": ["`SubjectResolutionService`, `CanonicalSubjectRef`, `RawSubjectIdentifier`, `ErasureGeneration`"],
+    "evidence": "test: SubjectIdentityContractTest verifies tenant-bound canonical identities, generation fencing, and non-disclosing raw identifiers.",
+    "exported_by_bom": true,
+    "family": "data-engineering",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-dataeng-subject-registry",
+    "limitations": "Contracts only in N01; durable registry implementations and adapters are delivered by later P053-E3566 nodes. Planned release coordinate: `2.0.0`.",
+    "module_group": "data-engineering",
+    "module_path": "appbase-java/appbase-dataeng/appbase-dataeng-subject-registry",
+    "owning_module": "appbase-java/appbase-dataeng/appbase-dataeng-subject-registry",
+    "packages": [
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.dataeng.subjectregistry", "public_members": 2, "public_type_count": 4, "public_types": ["CanonicalSubjectRef", "ErasureGeneration", "RawSubjectIdentifier", "SubjectResolutionService"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 1, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "supported-public",

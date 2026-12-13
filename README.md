@@ -238,7 +238,8 @@ this examples/docs change.
 
 ## Artifacts
 
-Published to Maven Central; the latest released version is 1.0.0.
+Release 1 artifacts are published to Maven Central at 1.0.0. The data-engineering contracts below
+are part of the current 2.0.0 development reactor and are not yet released.
 
 <!-- api-inventory:supported-public:begin -->
 | Supported public artifact | Family |
@@ -269,6 +270,8 @@ Published to Maven Central; the latest released version is 1.0.0.
 | `com.viveworks.appbase:appbase-client-zookeeper` | client |
 | `com.viveworks.appbase:appbase-config-wizard` | tool |
 | `com.viveworks.appbase:appbase-core` | core |
+| `com.viveworks.appbase:appbase-dataeng-erasure` | data-engineering |
+| `com.viveworks.appbase:appbase-dataeng-subject-registry` | data-engineering |
 | `com.viveworks.appbase:appbase-service-core` | service |
 | `com.viveworks.appbase:appbase-service-supportmessage` | service |
 | `com.viveworks.appbase:appbase-service-user` | service |
