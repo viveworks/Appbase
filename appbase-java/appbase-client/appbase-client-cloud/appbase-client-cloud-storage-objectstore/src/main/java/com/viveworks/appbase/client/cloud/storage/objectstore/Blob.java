@@ -45,7 +45,7 @@ public final class Blob {
     public Blob(final String key, final long sizeBytes, final String etag,
                 final Optional<String> versionId, final Instant lastModified)
     {
-        this.key = AppbaseUtil.notBlank(key, "key").toString();
+        this.key = ObjectKeys.requireValid(key);
         if (sizeBytes < 0) {
             throw new IllegalArgumentException("sizeBytes must not be negative: " + sizeBytes);
         }

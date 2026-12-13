@@ -47,6 +47,14 @@ import java.nio.ByteBuffer;
  * increment's five operations (put/get/get-range/list/delete) are each fully specified and
  * fully tested rather than left as a larger, partially-thought-through surface.
  *
+ * <p>Every {@code key} argument below is held to {@link ObjectKeys#requireValid(String)}'s bound
+ * (round-2 review follow-up): at most 1024 characters, no control characters, matching every
+ * real provider's own key-name limit. This is a shape bound, not a secret-detection control --
+ * a key can still coincidentally be a printable, bounded secret -- but every leaf (this module's
+ * in-memory fake included, and every future AWS/GCS/Azure leaf) is held to the same bound, so
+ * the SPI's failure behavior for a malformed key is identical regardless of which leaf is wired
+ * in, enforced by {@code ObjectStoreAccessorContractTest}.
+ *
  * @author Navaneeth Mysore G
  * @since 2.0.0
  */

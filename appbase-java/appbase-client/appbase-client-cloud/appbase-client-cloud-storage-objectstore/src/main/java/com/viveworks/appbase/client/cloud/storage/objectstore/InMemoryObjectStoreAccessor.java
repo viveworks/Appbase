@@ -51,7 +51,7 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
     @Override
     public Mono<Void> put(final String op, final String key, final Flux<ByteBuffer> content) {
         AppbaseUtil.notBlank(op, "op");
-        AppbaseUtil.notBlank(key, "key");
+        ObjectKeys.requireValid(key);
         AppbaseUtil.notNull(content, "content");
         return content
                 .collect(ByteArrayOutputStream::new, (out, buffer) -> {
@@ -67,7 +67,7 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
     @Override
     public Mono<InputStream> get(final String op, final String key) {
         AppbaseUtil.notBlank(op, "op");
-        AppbaseUtil.notBlank(key, "key");
+        ObjectKeys.requireValid(key);
         return Mono.defer(() -> {
             final StoredObject stored = objects.get(key);
             if (stored == null) {
@@ -80,7 +80,7 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
     @Override
     public Mono<InputStream> get(final String op, final String key, final ByteRange range) {
         AppbaseUtil.notBlank(op, "op");
-        AppbaseUtil.notBlank(key, "key");
+        ObjectKeys.requireValid(key);
         AppbaseUtil.notNull(range, "range");
         return Mono.defer(() -> {
             final StoredObject stored = objects.get(key);
@@ -114,7 +114,7 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
     @Override
     public Mono<Void> delete(final String op, final String key) {
         AppbaseUtil.notBlank(op, "op");
-        AppbaseUtil.notBlank(key, "key");
+        ObjectKeys.requireValid(key);
         return Mono.fromRunnable(() -> objects.remove(key));
     }
 

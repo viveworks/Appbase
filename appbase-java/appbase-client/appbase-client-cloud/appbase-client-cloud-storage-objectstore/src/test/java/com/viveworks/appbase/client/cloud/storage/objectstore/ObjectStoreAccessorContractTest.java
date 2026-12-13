@@ -131,4 +131,26 @@ public abstract class ObjectStoreAccessorContractTest {
         final InputStream result = accessor.get("get", "k5").block(Duration.ofSeconds(5));
         Assertions.assertDoesNotThrow(() -> Assertions.assertEquals("second", readAll(result)));
     }
+
+    @Test
+    void everyOperationRejectsAnOverLengthKey() {
+        final ObjectStoreAccessor accessor = accessor();
+        final String tooLong = "k".repeat(1025);
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> accessor.put("put", tooLong, bodyOf("x")));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> accessor.get("get", tooLong));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> accessor.get("get", tooLong, ByteRange.from(0)));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> accessor.delete("delete", tooLong));
+    }
+
+    @Test
+    void everyOperationRejectsAKeyContainingAControlCharacter() {
+        final ObjectStoreAccessor accessor = accessor();
+        final String withControlChar = "k" + (char) 0 + "ey";
+
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> accessor.put("put", withControlChar, bodyOf("x")));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> accessor.get("get", withControlChar));
+    }
 }
