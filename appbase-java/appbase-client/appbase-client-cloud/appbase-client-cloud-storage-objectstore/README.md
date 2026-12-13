@@ -20,11 +20,12 @@ object-store leaf is a dependency/config change, never a caller-code change.
 - **Not a provider SDK dependency.** This module has zero AWS/GCP/Azure SDK classes on its
   classpath -- `appbase-client-cloud-aws-s3` (an existing module) and the GCS/Azure leaves this
   epic still owes depend on this module and on `appbase-client-cloud-core`, never the reverse.
-- **Not the whole of T02's scope yet.** Conditional/versioned put, pagination cursors, and
-  multipart upload are named in the task's scope but not yet part of `ObjectStoreAccessor` --
-  this increment's five operations (`put`, `get`, ranged `get`, `list`, `delete`) are each fully
-  specified and fully tested, rather than a larger, half-finished surface rushed to completion.
-  The AWS/GCP/Azure leaf adaptations themselves are the same kind of remaining work.
+- **Not the whole of T02's scope.** Conditional/versioned put, pagination cursors, multipart
+  upload, and the AWS/GCP/Azure leaf adaptations are named in T02's scope but not part of this
+  module -- this increment's five operations (`put`, `get`, ranged `get`, `list`, `delete`) are
+  each fully specified and fully tested, rather than a larger, half-finished surface rushed to
+  completion. Per the PR #56 cap adjudication, this remaining scope is tracked as its own issue
+  (navaneeth-mysore/Appbase#4085, a sub-issue of #3361) rather than owed on this PR.
 - **Not a health checker.** `appbase-service-core`'s existing `S3HealthChecker` (and its GCS/Azure
   counterparts, once they exist) stay exactly where they are -- they already do active,
   provider-specific probes and depend on the relevant client module; this module, one layer
