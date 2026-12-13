@@ -39,5 +39,26 @@
             <artifactId>reactor-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!--
+          Test-only: the N03 telemetry integration fixture proves ObservableChatModel's
+          TelemetrySink SPI composes with the exact Micrometer/OpenTracing types the repository's
+          appbase-bootstrap-core MetricService/TracerService expose (getCompositeMeterRegistry()/
+          getTracer()), without this module taking a runtime dependency on bootstrap-core itself.
+        -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.opentracing</groupId>
+            <artifactId>opentracing-api</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.opentracing</groupId>
+            <artifactId>opentracing-noop</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 </project>
