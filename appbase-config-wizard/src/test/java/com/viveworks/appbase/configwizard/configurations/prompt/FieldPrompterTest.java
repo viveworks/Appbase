@@ -25,10 +25,12 @@ import com.viveworks.appbase.client.service.firebase.app.configuration.DefaultFi
 import com.viveworks.appbase.configwizard.configurations.scan.ConfigClassInfo;
 import com.viveworks.appbase.configwizard.configurations.scan.ConfigScanner;
 import com.viveworks.appbase.core.bootstrap.DefaultAppbaseCoreBootstrapConfiguration;
+import com.viveworks.appbase.core.service.configuration.DefaultConfigurationServiceConfiguration;
 import com.viveworks.appbase.core.service.mediator.DefaultMediatorServiceConfiguration;
 import com.viveworks.appbase.core.service.reactive.reactor.DefaultReactorServiceConfiguration;
 import com.viveworks.appbase.core.util.jackson.ObjectMapperConfigurator;
 import com.viveworks.appbase.core.util.jackson.YamlUtil;
+import com.viveworks.appbase.core.util.disruptor.configuration.DefaultDisruptorServiceConfiguration;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
@@ -226,8 +228,46 @@ class FieldPrompterTest {
                 ThrowingDefaultConfig.class.getName() + ".count"));
     }
 
+    @Test
+    void test_AC4056_5_polymorphicNestedDefaultIsOmittedAndRetained() throws Exception {
+        final var info = configInfo(DefaultDisruptorServiceConfiguration.class);
+        final var field = field(info, "waitStrategyConfiguration");
+        final var promptUtil = mock(com.viveworks.appbase.configwizard.menu.PromptUtil.class);
+        final Map<String, Object> values = new LinkedHashMap<>();
+
+        prompter.handleNestedField(field, promptUtil, mock(org.jline.terminal.Terminal.class), values, 0);
+        final var built = (DefaultDisruptorServiceConfiguration) prompter.buildFromMap(info, values);
+
+        assertFalse(values.containsKey(field.name()));
+        assertEquals(((DefaultDisruptorServiceConfiguration) info.defaultInstance())
+                .getWaitStrategyConfiguration(), built.getWaitStrategyConfiguration());
+    }
+
+    @Test
+    void test_AC4056_6_renamedBuilderNestedDefaultIsOmittedAndRetained() throws Exception {
+        final var info = configInfo(DefaultConfigurationServiceConfiguration.class);
+        final var field = field(info, "configurationAccessorSchedulableConfiguration");
+        final var promptUtil = mock(com.viveworks.appbase.configwizard.menu.PromptUtil.class);
+        final Map<String, Object> values = new LinkedHashMap<>();
+
+        prompter.handleNestedField(field, promptUtil, mock(org.jline.terminal.Terminal.class), values, 0);
+        final var built = (DefaultConfigurationServiceConfiguration) prompter.buildFromMap(info, values);
+
+        assertFalse(values.containsKey(field.name()));
+        assertEquals(((DefaultConfigurationServiceConfiguration) info.defaultInstance())
+                .getConfigurationAccessorSchedulableConfiguration(),
+                built.getConfigurationAccessorSchedulableConfiguration());
+    }
+
     private ConfigClassInfo firebaseInfo() {
         return configInfo(DefaultFirebaseAppClientIntegrationServiceConfiguration.class);
+    }
+
+    private FieldInfo field(final ConfigClassInfo info, final String name) {
+        return prompter.introspect(info).stream()
+                .filter(field -> name.equals(field.name()))
+                .findFirst()
+                .orElseThrow();
     }
 
     private ConfigClassInfo configInfo(final Class<?> configClass) {

@@ -21,7 +21,6 @@ package com.viveworks.appbase.configwizard.configurations.prompt;
 
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.BeanDescription;
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.MapperFeature;
@@ -176,8 +175,10 @@ public final class FieldPrompter {
     /**
      * Handles a single nested/complex field by offering a "use defaults" shortcut or recursing.
      *
-     * <p>At recursion depth {@value #MAX_RECURSION_DEPTH} the nested object is taken from
-     * the field's accessor-derived default without further prompting.
+     * <p>Choosing defaults, or reaching recursion depth {@value #MAX_RECURSION_DEPTH}, omits the
+     * property from the result map so Jackson retains the enclosing builder's exact nested default.
+     * This avoids re-serialising a nested object outside its containing-property context, which can
+     * lose polymorphic type ids or expose getter names that differ from builder property names.
      *
      * @param field       the nested field descriptor
      * @param promptUtil  the shared readline helper
@@ -186,7 +187,7 @@ public final class FieldPrompter {
      * @param depth       current recursion depth
      * @throws Exception on terminal I/O failure or Jackson conversion error
      */
-    private void handleNestedField(final FieldInfo field, final PromptUtil promptUtil,
+    void handleNestedField(final FieldInfo field, final PromptUtil promptUtil,
             final Terminal terminal,
             final Map<String, Object> fieldValues, final int depth) throws Exception {
         final Object nestedDefault = field.defaultValue();
@@ -198,11 +199,7 @@ public final class FieldPrompter {
                 nestedDefault);
 
         if (depth >= MAX_RECURSION_DEPTH) {
-            // Reached max depth — use defaults silently
-            if (nestedDefault != null) {
-                fieldValues.put(field.name(), mapper.convertValue(
-                        nestedDefault, new TypeReference<Map<String, Object>>() { }));
-            }
+            // Omission preserves the enclosing builder's exact context-aware default.
             return;
         }
 
@@ -211,12 +208,8 @@ public final class FieldPrompter {
         boolean useDefaults = answer == null || "y".equalsIgnoreCase(answer)
                 || "yes".equalsIgnoreCase(answer);
 
-        if (useDefaults) {
-            if (nestedDefault != null) {
-                fieldValues.put(field.name(), mapper.convertValue(
-                        nestedDefault, new TypeReference<Map<String, Object>>() { }));
-            }
-        } else {
+        // Omission preserves the enclosing builder's exact context-aware default.
+        if (!useDefaults) {
             terminal.writer().println(ConsoleColors.cyan("  +-- " + field.name() + " (" + field.typeName() + ") --", terminal));
             terminal.writer().flush();
             Map<String, Object> nested = promptInternal(nestedInfo, promptUtil, terminal, depth + 1);
