@@ -19,26 +19,25 @@
 
 package com.viveworks.appbase.configwizard.configurations.prompt;
 
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.BeanDescription;
 import com.fasterxml.jackson.databind.JavaType;
+import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.introspect.BeanPropertyDefinition;
-import com.fasterxml.jackson.databind.node.NullNode;
-
-import java.lang.reflect.Modifier;
-import com.viveworks.appbase.core.service.AppbaseConfiguration;
 import com.viveworks.appbase.configwizard.ConsoleColors;
-import com.viveworks.appbase.configwizard.menu.PromptUtil;
 import com.viveworks.appbase.configwizard.configurations.scan.ConfigClassInfo;
+import com.viveworks.appbase.configwizard.menu.PromptUtil;
+import com.viveworks.appbase.core.service.AppbaseConfiguration;
 import org.jline.terminal.Terminal;
 
 import javax.annotation.Nullable;
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -161,7 +160,7 @@ public final class FieldPrompter {
 
         for (FieldInfo field : fields) {
             if (field.nestedClass() != null) {
-                handleNestedField(field, info, promptUtil, terminal, fieldValues, depth);
+                handleNestedField(field, promptUtil, terminal, fieldValues, depth);
             } else if (Map.class.isAssignableFrom(field.type())) {
                 handleMapField(field, promptUtil, terminal, fieldValues, depth);
             } else if (Collection.class.isAssignableFrom(field.type())) {
@@ -178,21 +177,19 @@ public final class FieldPrompter {
      * Handles a single nested/complex field by offering a "use defaults" shortcut or recursing.
      *
      * <p>At recursion depth {@value #MAX_RECURSION_DEPTH} the nested object is taken from
-     * the parent's {@code defaultInstance} without further prompting.
+     * the field's accessor-derived default without further prompting.
      *
      * @param field       the nested field descriptor
-     * @param parentInfo  the enclosing config class (provides the parent default instance)
      * @param promptUtil  the shared readline helper
      * @param terminal    the JLine3 terminal, used to print section headers
      * @param fieldValues the map being assembled for the enclosing class
      * @param depth       current recursion depth
      * @throws Exception on terminal I/O failure or Jackson conversion error
      */
-    private void handleNestedField(final FieldInfo field, final ConfigClassInfo parentInfo,
-            final PromptUtil promptUtil, final Terminal terminal,
+    private void handleNestedField(final FieldInfo field, final PromptUtil promptUtil,
+            final Terminal terminal,
             final Map<String, Object> fieldValues, final int depth) throws Exception {
-        Object nestedDefault = extractNestedDefault(
-                parentInfo.defaultInstance(), field.name(), field.nestedClass());
+        Object nestedDefault = field.defaultValue();
         ConfigClassInfo nestedInfo = new ConfigClassInfo(
                 field.nestedClass().getName(),
                 field.nestedClass().getSimpleName(),
@@ -238,7 +235,7 @@ public final class FieldPrompter {
      * @param fieldValues the map being assembled
      * @throws IOException on terminal I/O failure
      */
-    private void handleSimpleField(final FieldInfo field, final PromptUtil promptUtil,
+    void handleSimpleField(final FieldInfo field, final PromptUtil promptUtil,
             final Map<String, Object> fieldValues) throws IOException {
         String fieldName = field.name();
         Object rawDefault = field.defaultValue();
@@ -252,7 +249,10 @@ public final class FieldPrompter {
 
         switch (field.typeName()) {
             case "int", "Integer", "long", "Long", "short", "Short" -> {
-                int intDefault = rawDefault instanceof Number n ? n.intValue() : 0;
+                if (!(rawDefault instanceof Number numberDefault)) {
+                    return;
+                }
+                int intDefault = numberDefault.intValue();
                 String prompt = "  " + fieldName + " (int) [" + intDefault + "]: ";
                 fieldValues.put(fieldName, promptUtil.readInt(prompt, intDefault));
             }
@@ -318,36 +318,6 @@ public final class FieldPrompter {
             }
         }
         return promptUtil.readEnum(prompt, enumType, defaultVal).name();
-    }
-
-    /**
-     * Extracts the default sub-object for a nested field from the parent's default instance.
-     *
-     * <p>Serialises {@code parentDefault} to a JsonNode tree and reads the field by name,
-     * then deserialises it to {@code nestedClass}. Returns {@code null} if the parent
-     * default is unavailable, the field is absent, or deserialisation fails.
-     *
-     * @param parentDefault the parent config's default instance, or {@code null}
-     * @param fieldName     the Jackson property name of the nested field
-     * @param nestedClass   the target type for deserialisation
-     * @return a typed nested default instance, or {@code null}
-     */
-    @Nullable
-    private Object extractNestedDefault(final Object parentDefault, final String fieldName,
-            final Class<?> nestedClass) {
-        if (parentDefault == null) {
-            return null;
-        }
-        try {
-            var parentNode = mapper.valueToTree(parentDefault);
-            var nestedNode = parentNode.get(fieldName);
-            if (nestedNode == null || nestedNode.isNull()) {
-                return null;
-            }
-            return mapper.treeToValue(nestedNode, nestedClass);
-        } catch (Exception e) {
-            return null;
-        }
     }
 
     /**
@@ -772,7 +742,7 @@ public final class FieldPrompter {
         JavaType javaType = prop.getPrimaryType();
         Class<?> type = javaType.getRawClass();
         String typeName = type.getSimpleName();
-        Object defaultValue = deriveDefaultValue(prop.getName(), defaultInstance);
+        Object defaultValue = deriveDefaultValue(prop, defaultInstance);
         boolean required = type.isPrimitive();
         Class<?> nestedClass = resolveNestedClass(type);
         // For abstract/interface declared types (e.g. @JsonTypeInfo polymorphic sampler/scope-manager),
@@ -780,7 +750,7 @@ public final class FieldPrompter {
         if (nestedClass != null
                 && (Modifier.isAbstract(nestedClass.getModifiers()) || nestedClass.isInterface())
                 && defaultInstance != null) {
-            Object concreteDefault = extractNestedDefault(defaultInstance, prop.getName(), nestedClass);
+            Object concreteDefault = defaultValue;
             if (concreteDefault != null) {
                 Class<?> concreteClass = concreteDefault.getClass();
                 if (!Modifier.isAbstract(concreteClass.getModifiers())
@@ -798,28 +768,37 @@ public final class FieldPrompter {
     /**
      * Extracts the default value for a named property from the default instance.
      *
-     * <p>Serialises {@code defaultInstance} to a {@link com.fasterxml.jackson.databind.JsonNode}
-     * tree and reads the field by name. Returns {@code null} when the default instance is
-     * {@code null} or when the property value is JSON null.
+     * <p>Reads through the property's Jackson accessor instead of serialising the entire parent.
+     * Returns {@code null} when the default instance or property accessor is unavailable, or when
+     * the accessor returns {@code null}. Accessor failures are reported with bounded context rather
+     * than being converted into a plausible default.
      *
-     * @param propName        the Jackson property name to look up
+     * @param prop            the Jackson property whose accessor supplies the default
      * @param defaultInstance a default-constructed config instance, or {@code null}
      * @return Java object (String/Integer/Boolean/etc.) for the default value, or {@code null}
      */
     @Nullable
-    private Object deriveDefaultValue(final String propName, final Object defaultInstance) {
+    private Object deriveDefaultValue(final BeanPropertyDefinition prop,
+            final Object defaultInstance) {
         if (defaultInstance == null) {
             return null;
         }
-        try {
-            var node = mapper.valueToTree(defaultInstance);
-            var fieldNode = node.get(propName);
-            if (fieldNode == null || fieldNode instanceof NullNode) {
-                return null;
-            }
-            return mapper.treeToValue(fieldNode, Object.class);
-        } catch (Exception e) {
+        var accessor = prop.getAccessor();
+        if (accessor == null) {
             return null;
+        }
+        try {
+            var config = mapper.getDeserializationConfig();
+            if (config.canOverrideAccessModifiers()) {
+                accessor.fixAccess(config.isEnabled(
+                        MapperFeature.OVERRIDE_PUBLIC_ACCESS_MODIFIERS));
+            }
+            return accessor.getValue(defaultInstance);
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException(
+                    "Failed to extract default for "
+                            + defaultInstance.getClass().getName() + "." + prop.getName(),
+                    e);
         }
     }
 
@@ -853,7 +832,7 @@ public final class FieldPrompter {
             return rawClass;
         }
         // @JsonTypeInfo marks polymorphic abstract types (e.g. JaegerSamplerConfiguration).
-        // The concrete runtime class is resolved later in toFieldInfo via extractNestedDefault.
+        // The concrete runtime class is resolved later in toFieldInfo from the accessor default.
         if (rawClass.getAnnotation(JsonTypeInfo.class) != null) {
             return rawClass;
         }

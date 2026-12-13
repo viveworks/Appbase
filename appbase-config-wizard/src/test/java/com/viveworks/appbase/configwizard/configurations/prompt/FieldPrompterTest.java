@@ -24,17 +24,24 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.viveworks.appbase.client.service.firebase.app.configuration.DefaultFirebaseAppClientIntegrationServiceConfiguration;
 import com.viveworks.appbase.configwizard.configurations.scan.ConfigClassInfo;
 import com.viveworks.appbase.configwizard.configurations.scan.ConfigScanner;
+import com.viveworks.appbase.core.bootstrap.DefaultAppbaseCoreBootstrapConfiguration;
 import com.viveworks.appbase.core.service.mediator.DefaultMediatorServiceConfiguration;
 import com.viveworks.appbase.core.service.reactive.reactor.DefaultReactorServiceConfiguration;
+import com.viveworks.appbase.core.util.jackson.ObjectMapperConfigurator;
 import com.viveworks.appbase.core.util.jackson.YamlUtil;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 /**
  * Unit tests for {@link FieldPrompter} — introspect and buildFromMap.
@@ -154,6 +161,71 @@ class FieldPrompterTest {
                 .getSimpleName().equals("MediatorExecutorServiceSchedulerConfiguration"));
     }
 
+    @Test
+    void test_AC4056_1_serviceShutdownTimeoutUsesBuilderDefaultAndRoundTrips() throws Exception {
+        var info = configInfo(DefaultAppbaseCoreBootstrapConfiguration.class);
+
+        var timeoutField = prompter.introspect(info).stream()
+                .filter(field -> "serviceShutdownTimeoutMs".equals(field.name()))
+                .findFirst()
+                .orElseThrow();
+        var built = (DefaultAppbaseCoreBootstrapConfiguration)
+                prompter.buildFromMap(info, Map.of());
+        String yaml = YamlUtil.getYamlMapper().writeValueAsString(built);
+
+        assertEquals(5000L, timeoutField.defaultValue());
+        assertEquals(5000L, built.getServiceShutdownTimeoutMs());
+        assertEquals(5000L, YamlUtil.getYamlMapper().readTree(yaml)
+                .path("serviceShutdownTimeoutMs").asLong());
+    }
+
+    @Test
+    void test_AC4056_2_defaultExtractionDoesNotSerializeWholeParent() {
+        ObjectMapper serializationFailingMapper = new ObjectMapper() {
+            @Override
+            public <T extends JsonNode> T valueToTree(final Object fromValue) {
+                throw new IllegalArgumentException("whole-parent serialization must not run");
+            }
+        };
+        ObjectMapperConfigurator.configure(serializationFailingMapper);
+        var accessorPrompter = new FieldPrompter(serializationFailingMapper);
+        var info = configInfo(DefaultAppbaseCoreBootstrapConfiguration.class);
+
+        var timeoutField = accessorPrompter.introspect(info).stream()
+                .filter(field -> "serviceShutdownTimeoutMs".equals(field.name()))
+                .findFirst()
+                .orElseThrow();
+
+        assertEquals(5000L, timeoutField.defaultValue());
+    }
+
+    @Test
+    void test_AC4056_3_missingNumericDefaultIsOmittedInsteadOfSyntheticZero() throws Exception {
+        var field = new FieldInfo(
+                "count", int.class, "int", null, true, null, null, null);
+        var promptUtil = mock(com.viveworks.appbase.configwizard.menu.PromptUtil.class);
+        Map<String, Object> values = new LinkedHashMap<>();
+
+        prompter.handleSimpleField(field, promptUtil, values);
+
+        assertFalse(values.containsKey("count"));
+        verifyNoInteractions(promptUtil);
+    }
+
+    @Test
+    void test_AC4056_4_accessorFailureNamesClassAndProperty() {
+        var defaultInstance = new ThrowingDefaultConfig();
+        var info = new ConfigClassInfo(
+                ThrowingDefaultConfig.class.getName(), ThrowingDefaultConfig.class.getSimpleName(),
+                "", "", ThrowingDefaultConfig.class, defaultInstance);
+
+        var exception = assertThrows(IllegalArgumentException.class,
+                () -> prompter.introspect(info));
+
+        assertTrue(exception.getMessage().contains(
+                ThrowingDefaultConfig.class.getName() + ".count"));
+    }
+
     private ConfigClassInfo firebaseInfo() {
         return configInfo(DefaultFirebaseAppClientIntegrationServiceConfiguration.class);
     }
@@ -163,5 +235,15 @@ class FieldPrompterTest {
                 .filter(info -> configClass.equals(info.configClass()))
                 .findFirst()
                 .orElseThrow();
+    }
+
+    static final class ThrowingDefaultConfig {
+        public int getCount() {
+            throw new IllegalStateException("unreadable default");
+        }
+
+        public void setCount(final int count) {
+            // Jackson write property for the test fixture.
+        }
     }
 }
