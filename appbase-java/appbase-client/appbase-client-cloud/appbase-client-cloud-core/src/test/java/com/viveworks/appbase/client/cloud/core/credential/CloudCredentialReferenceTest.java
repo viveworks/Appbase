@@ -60,6 +60,46 @@ class CloudCredentialReferenceTest {
                 () -> new CloudCredentialReference(CloudProvider.AWS, "tenant", "ref|evil"));
     }
 
+    /**
+     * H3 follow-up (round 2): a secret-shaped value -- base64/hex blobs carry '+', '/', '=',
+     * or are far longer than any real identifier needs -- is rejected by the same SAFE_IDENTIFIER
+     * bound that rejects ':'/'|', not by a separate secret-detection check (no pattern can prove
+     * a value is never a secret; this narrows what is POSSIBLE, it does not claim to prove it).
+     */
+    @Test
+    void rejectsSecretShapedValues() {
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> new CloudCredentialReference(CloudProvider.AWS, "tenant", "AKIAIOSFODNN7EXAMPLE/wJalrXUtnFEMI+K7MDENG+bPxRfiCY"),
+                "base64/hex-shaped value with '+' and '/' must be rejected");
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> new CloudCredentialReference(CloudProvider.AWS, "tenant", "x".repeat(129)),
+                "129 chars exceeds the 128-char bound");
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> new CloudCredentialReference(CloudProvider.AWS, "tenant", "has spaces in it"),
+                "whitespace is outside the allowed charset");
+    }
+
+    /** Exactly 128 of the allowed charset is the boundary, not rejected. */
+    @Test
+    void acceptsExactlyTheLengthBound() {
+        final String exactly128 = "a".repeat(128);
+        Assertions.assertDoesNotThrow(() -> new CloudCredentialReference(CloudProvider.AWS, "tenant", exactly128));
+    }
+
+    /**
+     * H3 follow-up: the rejection message itself must never echo the rejected value -- if a
+     * caller accidentally passed a real secret as tenantId/referenceId, echoing it back in an
+     * IllegalArgumentException's message would leak it into exactly the kind of exception/log
+     * surface this whole type exists to keep secret-free.
+     */
+    @Test
+    void rejectionMessageNeverEchoesTheRejectedValue() {
+        final String sentinelSecret = "sk-sentinel-should-never-appear-in-any-message";
+        final IllegalArgumentException e = Assertions.assertThrows(IllegalArgumentException.class,
+                () -> new CloudCredentialReference(CloudProvider.AWS, "tenant", sentinelSecret + "/with-a-slash"));
+        Assertions.assertFalse(e.getMessage().contains(sentinelSecret));
+    }
+
     @Test
     void equalsAndHashCodeAreFieldwise() {
         final CloudCredentialReference a = new CloudCredentialReference(CloudProvider.AWS, "t1", "r1");

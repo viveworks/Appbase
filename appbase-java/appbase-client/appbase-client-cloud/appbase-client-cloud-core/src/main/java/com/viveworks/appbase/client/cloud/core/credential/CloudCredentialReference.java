@@ -25,6 +25,7 @@ import com.viveworks.appbase.core.util.AppbaseUtil;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * An opaque, tenant-scoped pointer to cloud credential material -- never the material itself.
@@ -36,9 +37,16 @@ import java.util.Objects;
  * unlike {@link CloudCredential}, which does wrap real material and is deliberately a
  * completely separate, non-{@link Comparable}, non-key type so the two are never confused.
  *
- * <p>{@code tenantId} and {@code referenceId} may not contain {@code ':'} or {@code '|'}: both
- * are reserved so that {@link com.viveworks.appbase.client.cloud.core.naming.CloudClientNames}
- * can build a delimiter-joined label from this reference's fields without two different
+ * <p>{@code tenantId} and {@code referenceId} must match {@link #SAFE_IDENTIFIER} -- bounded
+ * length (128 chars), a narrow charset (alphanumeric, {@code .}, {@code _}, {@code -}),
+ * starting with a letter or digit. This is a secret-safe/low-cardinality IDENTIFIER contract,
+ * not a secret-detection one: it cannot prove a value is never a credential (no pattern check
+ * can), but it does reject the shapes a real secret value overwhelmingly has in practice --
+ * base64/hex blobs carrying {@code +}, {@code /}, {@code =}, whitespace, or run well past 128
+ * characters -- while still accepting every reference id a configuration path, profile name, or
+ * key id actually needs. The charset excludes {@code ':'} and {@code '|'} by construction, which
+ * is also exactly what lets {@link com.viveworks.appbase.client.cloud.core.naming.CloudClientNames}
+ * build a delimiter-joined label from this reference's fields without two different
  * (provider, tenantId, referenceId) triples ever producing the same label string.
  *
  * <p>Implements {@link ComparableValue} (not {@code PoolableComparableValue}) deliberately: one
@@ -53,8 +61,12 @@ import java.util.Objects;
  */
 public final class CloudCredentialReference implements ComparableValue {
 
-    /** Characters reserved for {@code CloudClientNames}; rejected in {@code tenantId}/{@code referenceId}. */
-    private static final String RESERVED_DELIMITERS = ":|";
+    /**
+     * Bounded, narrow-charset identifier shape required of {@code tenantId}/{@code referenceId}:
+     * starts with a letter or digit, then up to 127 more of letter/digit/{@code .}/{@code _}/
+     * {@code -}, 128 characters total at most.
+     */
+    static final Pattern SAFE_IDENTIFIER = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$");
 
     private final CloudProvider provider;
     private final String tenantId;
@@ -62,17 +74,15 @@ public final class CloudCredentialReference implements ComparableValue {
 
     public CloudCredentialReference(final CloudProvider provider, final String tenantId, final String referenceId) {
         this.provider = AppbaseUtil.notNull(provider, "provider");
-        this.tenantId = requireNoReservedDelimiter(AppbaseUtil.notBlank(tenantId, "tenantId").toString(), "tenantId");
-        this.referenceId = requireNoReservedDelimiter(AppbaseUtil.notBlank(referenceId, "referenceId").toString(), "referenceId");
+        this.tenantId = requireSafeIdentifier(AppbaseUtil.notBlank(tenantId, "tenantId").toString(), "tenantId");
+        this.referenceId = requireSafeIdentifier(AppbaseUtil.notBlank(referenceId, "referenceId").toString(), "referenceId");
     }
 
-    private static String requireNoReservedDelimiter(final String value, final String argumentName) {
-        for (int i = 0; i < RESERVED_DELIMITERS.length(); i++) {
-            final char reserved = RESERVED_DELIMITERS.charAt(i);
-            if (value.indexOf(reserved) >= 0) {
-                throw new IllegalArgumentException(
-                        argumentName + " may not contain reserved delimiter '" + reserved + "': " + value);
-            }
+    private static String requireSafeIdentifier(final String value, final String argumentName) {
+        if (!SAFE_IDENTIFIER.matcher(value).matches()) {
+            throw new IllegalArgumentException(
+                    argumentName + " must match " + SAFE_IDENTIFIER.pattern() + " (bounded, narrow-charset identifier, "
+                            + "not a secret value): rejected the supplied value");
         }
         return value;
     }

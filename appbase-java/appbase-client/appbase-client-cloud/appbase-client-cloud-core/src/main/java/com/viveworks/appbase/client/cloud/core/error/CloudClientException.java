@@ -39,10 +39,30 @@ import com.viveworks.appbase.core.util.AppbaseUtil;
  * string at all; the only public entry point is {@link #forOperation}, whose message is always
  * built from {@code op} (a call-site literal, e.g. {@code "put"}, never externally supplied data)
  * and {@code reference} (already own-validated as secret-free), never from {@code cause}'s own
- * message. The {@code cause} itself is still preserved as the Java exception cause for
- * diagnostic chaining (matching existing precedent, e.g. {@code S3AccessorException}) -- this
- * type does not re-embed {@code cause.getMessage()} into its own message, but a log sink that
- * renders a full cause chain is its own, separate redaction concern this type cannot reach into.
+ * message.
+ *
+ * <p><b>Cause-chain disclosure (round-2 review follow-up, explicit, not a silent gap):</b> the
+ * {@code cause} is still preserved as the Java exception cause for diagnostic chaining, on
+ * purpose, matching existing precedent ({@code S3AccessorException} does the same) -- a cloud
+ * SDK failure's real stack trace has genuine debugging value this type does not want to throw
+ * away. This type's OWN {@link #getMessage()} never re-embeds {@code cause.getMessage()}
+ * (tested, {@code forOperationMessageNeverContainsTheCausesOwnMessage}), but {@code getCause()}
+ * itself is reachable, and a log/telemetry sink that walks the full chain (e.g.
+ * {@code printStackTrace}, or a naive {@code logger.error("...", exception)}) will still render
+ * whatever the ORIGINAL cause's own message contained. Closing that completely would mean never
+ * attaching the real cause at all -- trading away all downstream diagnosability for a property
+ * the JDK's own exception-chaining model cannot give for free. This tradeoff is an explicit,
+ * disclosed design decision matching the rest of this codebase's existing convention, not
+ * something this class can unilaterally change; a stricter contract here is an owner/architecture
+ * decision (it would need to apply fleet-wide, including to {@code S3AccessorException}), not a
+ * local fix to this one type.
+ *
+ * <p>Similarly, {@code protected} constructors stop direct, non-subclass construction, but
+ * Java's access rules let ANY subclass -- including one outside this module that this review
+ * cannot see -- expose its own {@code public} wrapper constructor over the inherited
+ * {@code protected} one; this is a code-review-enforced boundary from here on out (any new leaf
+ * exception type is added by extending this class, which is exactly the review surface a human
+ * or RA reviewer already sees), not one the compiler can enforce across a module boundary.
  *
  * @author Navaneeth Mysore G
  * @since 2.0.0
