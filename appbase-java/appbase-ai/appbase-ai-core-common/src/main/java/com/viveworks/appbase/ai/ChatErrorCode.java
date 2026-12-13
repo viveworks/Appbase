@@ -23,7 +23,6 @@ package com.viveworks.appbase.ai;
  * Stable provider-neutral failure taxonomy for chat operations.
  *
  * @author Navaneeth Mysore G
- * @author Claude
  * @since 2.0.0
  */
 public enum ChatErrorCode {

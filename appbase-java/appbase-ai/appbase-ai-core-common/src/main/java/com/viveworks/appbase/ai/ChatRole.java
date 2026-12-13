@@ -23,7 +23,6 @@ package com.viveworks.appbase.ai;
  * Provider-neutral role assigned to a chat message.
  *
  * @author Navaneeth Mysore G
- * @author Claude
  * @since 2.0.0
  */
 public enum ChatRole {

@@ -25,7 +25,6 @@ import java.util.Map;
  * Immutable terminal response from a chat model.
  *
  * @author Navaneeth Mysore G
- * @author Claude
  * @param requestId originating request identity
  * @param message assistant response
  * @param finishReason terminal reason

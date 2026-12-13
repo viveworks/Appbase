@@ -23,7 +23,6 @@
  * {@code appbase-ai-core-blocking} never pulls in Reactor or this module.
  *
  * @author Navaneeth Mysore G
- * @author Claude
  * @since 2.0.0
  */
 

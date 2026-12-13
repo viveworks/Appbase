@@ -26,7 +26,6 @@ import java.util.Optional;
  * Immutable ordered chunk from a streaming chat response.
  *
  * @author Navaneeth Mysore G
- * @author Claude
  * @param requestId originating request identity
  * @param sequence zero-based monotonically increasing sequence
  * @param content incremental content, possibly empty on the terminal chunk

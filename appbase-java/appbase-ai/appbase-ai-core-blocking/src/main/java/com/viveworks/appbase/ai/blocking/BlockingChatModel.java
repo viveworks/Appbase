@@ -43,7 +43,6 @@ import java.util.stream.Stream;
  * extra adapter.
  *
  * @author Navaneeth Mysore G
- * @author Claude
  * @since 2.0.0
  */
 public interface BlockingChatModel {

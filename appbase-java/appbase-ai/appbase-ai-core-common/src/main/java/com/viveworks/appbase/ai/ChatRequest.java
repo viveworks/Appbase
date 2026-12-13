@@ -26,7 +26,6 @@ import java.util.Map;
  * Immutable provider-neutral chat request.
  *
  * @author Navaneeth Mysore G
- * @author Claude
  * @param requestId stable caller-generated request identity
  * @param model provider-neutral selected model name
  * @param messages ordered conversation messages

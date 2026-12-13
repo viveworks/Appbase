@@ -23,7 +23,6 @@ package com.viveworks.appbase.ai;
  * Provider-neutral capability advertised by a chat model.
  *
  * @author Navaneeth Mysore G
- * @author Claude
  * @since 2.0.0
  */
 public enum ChatCapability {

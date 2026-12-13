@@ -28,7 +28,6 @@ import java.util.Optional;
  * Bounded retry guidance safe to pass from a provider leaf to governance code.
  *
  * @author Navaneeth Mysore G
- * @author Claude
  * @param disposition explicit retry classification
  * @param delayMillis validated delay in milliseconds, or {@code -1} when absent
  * @since 2.0.0

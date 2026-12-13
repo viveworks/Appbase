@@ -50,7 +50,6 @@ import java.util.stream.Stream;
  * consumer, mirroring {@code ChatModelConformanceConsumerTest} for the reactive module.
  *
  * @author Navaneeth Mysore G
- * @author Claude
  */
 class BlockingChatModelConformanceConsumerTest {
 

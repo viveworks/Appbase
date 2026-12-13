@@ -39,7 +39,6 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Provider leaves consume this class from the core module's {@code tests} classifier.
  *
  * @author Navaneeth Mysore G
- * @author Claude
  * @since 2.0.0
  */
 public final class ChatModelConformance {

@@ -25,7 +25,6 @@ import java.util.Map;
  * Immutable provider-neutral chat message.
  *
  * @author Navaneeth Mysore G
- * @author Claude
  * @param role message role
  * @param content message content
  * @param metadata bounded non-secret metadata

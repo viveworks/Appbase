@@ -23,7 +23,6 @@ package com.viveworks.appbase.ai;
  * Provider-reported token usage without pricing assumptions.
  *
  * @author Navaneeth Mysore G
- * @author Claude
  * @param inputTokens consumed input tokens
  * @param outputTokens produced output tokens
  * @since 2.0.0

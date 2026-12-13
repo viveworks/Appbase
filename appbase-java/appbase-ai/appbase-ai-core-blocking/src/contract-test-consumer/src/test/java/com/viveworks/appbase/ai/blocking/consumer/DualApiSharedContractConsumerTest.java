@@ -59,7 +59,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * from {@code appbase-ai-core}: no model class is duplicated between the two modules.
  *
  * @author Navaneeth Mysore G
- * @author Claude
  */
 class DualApiSharedContractConsumerTest {
 

@@ -26,7 +26,6 @@ import reactor.core.publisher.Mono;
  * Provider-neutral, non-blocking chat model contract.
  *
  * @author Navaneeth Mysore G
- * @author Claude
  * @since 2.0.0
  */
 public interface ChatModel {

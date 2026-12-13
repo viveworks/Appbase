@@ -25,7 +25,6 @@ import java.io.Serial;
  * Provider-neutral failure reported by a chat provider leaf.
  *
  * @author Navaneeth Mysore G
- * @author Claude
  * @since 2.0.0
  */
 public final class ChatProviderException extends RuntimeException {

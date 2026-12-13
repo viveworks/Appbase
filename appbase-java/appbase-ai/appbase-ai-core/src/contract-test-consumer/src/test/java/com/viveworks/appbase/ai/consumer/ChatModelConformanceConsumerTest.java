@@ -47,7 +47,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Compiles and executes the exported provider conformance fixture as a separate Maven consumer.
  *
  * @author Navaneeth Mysore G
- * @author Claude
  */
 class ChatModelConformanceConsumerTest {
 

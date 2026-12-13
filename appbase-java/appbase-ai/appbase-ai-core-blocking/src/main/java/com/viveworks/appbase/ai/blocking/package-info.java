@@ -22,7 +22,6 @@
  * {@code ChatModel} — not a facade or wrapper over it.
  *
  * @author Navaneeth Mysore G
- * @author Claude
  * @since 2.0.0
  */
 

@@ -25,7 +25,6 @@ import java.util.Set;
  * Immutable capabilities for one provider/model pairing.
  *
  * @author Navaneeth Mysore G
- * @author Claude
  * @param provider provider identifier
  * @param model model identifier
  * @param capabilities supported neutral capabilities

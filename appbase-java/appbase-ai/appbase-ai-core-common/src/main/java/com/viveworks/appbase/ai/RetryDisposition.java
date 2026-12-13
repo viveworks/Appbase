@@ -23,7 +23,6 @@ package com.viveworks.appbase.ai;
  * Provider-neutral retry classification for a failed chat operation.
  *
  * @author Navaneeth Mysore G
- * @author Claude
  * @since 2.0.0
  */
 public enum RetryDisposition {

@@ -23,7 +23,6 @@
  * SPI's consumer can depend on it without pulling in the other.
  *
  * @author Navaneeth Mysore G
- * @author Claude
  * @since 2.0.0
  */
 

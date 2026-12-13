@@ -39,7 +39,6 @@ import java.util.stream.Stream;
  * classifier.
  *
  * @author Navaneeth Mysore G
- * @author Claude
  * @since 2.0.0
  */
 public final class BlockingChatModelConformance {

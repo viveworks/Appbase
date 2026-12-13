@@ -23,7 +23,6 @@ package com.viveworks.appbase.ai;
  * Indicates that a provider-neutral chat request or model violates its public contract.
  *
  * @author Navaneeth Mysore G
- * @author Claude
  * @since 2.0.0
  */
 public final class ChatValidationException extends IllegalArgumentException {
