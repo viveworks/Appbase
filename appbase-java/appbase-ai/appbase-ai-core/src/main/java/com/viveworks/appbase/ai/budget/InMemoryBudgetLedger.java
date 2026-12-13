@@ -42,40 +42,6 @@ import java.util.concurrent.locks.ReentrantLock;
  */
 public final class InMemoryBudgetLedger implements BudgetLedger {
 
-    private enum EntryState {
-        ACTIVE, RECONCILED
-    }
-
-    private static final class ScopeLedger {
-        private final ReentrantLock lock = new ReentrantLock();
-        private final long limit;
-        private long charged;
-
-        private ScopeLedger(final long limit) {
-            this.limit = limit;
-        }
-    }
-
-    private static final class Entry {
-        private final String reservationId;
-        private final long estimatedUnits;
-        private long version;
-        private EntryState state;
-
-        private Entry(final String reservationId, final long estimatedUnits, final long version,
-                      final EntryState state)
-        {
-            this.reservationId = reservationId;
-            this.estimatedUnits = estimatedUnits;
-            this.version = version;
-            this.state = state;
-        }
-
-        private BudgetReservation toReservation(final BudgetKey key) {
-            return new BudgetReservation(key, reservationId, estimatedUnits, version);
-        }
-    }
-
     private final Map<BudgetScope, ScopeLedger> scopes;
     private final Map<BudgetKey, Entry> entries = new ConcurrentHashMap<>();
 
@@ -107,6 +73,7 @@ public final class InMemoryBudgetLedger implements BudgetLedger {
      * @param scope the one scope this ledger authorizes against
      * @param limit non-negative unit limit for that scope
      * @return a ledger scoped to exactly that one budget
+     * @throws ChatValidationException if scope is null
      */
     public static InMemoryBudgetLedger withLimit(final BudgetScope scope, final long limit) {
         if (scope == null) {
@@ -172,11 +139,7 @@ public final class InMemoryBudgetLedger implements BudgetLedger {
             {
                 throw new StaleBudgetVersionException(key);
             }
-            final long chargedUnits = switch (outcome) {
-                case BudgetOutcome.Actual actual -> actual.usage().totalTokens();
-                case BudgetOutcome.Released released -> 0L;
-                case BudgetOutcome.Ambiguous ambiguous -> current.estimatedUnits;
-            };
+            final long chargedUnits = outcome.chargedUnits(current.estimatedUnits);
             scopeLedger.charged += chargedUnits - current.estimatedUnits;
             current.version = current.version + 1;
             current.state = EntryState.RECONCILED;
@@ -199,6 +162,40 @@ public final class InMemoryBudgetLedger implements BudgetLedger {
             return scopeLedger.limit - scopeLedger.charged;
         } finally {
             scopeLedger.lock.unlock();
+        }
+    }
+
+    private enum EntryState {
+        ACTIVE, RECONCILED
+    }
+
+    private static final class ScopeLedger {
+        private final ReentrantLock lock = new ReentrantLock();
+        private final long limit;
+        private long charged;
+
+        private ScopeLedger(final long limit) {
+            this.limit = limit;
+        }
+    }
+
+    private static final class Entry {
+        private final String reservationId;
+        private final long estimatedUnits;
+        private long version;
+        private EntryState state;
+
+        private Entry(final String reservationId, final long estimatedUnits, final long version,
+                      final EntryState state)
+        {
+            this.reservationId = reservationId;
+            this.estimatedUnits = estimatedUnits;
+            this.version = version;
+            this.state = state;
+        }
+
+        private BudgetReservation toReservation(final BudgetKey key) {
+            return new BudgetReservation(key, reservationId, estimatedUnits, version);
         }
     }
 }

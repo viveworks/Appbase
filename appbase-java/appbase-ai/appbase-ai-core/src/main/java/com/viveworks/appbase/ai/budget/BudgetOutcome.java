@@ -46,6 +46,17 @@ public sealed interface BudgetOutcome {
     BudgetOutcome AMBIGUOUS = new Ambiguous();
 
     /**
+     * The units a reservation of {@code estimatedUnits} resolves to once this outcome is known:
+     * {@link Actual#usage}'s real total for a completed call, the full {@code estimatedUnits} back
+     * for a released reservation's zero, or the full {@code estimatedUnits} again, left charged,
+     * for an outcome this type could not resolve either way.
+     *
+     * @param estimatedUnits the reservation's original estimate
+     * @return the units {@link BudgetLedger#reconcile} should charge in place of the estimate
+     */
+    long chargedUnits(long estimatedUnits);
+
+    /**
      * The provider ran and reported real usage.
      *
      * @param usage provider-reported token usage charged in full
@@ -57,6 +68,11 @@ public sealed interface BudgetOutcome {
                 throw new ChatValidationException("usage must not be null");
             }
         }
+
+        @Override
+        public long chargedUnits(final long estimatedUnits) {
+            return usage.totalTokens();
+        }
     }
 
     /**
@@ -64,6 +80,10 @@ public sealed interface BudgetOutcome {
      * before reaching it, or an explicit cancellation); the estimate is returned in full.
      */
     record Released() implements BudgetOutcome {
+        @Override
+        public long chargedUnits(final long estimatedUnits) {
+            return 0L;
+        }
     }
 
     /**
@@ -71,5 +91,9 @@ public sealed interface BudgetOutcome {
      * charged rather than being released, so an unknown outcome is never treated as a free one.
      */
     record Ambiguous() implements BudgetOutcome {
+        @Override
+        public long chargedUnits(final long estimatedUnits) {
+            return estimatedUnits;
+        }
     }
 }

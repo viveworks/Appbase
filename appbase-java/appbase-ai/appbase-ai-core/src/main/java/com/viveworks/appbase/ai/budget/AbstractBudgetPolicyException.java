@@ -31,7 +31,7 @@ import java.io.Serial;
  * @author Navaneeth Mysore G
  * @since 2.0.0
  */
-public abstract sealed class BudgetPolicyException extends RuntimeException
+public abstract sealed class AbstractBudgetPolicyException extends RuntimeException
         permits BudgetOverrunException, DuplicateReservationException, StaleBudgetVersionException
 {
 
@@ -46,7 +46,7 @@ public abstract sealed class BudgetPolicyException extends RuntimeException
      * @param message non-sensitive policy detail
      * @param key budget identity the refusal applies to
      */
-    protected BudgetPolicyException(final String message, final BudgetKey key) {
+    protected AbstractBudgetPolicyException(final String message, final BudgetKey key) {
         super(message);
         if (key == null) {
             throw new ChatValidationException("key must not be null");

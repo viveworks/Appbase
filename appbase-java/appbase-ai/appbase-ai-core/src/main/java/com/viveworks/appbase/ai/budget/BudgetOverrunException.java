@@ -29,7 +29,7 @@ import java.io.Serial;
  * @author Navaneeth Mysore G
  * @since 2.0.0
  */
-public final class BudgetOverrunException extends BudgetPolicyException {
+public final class BudgetOverrunException extends AbstractBudgetPolicyException {
 
     @Serial
     private static final long serialVersionUID = 1L;
