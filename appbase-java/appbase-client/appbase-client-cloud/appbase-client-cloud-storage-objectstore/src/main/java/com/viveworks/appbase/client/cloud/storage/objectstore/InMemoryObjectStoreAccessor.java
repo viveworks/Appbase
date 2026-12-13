@@ -46,18 +46,6 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
 
-    private static final class StoredObject {
-        final byte[] content;
-        final String etag;
-        final Instant lastModified;
-
-        StoredObject(final byte[] content, final String etag, final Instant lastModified) {
-            this.content = content;
-            this.etag = etag;
-            this.lastModified = lastModified;
-        }
-    }
-
     private final Map<String, StoredObject> objects = new ConcurrentHashMap<>();
 
     @Override
@@ -71,7 +59,8 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
                     buffer.get(bytes);
                     out.write(bytes, 0, bytes.length);
                 })
-                .doOnNext(out -> objects.put(key, new StoredObject(out.toByteArray(), etagOf(out.toByteArray()), Instant.now())))
+                .doOnNext(out -> objects.put(
+                        key, new StoredObject(out.toByteArray(), etagOf(out.toByteArray()), Instant.now())))
                 .then();
     }
 
@@ -84,7 +73,7 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
             if (stored == null) {
                 return Mono.error(ObjectStoreException.notFound(op, key));
             }
-            return Mono.just(new ByteArrayInputStream(stored.content));
+            return Mono.just(new ByteArrayInputStream(stored.getContent()));
         });
     }
 
@@ -99,12 +88,12 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
                 return Mono.error(ObjectStoreException.notFound(op, key));
             }
             final int from = (int) range.getStart();
-            final int to = (int) range.getEnd().orElse(stored.content.length - 1L);
-            if (from >= stored.content.length) {
-                return Mono.error(ObjectStoreException.rangeOutOfBounds(op, key, stored.content.length, from));
+            final int to = (int) range.getEnd().orElse(stored.getContent().length - 1L);
+            if (from >= stored.getContent().length) {
+                return Mono.error(ObjectStoreException.rangeOutOfBounds(op, key, stored.getContent().length, from));
             }
-            final int clampedTo = Math.min(to, stored.content.length - 1);
-            return Mono.just(new ByteArrayInputStream(Arrays.copyOfRange(stored.content, from, clampedTo + 1)));
+            final int clampedTo = Math.min(to, stored.getContent().length - 1);
+            return Mono.just(new ByteArrayInputStream(Arrays.copyOfRange(stored.getContent(), from, clampedTo + 1)));
         });
     }
 
@@ -116,10 +105,10 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
                 .filter(entry -> entry.getKey().startsWith(prefix))
                 .map(entry -> new Blob(
                         entry.getKey(),
-                        entry.getValue().content.length,
-                        entry.getValue().etag,
+                        entry.getValue().getContent().length,
+                        entry.getValue().getEtag(),
                         Optional.empty(),
-                        entry.getValue().lastModified));
+                        entry.getValue().getLastModified()));
     }
 
     @Override
@@ -133,8 +122,33 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
         try {
             final MessageDigest digest = MessageDigest.getInstance("SHA-256");
             return HexFormat.of().formatHex(digest.digest(content));
-        } catch (final NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 must always be available", e);
+        } catch (final NoSuchAlgorithmException noSuchAlgorithm) {
+            throw new IllegalStateException("SHA-256 must always be available", noSuchAlgorithm);
+        }
+    }
+
+    private static final class StoredObject {
+
+        private final byte[] content;
+        private final String etag;
+        private final Instant lastModified;
+
+        StoredObject(final byte[] content, final String etag, final Instant lastModified) {
+            this.content = content;
+            this.etag = etag;
+            this.lastModified = lastModified;
+        }
+
+        byte[] getContent() {
+            return content;
+        }
+
+        String getEtag() {
+            return etag;
+        }
+
+        Instant getLastModified() {
+            return lastModified;
         }
     }
 }

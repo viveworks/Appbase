@@ -43,7 +43,8 @@ class BlobTest {
 
     @Test
     void rejectsNegativeSize() {
-        Assertions.assertThrows(IllegalArgumentException.class, () -> new Blob("k", -1, "e", Optional.empty(), Instant.EPOCH));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> new Blob("k", -1, "e", Optional.empty(), Instant.EPOCH));
     }
 
     @Test

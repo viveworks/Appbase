@@ -63,15 +63,40 @@ public interface ObjectStoreAccessor {
      */
     Mono<Void> put(String op, String key, Flux<ByteBuffer> content);
 
-    /** The whole object's content, from the start. */
+    /**
+     * The whole object's content, from the start.
+     *
+     * @param op operation name, for metrics/tracing/failure reporting
+     * @param key the object key
+     * @return the object's content stream
+     */
     Mono<InputStream> get(String op, String key);
 
-    /** Only the bytes in {@code range}. */
+    /**
+     * Only the bytes in {@code range}.
+     *
+     * @param op operation name, for metrics/tracing/failure reporting
+     * @param key the object key
+     * @param range the byte range to read
+     * @return the requested byte range's content stream
+     */
     Mono<InputStream> get(String op, String key, ByteRange range);
 
-    /** Every {@link Blob} whose key starts with {@code prefix}. */
+    /**
+     * Every {@link Blob} whose key starts with {@code prefix}.
+     *
+     * @param op operation name, for metrics/tracing/failure reporting
+     * @param prefix the key prefix to list
+     * @return the matching blobs
+     */
     Flux<Blob> list(String op, String prefix);
 
-    /** Idempotent: deleting a key that does not exist still completes successfully. */
+    /**
+     * Idempotent: deleting a key that does not exist still completes successfully.
+     *
+     * @param op operation name, for metrics/tracing/failure reporting
+     * @param key the object key to delete
+     * @return completes once the delete is durable
+     */
     Mono<Void> delete(String op, String key);
 }

@@ -50,15 +50,29 @@ public class ObjectStoreException extends CloudClientException {
      * com.viveworks.appbase.client.cloud.core.credential.CloudCredentialReference} at
      * construction (via {@link com.viveworks.appbase.client.cloud.core.client.CloudClientFactory}),
      * so individual calls -- and this message -- do not repeat it.
+     *
+     * @param op operation name, a call-site literal, never caller-supplied data
+     * @param key the object key that was not found
+     * @return a new {@link ObjectStoreException}
      */
     public static ObjectStoreException notFound(final String op, final String key) {
         return new ObjectStoreException("Object store operation '" + op + "': key not found: " + key);
     }
 
-    /** {@code op} and {@code key} only -- never the range values themselves, which are plain longs anyway. */
-    public static ObjectStoreException rangeOutOfBounds(final String op, final String key, final long objectLength, final long requestedStart) {
+    /**
+     * {@code op} and {@code key} only -- never the range values themselves, which are plain longs anyway.
+     *
+     * @param op operation name, a call-site literal, never caller-supplied data
+     * @param key the object key the out-of-bounds range was requested against
+     * @param objectLength the object's real length
+     * @param requestedStart the out-of-bounds start offset that was requested
+     * @return a new {@link ObjectStoreException}
+     */
+    public static ObjectStoreException rangeOutOfBounds(
+            final String op, final String key, final long objectLength, final long requestedStart)
+    {
         return new ObjectStoreException(
-                "Object store operation '" + op + "': requested range start " + requestedStart
-                        + " is beyond object length " + objectLength + " for key: " + key);
+                "Object store operation '" + op + "': requested range start " + requestedStart +
+                        " is beyond object length " + objectLength + " for key: " + key);
     }
 }

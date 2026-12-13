@@ -43,7 +43,8 @@ public final class Blob {
     private final Instant lastModified;
 
     public Blob(final String key, final long sizeBytes, final String etag,
-                final Optional<String> versionId, final Instant lastModified) {
+                final Optional<String> versionId, final Instant lastModified)
+    {
         this.key = AppbaseUtil.notBlank(key, "key").toString();
         if (sizeBytes < 0) {
             throw new IllegalArgumentException("sizeBytes must not be negative: " + sizeBytes);
@@ -66,7 +67,11 @@ public final class Blob {
         return etag;
     }
 
-    /** Empty when the backing store/leaf has no object-versioning concept enabled for this key. */
+    /**
+     * Empty when the backing store/leaf has no object-versioning concept enabled for this key.
+     *
+     * @return the provider's version id for this object, if versioning is enabled
+     */
     public Optional<String> getVersionId() {
         return versionId;
     }
@@ -84,11 +89,11 @@ public final class Blob {
             return false;
         }
         final Blob that = (Blob) o;
-        return sizeBytes == that.sizeBytes
-                && key.equals(that.key)
-                && etag.equals(that.etag)
-                && versionId.equals(that.versionId)
-                && lastModified.equals(that.lastModified);
+        return sizeBytes == that.sizeBytes &&
+                key.equals(that.key) &&
+                etag.equals(that.etag) &&
+                versionId.equals(that.versionId) &&
+                lastModified.equals(that.lastModified);
     }
 
     @Override

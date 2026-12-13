@@ -47,12 +47,23 @@ public final class ByteRange {
         this.end = end;
     }
 
-    /** From {@code start} (inclusive) to the end of the object. */
+    /**
+     * From {@code start} (inclusive) to the end of the object.
+     *
+     * @param start the inclusive start offset
+     * @return a new {@link ByteRange}
+     */
     public static ByteRange from(final long start) {
         return new ByteRange(start, OptionalLong.empty());
     }
 
-    /** From {@code start} to {@code end}, both inclusive. */
+    /**
+     * From {@code start} to {@code end}, both inclusive.
+     *
+     * @param start the inclusive start offset
+     * @param end the inclusive end offset
+     * @return a new {@link ByteRange}
+     */
     public static ByteRange of(final long start, final long end) {
         return new ByteRange(start, OptionalLong.of(end));
     }
