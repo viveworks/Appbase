@@ -163,15 +163,15 @@ class FieldPrompterTest {
 
     @Test
     void test_AC4056_1_serviceShutdownTimeoutUsesBuilderDefaultAndRoundTrips() throws Exception {
-        var info = configInfo(DefaultAppbaseCoreBootstrapConfiguration.class);
+        final var info = configInfo(DefaultAppbaseCoreBootstrapConfiguration.class);
 
-        var timeoutField = prompter.introspect(info).stream()
+        final var timeoutField = prompter.introspect(info).stream()
                 .filter(field -> "serviceShutdownTimeoutMs".equals(field.name()))
                 .findFirst()
                 .orElseThrow();
-        var built = (DefaultAppbaseCoreBootstrapConfiguration)
+        final var built = (DefaultAppbaseCoreBootstrapConfiguration)
                 prompter.buildFromMap(info, Map.of());
-        String yaml = YamlUtil.getYamlMapper().writeValueAsString(built);
+        final String yaml = YamlUtil.getYamlMapper().writeValueAsString(built);
 
         assertEquals(5000L, timeoutField.defaultValue());
         assertEquals(5000L, built.getServiceShutdownTimeoutMs());
@@ -181,17 +181,17 @@ class FieldPrompterTest {
 
     @Test
     void test_AC4056_2_defaultExtractionDoesNotSerializeWholeParent() {
-        ObjectMapper serializationFailingMapper = new ObjectMapper() {
+        final ObjectMapper serializationFailingMapper = new ObjectMapper() {
             @Override
             public <T extends JsonNode> T valueToTree(final Object fromValue) {
                 throw new IllegalArgumentException("whole-parent serialization must not run");
             }
         };
         ObjectMapperConfigurator.configure(serializationFailingMapper);
-        var accessorPrompter = new FieldPrompter(serializationFailingMapper);
-        var info = configInfo(DefaultAppbaseCoreBootstrapConfiguration.class);
+        final var accessorPrompter = new FieldPrompter(serializationFailingMapper);
+        final var info = configInfo(DefaultAppbaseCoreBootstrapConfiguration.class);
 
-        var timeoutField = accessorPrompter.introspect(info).stream()
+        final var timeoutField = accessorPrompter.introspect(info).stream()
                 .filter(field -> "serviceShutdownTimeoutMs".equals(field.name()))
                 .findFirst()
                 .orElseThrow();
@@ -201,10 +201,10 @@ class FieldPrompterTest {
 
     @Test
     void test_AC4056_3_missingNumericDefaultIsOmittedInsteadOfSyntheticZero() throws Exception {
-        var field = new FieldInfo(
+        final var field = new FieldInfo(
                 "count", int.class, "int", null, true, null, null, null);
-        var promptUtil = mock(com.viveworks.appbase.configwizard.menu.PromptUtil.class);
-        Map<String, Object> values = new LinkedHashMap<>();
+        final var promptUtil = mock(com.viveworks.appbase.configwizard.menu.PromptUtil.class);
+        final Map<String, Object> values = new LinkedHashMap<>();
 
         prompter.handleSimpleField(field, promptUtil, values);
 
@@ -214,12 +214,12 @@ class FieldPrompterTest {
 
     @Test
     void test_AC4056_4_accessorFailureNamesClassAndProperty() {
-        var defaultInstance = new ThrowingDefaultConfig();
-        var info = new ConfigClassInfo(
+        final var defaultInstance = new ThrowingDefaultConfig();
+        final var info = new ConfigClassInfo(
                 ThrowingDefaultConfig.class.getName(), ThrowingDefaultConfig.class.getSimpleName(),
                 "", "", ThrowingDefaultConfig.class, defaultInstance);
 
-        var exception = assertThrows(IllegalArgumentException.class,
+        final var exception = assertThrows(IllegalArgumentException.class,
                 () -> prompter.introspect(info));
 
         assertTrue(exception.getMessage().contains(

@@ -189,7 +189,7 @@ public final class FieldPrompter {
     private void handleNestedField(final FieldInfo field, final PromptUtil promptUtil,
             final Terminal terminal,
             final Map<String, Object> fieldValues, final int depth) throws Exception {
-        Object nestedDefault = field.defaultValue();
+        final Object nestedDefault = field.defaultValue();
         ConfigClassInfo nestedInfo = new ConfigClassInfo(
                 field.nestedClass().getName(),
                 field.nestedClass().getSimpleName(),
@@ -252,7 +252,7 @@ public final class FieldPrompter {
                 if (!(rawDefault instanceof Number numberDefault)) {
                     return;
                 }
-                int intDefault = numberDefault.intValue();
+                final int intDefault = numberDefault.intValue();
                 String prompt = "  " + fieldName + " (int) [" + intDefault + "]: ";
                 fieldValues.put(fieldName, promptUtil.readInt(prompt, intDefault));
             }
@@ -742,7 +742,7 @@ public final class FieldPrompter {
         JavaType javaType = prop.getPrimaryType();
         Class<?> type = javaType.getRawClass();
         String typeName = type.getSimpleName();
-        Object defaultValue = deriveDefaultValue(prop, defaultInstance);
+        final Object defaultValue = deriveDefaultValue(prop, defaultInstance);
         boolean required = type.isPrimitive();
         Class<?> nestedClass = resolveNestedClass(type);
         // For abstract/interface declared types (e.g. @JsonTypeInfo polymorphic sampler/scope-manager),
@@ -750,7 +750,7 @@ public final class FieldPrompter {
         if (nestedClass != null
                 && (Modifier.isAbstract(nestedClass.getModifiers()) || nestedClass.isInterface())
                 && defaultInstance != null) {
-            Object concreteDefault = defaultValue;
+            final Object concreteDefault = defaultValue;
             if (concreteDefault != null) {
                 Class<?> concreteClass = concreteDefault.getClass();
                 if (!Modifier.isAbstract(concreteClass.getModifiers())
@@ -779,26 +779,27 @@ public final class FieldPrompter {
      */
     @Nullable
     private Object deriveDefaultValue(final BeanPropertyDefinition prop,
-            final Object defaultInstance) {
+            final Object defaultInstance)
+    {
         if (defaultInstance == null) {
             return null;
         }
-        var accessor = prop.getAccessor();
+        final var accessor = prop.getAccessor();
         if (accessor == null) {
             return null;
         }
         try {
-            var config = mapper.getDeserializationConfig();
+            final var config = mapper.getDeserializationConfig();
             if (config.canOverrideAccessModifiers()) {
                 accessor.fixAccess(config.isEnabled(
                         MapperFeature.OVERRIDE_PUBLIC_ACCESS_MODIFIERS));
             }
             return accessor.getValue(defaultInstance);
-        } catch (RuntimeException e) {
+        } catch (IllegalArgumentException | UnsupportedOperationException exception) {
             throw new IllegalArgumentException(
-                    "Failed to extract default for "
-                            + defaultInstance.getClass().getName() + "." + prop.getName(),
-                    e);
+                    "Failed to extract default for " +
+                            defaultInstance.getClass().getName() + "." + prop.getName(),
+                    exception);
         }
     }
 
