@@ -17,7 +17,10 @@
  * limitations under the License.
  */
 /**
- * Provider-neutral reactive AI contracts and immutable request/response models.
+ * Provider-neutral, immutable request/response/error-taxonomy models shared by both the
+ * reactive {@code ChatModel} SPI ({@code appbase-ai-core}) and the synchronous
+ * {@code BlockingChatModel} SPI ({@code appbase-ai-core-blocking}) -- Reactor-free so either
+ * SPI's consumer can depend on it without pulling in the other.
  *
  * @author Navaneeth Mysore G
  * @author Claude
