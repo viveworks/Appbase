@@ -19,7 +19,6 @@
 
 package com.viveworks.appbase.client.cloud.core.credential;
 
-import com.viveworks.appbase.client.cloud.core.error.CloudClientException;
 import com.viveworks.appbase.core.util.AppbaseUtil;
 
 import java.util.Map;
@@ -30,8 +29,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * a leaf's own neutral-fake-first TDD step (Plan: "each concern starts with a neutral fake and
  * shared contract, then AWS, GCP and Azure run the identical behavioral suite"). Never wired in
  * a real deployment profile -- it resolves exactly whatever a test or a fake registered via
- * {@link #register}, nothing more, and fails closed ({@link CloudClientException}) on anything
- * it was never told about.
+ * {@link #register}, nothing more, and fails closed ({@link CloudCredentialResolutionException})
+ * on anything it was never told about.
  *
  * @param <C> the provider-specific credential type
  * @author Navaneeth Mysore G
@@ -54,7 +53,7 @@ public final class InMemoryCloudCredentialResolver<C> implements CloudCredential
         AppbaseUtil.notNull(reference, "reference");
         final C value = values.get(reference);
         if (value == null) {
-            throw new CloudClientException("No credential registered for " + reference);
+            throw CloudCredentialResolutionException.notRegistered(reference);
         }
         return new CloudCredential<>(reference, value);
     }
