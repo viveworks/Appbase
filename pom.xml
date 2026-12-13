@@ -189,7 +189,10 @@
         <opentracing.version>0.33.0</opentracing.version>
         <jaeger.version>1.6.0</jaeger.version>
         <openai-java.version>4.42.0</openai-java.version>
-        <anthropic-java.version>2.48.0</anthropic-java.version>
+        <!-- 2.52.0, not 2.48.0: the earlier pin wasn't confirmed against the SDK's own published
+             javadoc; 2.52.0 is the version javadoc.io actually has uploaded and its signatures
+             are what the appbase-ai-anthropic leaf is written against. -->
+        <anthropic-java.version>2.52.0</anthropic-java.version>
         <jakarta-validation.version>3.0.2</jakarta-validation.version>
         <!-- Bumped from 8.0.1.Final alongside the jersey.version 3.1.11 bump: Jersey's own
              jersey-bean-validation module at that version transitively wants 8.0.2.Final,
