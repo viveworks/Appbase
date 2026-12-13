@@ -21,7 +21,7 @@ This raw file count is an upper bound on the surface, not the work list: it coun
 
 ## Work list
 
-**Package split:** the owner-approved package rule classified 265 packages; explicit rules classified 14.
+**Package split:** the owner-approved package rule classified 266 packages; explicit rules classified 14.
 
 Counts cover **supported-public Java artifacts**, and within them only packages classified
 `supported-public`. Packages still `unclassified` are counted separately — they are an upper
@@ -40,12 +40,12 @@ Members are public methods/constructors (interface methods included), found stat
 | work item 1406 | wizard-frontend | 1 | 106 | 0 | 0 | 0 | 0 | 0 |
 | — | config-wizard | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | — | stacktest | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| work item 3069 | ai | 2 | 16 | 0 | 0 | 0 | 0 | 0 |
+| work item 3069 | ai | 3 | 16 | 0 | 0 | 0 | 0 | 0 |
 | — | unassigned | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 **Total estimate: 15036 added lines over classified supported-public packages; upper bound 15036 once every still-unclassified package is counted as supported-public.**
 
-**Javadoc generation:** `release-profile` must generate cleanly for **43** supported-public jar artifacts.
+**Javadoc generation:** `release-profile` must generate cleanly for **44** supported-public jar artifacts.
 ## Javadoc configuration baseline
 
 - `release-profile` · plugins · plugin `3.12.0` · goals `jar`: `doclint`=not set, `failOnError`=not set, `author`=not set

@@ -621,6 +621,17 @@
       "backend": "None of its own; a synchronous contract provider leaves implement against, mirroring appbase-ai-core's reactive ChatModel",
       "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
       "limitations": "At this stage (N01 dual-API amendment) this artifact ships only the neutral-model-reusing synchronous SPI and module-boundary tests, mirroring appbase-ai-core's own N01 scope. The full governed call chain (BudgetLedger authorization/reconciliation, redaction, native synchronous provider-leaf invocation, and the ChatModelClientServiceConfiguration/Guice-module tier) is explicitly N06's job per the amendment, blocked by N01-N04 and not reopening N01-N05 -- this artifact alone is not yet a usable end-to-end chat client."
+    },
+    "com.viveworks.appbase:appbase-ai-core-common": {
+      "family": "ai",
+      "support": "supported-public",
+      "evidence": "Release 2.0.0, Phase-01 epic P01-E01 (navaneeth-mysore/Appbase#3069), split out of appbase-ai-core during PR#52's round-2 H1 review fix (owner-reviewed, 2026-12-13): the neutral request/response/error-taxonomy models both appbase-ai-core and appbase-ai-core-blocking publish as part of their own contracts now ship from this module, so a blocking-only consumer never pulls in Reactor transitively (test: com.viveworks.appbase.ai.blocking.BlockingChatModelApiTest#resolvedRuntimeClasspathNeverContainsReactor proves the resolved classpath, not just the literal pom, is Reactor-free).",
+      "entry_points": [
+        "`ChatRequest`, `ChatResponse`, `ChatChunk`, `ChatMessage`, `ChatRole`, `TokenUsage`, `FinishReason`, `ChatModelCapabilities`, `ChatCapability`, `ChatLimits`, `ChatValidationException`, `ChatProviderException`, `ChatErrorCode`, `RetryDirective`, `RetryDisposition` -- the same package (`com.viveworks.appbase.ai`) as appbase-ai-core, a deliberate split-package-across-jars so no consumer import changes"
+      ],
+      "backend": "None of its own; depended on by both appbase-ai-core (reactive) and appbase-ai-core-blocking (synchronous) as their shared, Reactor-free neutral-model layer",
+      "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
+      "limitations": "Pure model/validation/error-taxonomy layer -- no SPI of its own. The reactive and synchronous SPIs that consume it (ChatModel, BlockingChatModel) live in their own sibling modules, each with its own entry in this file."
     }
   },
   "packages": [
