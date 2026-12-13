@@ -38,8 +38,8 @@ import com.viveworks.appbase.client.cloud.core.credential.CloudCredentialReferen
  * parameterized by WHICH tenant/credential it is building for, so it needs its own one-argument
  * shape instead.
  *
- * @param <T> the provider client type this factory builds
  * @author Navaneeth Mysore G
+ * @param <T> the provider client type this factory builds
  * @since 2.0.0
  */
 public interface CloudClientFactory<T> {

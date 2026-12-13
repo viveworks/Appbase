@@ -36,8 +36,10 @@ class DefaultCloudRetryClassifierTest {
 
     @Test
     void classifiesTimeoutsAndIoFailuresAsRetryableTransient() {
-        Assertions.assertEquals(CloudRetryClassification.RETRYABLE_TRANSIENT, classifier.classify(new TimeoutException()));
-        Assertions.assertEquals(CloudRetryClassification.RETRYABLE_TRANSIENT, classifier.classify(new SocketTimeoutException()));
+        Assertions.assertEquals(
+                CloudRetryClassification.RETRYABLE_TRANSIENT, classifier.classify(new TimeoutException()));
+        Assertions.assertEquals(
+                CloudRetryClassification.RETRYABLE_TRANSIENT, classifier.classify(new SocketTimeoutException()));
         Assertions.assertEquals(CloudRetryClassification.RETRYABLE_TRANSIENT, classifier.classify(new IOException()));
     }
 
@@ -49,7 +51,8 @@ class DefaultCloudRetryClassifierTest {
 
     @Test
     void classifiesAnUnrecognizedFailureAsUnknownNeverGuessingRetryable() {
-        Assertions.assertEquals(CloudRetryClassification.UNKNOWN, classifier.classify(new IllegalStateException("not a known shape")));
+        Assertions.assertEquals(
+                CloudRetryClassification.UNKNOWN, classifier.classify(new IllegalStateException("not a known shape")));
     }
 
     @Test
@@ -61,17 +64,20 @@ class DefaultCloudRetryClassifierTest {
     void aSubclassCanExtendClassificationForProviderSpecificShapes() {
         final class ThrottledException extends RuntimeException {
         }
+
         final DefaultCloudRetryClassifier withThrottling = new DefaultCloudRetryClassifier() {
             @Override
             protected CloudRetryClassification classifyKnownShapes(final Throwable throwable) {
-                return throwable instanceof ThrottledException
-                        ? CloudRetryClassification.RETRYABLE_THROTTLED
-                        : CloudRetryClassification.UNKNOWN;
+                return throwable instanceof ThrottledException ?
+                        CloudRetryClassification.RETRYABLE_THROTTLED :
+                        CloudRetryClassification.UNKNOWN;
             }
         };
 
-        Assertions.assertEquals(CloudRetryClassification.RETRYABLE_THROTTLED, withThrottling.classify(new ThrottledException()));
+        Assertions.assertEquals(
+                CloudRetryClassification.RETRYABLE_THROTTLED, withThrottling.classify(new ThrottledException()));
         // the neutral baseline still wins first, even on a subclass
-        Assertions.assertEquals(CloudRetryClassification.RETRYABLE_TRANSIENT, withThrottling.classify(new TimeoutException()));
+        Assertions.assertEquals(
+                CloudRetryClassification.RETRYABLE_TRANSIENT, withThrottling.classify(new TimeoutException()));
     }
 }

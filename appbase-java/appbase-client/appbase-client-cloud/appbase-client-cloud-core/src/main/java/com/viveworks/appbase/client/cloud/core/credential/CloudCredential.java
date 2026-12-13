@@ -39,8 +39,8 @@ import com.viveworks.appbase.core.util.AppbaseUtil;
  * et al.) -- here applied to the whole wrapped value rather than one field, since the wrapped
  * value IS the secret.
  *
- * @param <C> the provider-specific credential type (e.g. an AWS SDK {@code AwsCredentialsProvider})
  * @author Navaneeth Mysore G
+ * @param <C> the provider-specific credential type (e.g. an AWS SDK {@code AwsCredentialsProvider})
  * @since 2.0.0
  */
 public final class CloudCredential<C> {
@@ -57,7 +57,11 @@ public final class CloudCredential<C> {
         return reference;
     }
 
-    /** The real credential material. Callers must never pass this to a logger, exception, or metric/trace tag. */
+    /**
+     * The real credential material. Callers must never pass this to a logger, exception, or metric/trace tag.
+     *
+     * @return the wrapped credential value
+     */
     public C getValue() {
         return value;
     }

@@ -32,8 +32,8 @@ import java.util.function.Function;
  * it always satisfies {@link com.viveworks.appbase.client.cloud.core.testkit.CloudClientFactoryContractTest}'s
  * per-reference-independence check by construction.
  *
- * @param <T> the client type this factory builds
  * @author Navaneeth Mysore G
+ * @param <T> the client type this factory builds
  * @since 2.0.0
  */
 public final class NeutralCloudClientFactory<T> implements CloudClientFactory<T> {

@@ -34,19 +34,25 @@ import org.junit.jupiter.api.Test;
  * <p>Override {@link #clientsAreIndependent} only if a concrete {@code T} does not support
  * reference-identity comparison (rare; most provider SDK client types do).
  *
- * @param <T> the client type under test
  * @author Navaneeth Mysore G
+ * @param <T> the client type under test
  * @since 2.0.0
  */
 public abstract class CloudClientFactoryContractTest<T> {
 
-    /** @return the factory implementation under test */
+    /**
+     * @return the factory implementation under test
+     */
     protected abstract CloudClientFactory<T> factory();
 
-    /** @return a reference distinct from {@link #referenceB()} */
+    /**
+     * @return a reference distinct from {@link #referenceB()}
+     */
     protected abstract CloudCredentialReference referenceA();
 
-    /** @return a reference distinct from {@link #referenceA()} */
+    /**
+     * @return a reference distinct from {@link #referenceA()}
+     */
     protected abstract CloudCredentialReference referenceB();
 
     /**
@@ -78,7 +84,8 @@ public abstract class CloudClientFactoryContractTest<T> {
         final T a = factoryUnderTest.createClient(referenceA());
         final T b = factoryUnderTest.createClient(referenceB());
         Assertions.assertTrue(clientsAreIndependent(a, b),
-                "a CloudClientFactory must not leak one mutable client instance across two different CloudCredentialReference callers");
+                "a CloudClientFactory must not leak one mutable client instance across two different " +
+                        "CloudCredentialReference callers");
     }
 
     @Test

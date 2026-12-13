@@ -50,6 +50,8 @@ public final class CloudRetrySpecs {
     }
 
     /**
+     * Builds the one shared backoff spec every leaf applies instead of its own retry loop.
+     *
      * @param classifier decides which failures are retried at all
      * @param maxAttempts maximum retry attempts (not counting the first try)
      * @param minBackoff backoff before the first retry
@@ -75,7 +77,7 @@ public final class CloudRetrySpecs {
     }
 
     private static boolean isRetryable(final CloudRetryClassification classification) {
-        return classification == CloudRetryClassification.RETRYABLE_TRANSIENT
-                || classification == CloudRetryClassification.RETRYABLE_THROTTLED;
+        return classification == CloudRetryClassification.RETRYABLE_TRANSIENT ||
+                classification == CloudRetryClassification.RETRYABLE_THROTTLED;
     }
 }

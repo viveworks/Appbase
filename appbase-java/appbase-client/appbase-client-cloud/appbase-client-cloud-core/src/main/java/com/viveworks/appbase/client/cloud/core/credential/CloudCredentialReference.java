@@ -81,8 +81,8 @@ public final class CloudCredentialReference implements ComparableValue {
     private static String requireSafeIdentifier(final String value, final String argumentName) {
         if (!SAFE_IDENTIFIER.matcher(value).matches()) {
             throw new IllegalArgumentException(
-                    argumentName + " must match " + SAFE_IDENTIFIER.pattern() + " (bounded, narrow-charset identifier, "
-                            + "not a secret value): rejected the supplied value");
+                    argumentName + " must match " + SAFE_IDENTIFIER.pattern() + " (bounded, narrow-charset identifier, " +
+                            "not a secret value): rejected the supplied value");
         }
         return value;
     }
@@ -126,9 +126,9 @@ public final class CloudCredentialReference implements ComparableValue {
             return false;
         }
         final CloudCredentialReference that = (CloudCredentialReference) o;
-        return provider == that.provider
-                && tenantId.equals(that.tenantId)
-                && referenceId.equals(that.referenceId);
+        return provider == that.provider &&
+                tenantId.equals(that.tenantId) &&
+                referenceId.equals(that.referenceId);
     }
 
     @Override

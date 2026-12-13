@@ -32,15 +32,21 @@ import java.util.concurrent.ConcurrentHashMap;
  * {@link #register}, nothing more, and fails closed ({@link CloudCredentialResolutionException})
  * on anything it was never told about.
  *
- * @param <C> the provider-specific credential type
  * @author Navaneeth Mysore G
+ * @param <C> the provider-specific credential type
  * @since 2.0.0
  */
 public final class InMemoryCloudCredentialResolver<C> implements CloudCredentialResolver<C> {
 
     private final Map<CloudCredentialReference, C> values = new ConcurrentHashMap<>();
 
-    /** Registers {@code value} as what {@link #resolve} returns for {@code reference}. */
+    /**
+     * Registers {@code value} as what {@link #resolve} returns for {@code reference}.
+     *
+     * @param reference the reference {@link #resolve} will later be called with
+     * @param value the fake/test credential value to return for it
+     * @return this resolver, for chaining further registrations
+     */
     public InMemoryCloudCredentialResolver<C> register(final CloudCredentialReference reference, final C value) {
         AppbaseUtil.notNull(reference, "reference");
         AppbaseUtil.notNull(value, "value");

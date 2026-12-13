@@ -125,7 +125,8 @@ class CloudRetrySpecsTest {
 
         final Disposable subscription = operation.subscribe();
         Thread.sleep(50);
-        Assertions.assertEquals(1, attempts.get(), "only the first attempt should have run while the retry is still backing off");
+        Assertions.assertEquals(1, attempts.get(),
+                "only the first attempt should have run while the retry is still backing off");
 
         subscription.dispose();
 
@@ -139,6 +140,7 @@ class CloudRetrySpecsTest {
         Assertions.assertThrows(RuntimeException.class,
                 () -> CloudRetrySpecs.backoffWithClassification(null, 1, Duration.ofMillis(1), Duration.ofMillis(5), 0.0));
         Assertions.assertThrows(RuntimeException.class,
-                () -> CloudRetrySpecs.backoffWithClassification(new DefaultCloudRetryClassifier(), 1, null, Duration.ofMillis(5), 0.0));
+                () -> CloudRetrySpecs.backoffWithClassification(
+                        new DefaultCloudRetryClassifier(), 1, null, Duration.ofMillis(5), 0.0));
     }
 }

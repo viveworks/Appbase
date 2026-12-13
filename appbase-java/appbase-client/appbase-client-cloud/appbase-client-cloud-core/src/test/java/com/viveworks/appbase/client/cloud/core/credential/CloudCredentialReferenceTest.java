@@ -69,7 +69,8 @@ class CloudCredentialReferenceTest {
     @Test
     void rejectsSecretShapedValues() {
         Assertions.assertThrows(IllegalArgumentException.class,
-                () -> new CloudCredentialReference(CloudProvider.AWS, "tenant", "AKIAIOSFODNN7EXAMPLE/wJalrXUtnFEMI+K7MDENG+bPxRfiCY"),
+                () -> new CloudCredentialReference(
+                        CloudProvider.AWS, "tenant", "AKIAIOSFODNN7EXAMPLE/wJalrXUtnFEMI+K7MDENG+bPxRfiCY"),
                 "base64/hex-shaped value with '+' and '/' must be rejected");
         Assertions.assertThrows(IllegalArgumentException.class,
                 () -> new CloudCredentialReference(CloudProvider.AWS, "tenant", "x".repeat(129)),
@@ -143,7 +144,8 @@ class CloudCredentialReferenceTest {
     /** M1: the README's own documented example, run verbatim, so it can never silently rot again. */
     @Test
     void theReadmeDocumentedExampleActuallyRuns() {
-        final CloudCredentialReference ref = new CloudCredentialReference(CloudProvider.AWS, "tenant-42", "secretsmanager-prod-s3-writer");
+        final CloudCredentialReference ref =
+                new CloudCredentialReference(CloudProvider.AWS, "tenant-42", "secretsmanager-prod-s3-writer");
 
         final CloudCredentialResolver<String> resolver = new InMemoryCloudCredentialResolver<String>()
                 .register(ref, "fake-value-for-tests-only");

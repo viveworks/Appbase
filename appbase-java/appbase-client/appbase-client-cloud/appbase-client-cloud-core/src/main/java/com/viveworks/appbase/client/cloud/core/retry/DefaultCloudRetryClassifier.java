@@ -49,9 +49,10 @@ public class DefaultCloudRetryClassifier implements CloudRetryClassifier {
         if (throwable instanceof InterruptedException) {
             return CloudRetryClassification.NON_RETRYABLE;
         }
-        if (throwable instanceof TimeoutException
-                || throwable instanceof SocketTimeoutException
-                || throwable instanceof IOException) {
+        if (throwable instanceof TimeoutException ||
+                throwable instanceof SocketTimeoutException ||
+                throwable instanceof IOException)
+        {
             return CloudRetryClassification.RETRYABLE_TRANSIENT;
         }
         return classifyKnownShapes(throwable);

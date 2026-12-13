@@ -36,13 +36,13 @@ Members are public methods/constructors (interface methods included), found stat
 | work item 1401 | client | 14 | 450 | 0 | 1520 | 0 | 6080 | 6080 |
 | work item 1402 | core | 1 | 566 | 0 | 1121 | 0 | 4484 | 4484 |
 | work item 1403 | service | 16 | 322 | 0 | 1118 | 0 | 4472 | 4472 |
-| work item 1404 | cloud | 5 | 103 | 0 | 17 | 0 | 68 | 68 |
+| work item 1404 | cloud | 5 | 103 | 0 | 16 | 0 | 64 | 64 |
 | work item 1406 | wizard-frontend | 1 | 106 | 0 | 0 | 0 | 0 | 0 |
 | — | config-wizard | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | — | stacktest | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | — | unassigned | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 
-**Total estimate: 15104 added lines over classified supported-public packages; upper bound 15104 once every still-unclassified package is counted as supported-public.**
+**Total estimate: 15100 added lines over classified supported-public packages; upper bound 15100 once every still-unclassified package is counted as supported-public.**
 
 **Javadoc generation:** `release-profile` must generate cleanly for **43** supported-public jar artifacts.
 ## Javadoc configuration baseline

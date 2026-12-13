@@ -39,23 +39,37 @@ public class CloudIdentityResolutionException extends CloudClientException {
         super(message);
     }
 
-    public static CloudIdentityResolutionException noCandidateConfigured(final CloudProvider expectedProvider, final String expectedTenantId) {
+    /**
+     * No candidate was configured at any precedence level for the expected provider/tenant.
+     *
+     * @param expectedProvider the provider the caller required a reference for
+     * @param expectedTenantId the tenant id the caller required a reference for
+     * @return a new {@link CloudIdentityResolutionException}
+     */
+    public static CloudIdentityResolutionException noCandidateConfigured(
+            final CloudProvider expectedProvider, final String expectedTenantId)
+    {
         return new CloudIdentityResolutionException(
-                "No CloudCredentialReference configured at any CloudIdentityPrecedence level for provider="
-                        + expectedProvider + ", tenantId=" + expectedTenantId);
+                "No CloudCredentialReference configured at any CloudIdentityPrecedence level for provider=" +
+                        expectedProvider + ", tenantId=" + expectedTenantId);
     }
 
     /**
      * Fails closed rather than silently skipping to the next precedence level: a candidate
      * configured for the wrong tenant or provider at ANY level indicates the caller's own
      * candidate map was built incorrectly, which is itself worth surfacing, not papering over.
+     *
+     * @param level the precedence level whose configured candidate did not match
+     * @param expectedProvider the provider the caller required a reference for
+     * @param expectedTenantId the tenant id the caller required a reference for
+     * @return a new {@link CloudIdentityResolutionException}
      */
     public static CloudIdentityResolutionException candidateMismatch(
             final CloudIdentityPrecedence level, final CloudProvider expectedProvider, final String expectedTenantId)
     {
         return new CloudIdentityResolutionException(
-                "CloudCredentialReference configured at precedence level " + level
-                        + " does not match the expected provider=" + expectedProvider
-                        + ", tenantId=" + expectedTenantId + " -- refusing to resolve rather than silently substitute");
+                "CloudCredentialReference configured at precedence level " + level +
+                        " does not match the expected provider=" + expectedProvider +
+                        ", tenantId=" + expectedTenantId + " -- refusing to resolve rather than silently substitute");
     }
 }

@@ -26,8 +26,8 @@ package com.viveworks.appbase.client.cloud.core.credential;
  * {@code appbase-client-cloud-core} itself ships no provider-backed implementation (it has no
  * provider SDK dependency), only {@link InMemoryCloudCredentialResolver} for neutral-fake tests.
  *
- * @param <C> the provider-specific credential type this resolver produces
  * @author Navaneeth Mysore G
+ * @param <C> the provider-specific credential type this resolver produces
  * @since 2.0.0
  */
 public interface CloudCredentialResolver<C> {

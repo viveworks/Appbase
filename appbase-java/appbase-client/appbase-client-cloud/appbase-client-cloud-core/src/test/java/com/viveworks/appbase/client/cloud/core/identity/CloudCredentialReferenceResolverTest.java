@@ -40,13 +40,19 @@ class CloudCredentialReferenceResolverTest {
         return new CloudCredentialReference(EXPECTED_PROVIDER, EXPECTED_TENANT_ID, referenceId);
     }
 
-    private static CloudCredentialReference refFor(final CloudProvider provider, final String tenantId, final String referenceId) {
+    private static CloudCredentialReference refFor(
+            final CloudProvider provider, final String tenantId, final String referenceId)
+    {
         return new CloudCredentialReference(provider, tenantId, referenceId);
+    }
+
+    private static Map<CloudIdentityPrecedence, CloudCredentialReference> emptyCandidates() {
+        return new EnumMap<>(CloudIdentityPrecedence.class);
     }
 
     @Test
     void explicitOverrideWinsOverEveryOtherLevel() {
-        final Map<CloudIdentityPrecedence, CloudCredentialReference> candidates = new EnumMap<>(CloudIdentityPrecedence.class);
+        final Map<CloudIdentityPrecedence, CloudCredentialReference> candidates = emptyCandidates();
         candidates.put(CloudIdentityPrecedence.EXPLICIT_OVERRIDE, refFor("explicit"));
         candidates.put(CloudIdentityPrecedence.CONCERN_CONFIGURATION, refFor("concern"));
         candidates.put(CloudIdentityPrecedence.TENANT_DEFAULT, refFor("tenant-default"));
@@ -58,7 +64,7 @@ class CloudCredentialReferenceResolverTest {
 
     @Test
     void fallsThroughToTheHighestPresentLevelWhenHigherLevelsAreAbsent() {
-        final Map<CloudIdentityPrecedence, CloudCredentialReference> candidates = new EnumMap<>(CloudIdentityPrecedence.class);
+        final Map<CloudIdentityPrecedence, CloudCredentialReference> candidates = emptyCandidates();
         candidates.put(CloudIdentityPrecedence.TENANT_DEFAULT, refFor("tenant-default"));
         candidates.put(CloudIdentityPrecedence.PROVIDER_DEFAULT, refFor("provider-default"));
 
@@ -70,7 +76,7 @@ class CloudCredentialReferenceResolverTest {
     void failsClosedWhenNoLevelHasAConfiguredReference() {
         Assertions.assertThrows(CloudIdentityResolutionException.class,
                 () -> CloudCredentialReferenceResolver.resolve(
-                        new EnumMap<>(CloudIdentityPrecedence.class), EXPECTED_PROVIDER, EXPECTED_TENANT_ID));
+                        emptyCandidates(), EXPECTED_PROVIDER, EXPECTED_TENANT_ID));
     }
 
     @Test
@@ -78,16 +84,17 @@ class CloudCredentialReferenceResolverTest {
         Assertions.assertThrows(RuntimeException.class,
                 () -> CloudCredentialReferenceResolver.resolve(null, EXPECTED_PROVIDER, EXPECTED_TENANT_ID));
         Assertions.assertThrows(RuntimeException.class,
-                () -> CloudCredentialReferenceResolver.resolve(new EnumMap<>(CloudIdentityPrecedence.class), null, EXPECTED_TENANT_ID));
+                () -> CloudCredentialReferenceResolver.resolve(emptyCandidates(), null, EXPECTED_TENANT_ID));
         Assertions.assertThrows(RuntimeException.class,
-                () -> CloudCredentialReferenceResolver.resolve(new EnumMap<>(CloudIdentityPrecedence.class), EXPECTED_PROVIDER, ""));
+                () -> CloudCredentialReferenceResolver.resolve(emptyCandidates(), EXPECTED_PROVIDER, ""));
     }
 
     /** H5: a wrong-tenant entry at the highest configured level must fail closed, never silently win. */
     @Test
     void failsClosedOnACrossTenantSubstitutionAtTheHighestConfiguredLevel() {
-        final Map<CloudIdentityPrecedence, CloudCredentialReference> candidates = new EnumMap<>(CloudIdentityPrecedence.class);
-        candidates.put(CloudIdentityPrecedence.EXPLICIT_OVERRIDE, refFor(EXPECTED_PROVIDER, "some-other-tenant", "explicit"));
+        final Map<CloudIdentityPrecedence, CloudCredentialReference> candidates = emptyCandidates();
+        candidates.put(
+                CloudIdentityPrecedence.EXPLICIT_OVERRIDE, refFor(EXPECTED_PROVIDER, "some-other-tenant", "explicit"));
 
         Assertions.assertThrows(CloudIdentityResolutionException.class,
                 () -> CloudCredentialReferenceResolver.resolve(candidates, EXPECTED_PROVIDER, EXPECTED_TENANT_ID));
@@ -96,7 +103,7 @@ class CloudCredentialReferenceResolverTest {
     /** H5: a wrong-provider entry must fail closed too, not just a wrong tenant. */
     @Test
     void failsClosedOnACrossProviderSubstitutionAtTheHighestConfiguredLevel() {
-        final Map<CloudIdentityPrecedence, CloudCredentialReference> candidates = new EnumMap<>(CloudIdentityPrecedence.class);
+        final Map<CloudIdentityPrecedence, CloudCredentialReference> candidates = emptyCandidates();
         candidates.put(CloudIdentityPrecedence.EXPLICIT_OVERRIDE, refFor(CloudProvider.GCP, EXPECTED_TENANT_ID, "explicit"));
 
         Assertions.assertThrows(CloudIdentityResolutionException.class,
@@ -111,8 +118,9 @@ class CloudCredentialReferenceResolverTest {
      */
     @Test
     void doesNotSkipPastAMismatchedHigherLevelToAMatchingLowerLevel() {
-        final Map<CloudIdentityPrecedence, CloudCredentialReference> candidates = new EnumMap<>(CloudIdentityPrecedence.class);
-        candidates.put(CloudIdentityPrecedence.EXPLICIT_OVERRIDE, refFor(EXPECTED_PROVIDER, "some-other-tenant", "explicit"));
+        final Map<CloudIdentityPrecedence, CloudCredentialReference> candidates = emptyCandidates();
+        candidates.put(
+                CloudIdentityPrecedence.EXPLICIT_OVERRIDE, refFor(EXPECTED_PROVIDER, "some-other-tenant", "explicit"));
         candidates.put(CloudIdentityPrecedence.TENANT_DEFAULT, refFor("tenant-default"));
 
         Assertions.assertThrows(CloudIdentityResolutionException.class,

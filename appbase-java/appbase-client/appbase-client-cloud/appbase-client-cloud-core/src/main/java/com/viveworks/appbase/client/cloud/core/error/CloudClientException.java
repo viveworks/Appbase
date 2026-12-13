@@ -88,7 +88,9 @@ public class CloudClientException extends AppbaseClientRuntimeException {
      * @param cause the originating failure
      * @return a new {@link CloudClientException}
      */
-    public static CloudClientException forOperation(final String op, final CloudCredentialReference reference, final Throwable cause) {
+    public static CloudClientException forOperation(
+            final String op, final CloudCredentialReference reference, final Throwable cause)
+    {
         AppbaseUtil.notBlank(op, "op");
         AppbaseUtil.notNull(reference, "reference");
         return new CloudClientException(

@@ -48,9 +48,12 @@ public final class CloudClientNames {
     }
 
     /**
+     * Builds one deterministic, collision-free label for the given reference and concern.
+     *
      * @param reference the credential reference the labeled client/operation runs under
      * @param concern a short name for the SPI concern (e.g. {@code "objectstore"}, {@code "secrets"})
      * @return {@code provider:tenantId:referenceId:concern}
+     * @throws IllegalArgumentException if {@code concern} is blank or contains the reserved {@code ':'} delimiter
      */
     public static String label(final CloudCredentialReference reference, final String concern) {
         AppbaseUtil.notNull(reference, "reference");
