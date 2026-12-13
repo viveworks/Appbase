@@ -17,19 +17,16 @@
  * limitations under the License.
  */
 
-package com.viveworks.appbase.dataeng.erasure;
+package com.viveworks.appbase.dataeng.subjectregistry;
 
 /**
- * Explicit mechanism assigned to one manifest entry.
+ * Uniform non-disclosing resolution failure used for every rejected subject lookup.
  *
  * @author Navaneeth Mysore G
  * @since 2.0.0
  */
-public enum ErasureMechanism {
-    CRYPTO_SHRED_WRAPPED_DEK,
-    CRYPTO_SHRED_DEDICATED_KEY,
-    PHYSICAL_PURGE,
-    REMATERIALIZE,
-    AUDIT_REDACT,
-    DOWNSTREAM_PROCESSOR_NOTICE
+public class SubjectResolutionException extends RuntimeException {
+    public SubjectResolutionException() {
+        super("subject resolution rejected");
+    }
 }

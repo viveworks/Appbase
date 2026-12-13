@@ -35,5 +35,25 @@ public enum ErasureStatus {
     BLOCKED_LEGAL_HOLD,
     PARTIAL,
     COMPLETED,
-    FAILED
+    FAILED;
+
+    /**
+     * Returns whether the requested lifecycle transition is monotonic and allowed.
+     *
+     * @param next requested next status
+     * @return true when the transition is permitted
+     */
+    public boolean canTransitionTo(final ErasureStatus next) {
+        if (next == null) {
+            return false;
+        }
+        return switch (this) {
+            case RECEIVED -> next == VERIFYING || next == CANCELLED || next == FAILED;
+            case VERIFYING -> next == AUTHORIZED || next == DENIED ||
+                    next == BLOCKED_LEGAL_HOLD || next == CANCELLED || next == FAILED;
+            case AUTHORIZED -> next == IN_PROGRESS || next == CANCELLED || next == FAILED;
+            case IN_PROGRESS -> next == PARTIAL || next == COMPLETED || next == FAILED;
+            default -> false;
+        };
+    }
 }

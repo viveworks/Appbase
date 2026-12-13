@@ -34,7 +34,7 @@ import java.util.Objects;
  * @param requesterVerification sanitized verification evidence
  * @param legalBasis asserted legal authority
  * @param scope logical erasure scope
- * @param requestFingerprint idempotency fingerprint
+ * @param requestFingerprint idempotency identity and canonical request digest
  * @param requestedAt request acceptance time
  * @param correlationId trace correlation identifier
  * @since 2.0.0
@@ -46,7 +46,7 @@ public record ErasureRequest(
         RequesterVerification requesterVerification,
         ErasureLegalBasis legalBasis,
         ErasureScope scope,
-        String requestFingerprint,
+        ErasureRequestFingerprint requestFingerprint,
         Instant requestedAt,
         String correlationId)
 {
@@ -60,7 +60,7 @@ public record ErasureRequest(
         Objects.requireNonNull(requesterVerification, "requesterVerification");
         Objects.requireNonNull(legalBasis, "legalBasis");
         Objects.requireNonNull(scope, "scope");
-        requestFingerprint = requireText(requestFingerprint, "requestFingerprint");
+        Objects.requireNonNull(requestFingerprint, "requestFingerprint");
         Objects.requireNonNull(requestedAt, "requestedAt");
         correlationId = requireText(correlationId, "correlationId");
     }

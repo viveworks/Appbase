@@ -30,12 +30,13 @@ import java.util.Objects;
  *
  * @author Navaneeth Mysore G
  * @param generation fenced subject generation
- * @param requestFingerprint idempotency fingerprint
+ * @param requestFingerprint idempotency identity and canonical request digest
  * @param status durable lifecycle status
  * @param receivedAt request acceptance time
  * @param updatedAt latest state transition time
  * @param overallEffectiveAt latest terminal manifest evidence time
  * @param manifest complete snapshot-bound location manifest
+ * @param processorReceipts complete downstream processor receipt set
  * @param sanitizedEvidenceRefs non-sensitive evidence references
  * @param cancellationRejected whether a late cancellation was rejected
  * @param sanitizedReason non-sensitive status reason
@@ -43,27 +44,30 @@ import java.util.Objects;
  */
 public record ErasureReceipt(
         ErasureGeneration generation,
-        String requestFingerprint,
+        ErasureRequestFingerprint requestFingerprint,
         ErasureStatus status,
         Instant receivedAt,
         Instant updatedAt,
         Instant overallEffectiveAt,
         List<ErasureManifestEntry> manifest,
-        List<String> sanitizedEvidenceRefs,
+        List<ProcessorReceipt> processorReceipts,
+        List<ErasureEvidenceReference> sanitizedEvidenceRefs,
         boolean cancellationRejected,
         String sanitizedReason)
 {
     public ErasureReceipt {
         Objects.requireNonNull(generation, "generation");
-        requestFingerprint = requireText(requestFingerprint, "requestFingerprint");
+        Objects.requireNonNull(requestFingerprint, "requestFingerprint");
         Objects.requireNonNull(status, "status");
         Objects.requireNonNull(receivedAt, "receivedAt");
         Objects.requireNonNull(updatedAt, "updatedAt");
         manifest = List.copyOf(Objects.requireNonNull(manifest, "manifest"));
+        processorReceipts = List.copyOf(
+                Objects.requireNonNull(processorReceipts, "processorReceipts"));
         sanitizedEvidenceRefs = List.copyOf(
                 Objects.requireNonNull(sanitizedEvidenceRefs, "sanitizedEvidenceRefs"));
         if (status == ErasureStatus.COMPLETED) {
-            validateCompleted(overallEffectiveAt, manifest);
+            validateCompleted(overallEffectiveAt, manifest, processorReceipts, sanitizedEvidenceRefs);
         } else if (overallEffectiveAt != null) {
             throw new IllegalArgumentException("only completed receipts have overallEffectiveAt");
         }
@@ -71,7 +75,9 @@ public record ErasureReceipt(
 
     private static void validateCompleted(
             final Instant overallEffectiveAt,
-            final List<ErasureManifestEntry> manifest)
+            final List<ErasureManifestEntry> manifest,
+            final List<ProcessorReceipt> processorReceipts,
+            final List<ErasureEvidenceReference> evidence)
     {
         Objects.requireNonNull(overallEffectiveAt, "overallEffectiveAt");
         if (manifest.isEmpty() || manifest.stream().anyMatch(entry ->
@@ -79,6 +85,15 @@ public record ErasureReceipt(
                         entry.state() != ManifestEntryState.APPROVED_EXCEPTION))
         {
             throw new IllegalArgumentException("completed receipts require a terminal manifest");
+        }
+        if (processorReceipts.stream().anyMatch(receipt ->
+                receipt.status() != ProcessorReceiptStatus.ACKNOWLEDGED &&
+                        receipt.status() != ProcessorReceiptStatus.APPROVED_EXCEPTION))
+        {
+            throw new IllegalArgumentException("completed receipts require terminal processors");
+        }
+        if (evidence.stream().anyMatch(reference -> !reference.authenticated())) {
+            throw new IllegalArgumentException("completed receipts require authenticated evidence");
         }
         final Instant latest = manifest.stream()
                 .filter(entry -> entry.actualEffectiveAt() != null)
@@ -88,13 +103,5 @@ public record ErasureReceipt(
         if (!overallEffectiveAt.equals(latest)) {
             throw new IllegalArgumentException("overallEffectiveAt must equal latest manifest evidence");
         }
-    }
-
-    private static String requireText(final String value, final String name) {
-        Objects.requireNonNull(value, name);
-        if (value.isBlank()) {
-            throw new IllegalArgumentException(name + " must not be blank");
-        }
-        return value;
     }
 }

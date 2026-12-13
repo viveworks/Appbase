@@ -17,27 +17,17 @@
  * limitations under the License.
  */
 
-package com.viveworks.appbase.dataeng.erasure;
+package com.viveworks.appbase.dataeng.subjectregistry;
 
 /**
- * Subject-identifiable storage or propagation surface.
+ * Durable alias-history operation.
  *
  * @author Navaneeth Mysore G
  * @since 2.0.0
  */
-public enum LocationClass {
-    PRIMARY,
-    REPLICA,
-    BACKUP,
-    SEARCH_INDEX,
-    MATERIALIZED_VIEW,
-    STREAM_STATE,
-    CACHE,
-    DEAD_LETTER_QUEUE,
-    TEMPORARY,
-    LOG,
-    TRACE,
-    EXPORT,
-    AUDIT,
-    EXTERNAL_PROCESSOR
+public enum AliasOperation {
+    BOUND,
+    MERGED,
+    SPLIT,
+    RETIRED
 }

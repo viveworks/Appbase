@@ -20,6 +20,8 @@
 package com.viveworks.appbase.dataeng.erasure;
 
 import com.viveworks.appbase.dataeng.subjectregistry.ErasureGeneration;
+import com.viveworks.appbase.dataeng.subjectregistry.ErasureMechanism;
+import com.viveworks.appbase.dataeng.subjectregistry.LocationClass;
 
 import java.time.Instant;
 import java.util.Objects;
@@ -32,7 +34,7 @@ import java.util.Objects;
  * @param locationRef registered subject-identifiable location
  * @param locationClass storage or propagation class
  * @param mechanism assigned erasure mechanism
- * @param providerEvidenceRef sanitized provider evidence reference
+ * @param providerEvidence sanitized provider evidence reference
  * @param earliestEffectiveAt earliest truthful effectiveness time
  * @param actualEffectiveAt observed effectiveness time
  * @param state current manifest entry state
@@ -44,7 +46,7 @@ public record ErasureManifestEntry(
         String locationRef,
         LocationClass locationClass,
         ErasureMechanism mechanism,
-        String providerEvidenceRef,
+        ErasureEvidenceReference providerEvidence,
         Instant earliestEffectiveAt,
         Instant actualEffectiveAt,
         ManifestEntryState state,
@@ -58,6 +60,11 @@ public record ErasureManifestEntry(
         Objects.requireNonNull(state, "state");
         if (state == ManifestEntryState.EFFECTIVE && actualEffectiveAt == null) {
             throw new IllegalArgumentException("effective entries require actualEffectiveAt");
+        }
+        if (state == ManifestEntryState.EFFECTIVE &&
+                (providerEvidence == null || !providerEvidence.authenticated()))
+        {
+            throw new IllegalArgumentException("effective entries require authenticated evidence");
         }
         if (actualEffectiveAt != null && earliestEffectiveAt != null &&
                 actualEffectiveAt.isBefore(earliestEffectiveAt))
