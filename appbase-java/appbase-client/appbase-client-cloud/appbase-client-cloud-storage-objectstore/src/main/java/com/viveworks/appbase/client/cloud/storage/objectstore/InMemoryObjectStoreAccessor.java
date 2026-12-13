@@ -36,6 +36,7 @@ import java.util.HexFormat;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * The neutral fake every real leaf's {@code ObjectStoreAccessorContractTest} extension also
@@ -50,19 +51,41 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
     private final Map<String, StoredObject> objects = new ConcurrentHashMap<>();
 
     @Override
-    public Mono<Void> put(final String op, final String key, final Flux<ByteBuffer> content) {
+    public Mono<Void> put(
+            final String op, final String key, final Flux<ByteBuffer> content, final PutCondition condition)
+    {
         SafeIdentifiers.require(op, "op");
         ObjectKeys.requireValid(key);
         AppbaseUtil.notNull(content, "content");
+        AppbaseUtil.notNull(condition, "condition");
         return content
                 .collect(ByteArrayOutputStream::new, (out, buffer) -> {
                     final byte[] bytes = new byte[buffer.remaining()];
                     buffer.get(bytes);
                     out.write(bytes, 0, bytes.length);
                 })
-                .doOnNext(out -> objects.put(
-                        key, new StoredObject(out.toByteArray(), etagOf(out.toByteArray()), Instant.now())))
-                .then();
+                .flatMap(out -> {
+                    final byte[] bytes = out.toByteArray();
+                    final StoredObject candidate = new StoredObject(bytes, etagOf(bytes), Instant.now());
+                    final AtomicBoolean preconditionFailed = new AtomicBoolean(false);
+                    objects.compute(key, (ignoredKey, existing) -> {
+                        if (condition.isIfAbsent() && existing != null) {
+                            preconditionFailed.set(true);
+                            return existing;
+                        }
+                        if (condition.getExpectedEtag().isPresent() &&
+                                (existing == null || !existing.getEtag().equals(condition.getExpectedEtag().get())))
+                        {
+                            preconditionFailed.set(true);
+                            return existing;
+                        }
+                        return candidate;
+                    });
+                    if (preconditionFailed.get()) {
+                        return Mono.<Void>error(ObjectStoreException.preconditionFailed(op, key));
+                    }
+                    return Mono.empty();
+                });
     }
 
     @Override

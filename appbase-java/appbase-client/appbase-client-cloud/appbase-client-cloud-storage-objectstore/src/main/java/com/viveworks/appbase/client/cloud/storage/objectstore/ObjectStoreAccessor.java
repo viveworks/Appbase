@@ -40,12 +40,9 @@ import java.nio.ByteBuffer;
  * obtained, same as any other JDK stream, but obtaining it (opening the connection, resolving
  * ranges/conditions) is the part this SPI makes reactive.
  *
- * <p>Known gap, deliberately left for the next increment of this task: conditional/versioned
- * put, pagination cursors, and multipart upload are all named in T02's scope but not yet part
- * of this interface -- adding them to a half-finished contract under time pressure risked
- * getting the shape wrong where getting it right mattered more than finishing fast. This
- * increment's five operations (put/get/get-range/list/delete) are each fully specified and
- * fully tested rather than left as a larger, partially-thought-through surface.
+ * <p>Known gap, tracked as navaneeth-mysore/Appbase#4085: pagination cursors and multipart
+ * upload are both named in T02's scope but not yet part of this interface. Conditional/versioned
+ * put (below) closes the first of #4085's items.
  *
  * <p>Every {@code op} argument below is held to
  * {@link com.viveworks.appbase.client.cloud.core.SafeIdentifiers#SAFE_IDENTIFIER} (round-3
@@ -67,7 +64,9 @@ import java.nio.ByteBuffer;
 public interface ObjectStoreAccessor {
 
     /**
-     * Streams {@code content} to {@code key}, overwriting whatever was there (no condition).
+     * Streams {@code content} to {@code key}, overwriting whatever was there, unconditionally
+     * (equivalent to {@link #put(String, String, Flux, PutCondition)} with {@link
+     * PutCondition#always()}).
      *
      * @param op operation name, for metrics/tracing/failure reporting (same convention as every
      *           reactive accessor's own {@code op} argument)
@@ -75,7 +74,21 @@ public interface ObjectStoreAccessor {
      * @param content the upload body
      * @return completes once the write is durable
      */
-    Mono<Void> put(String op, String key, Flux<ByteBuffer> content);
+    default Mono<Void> put(final String op, final String key, final Flux<ByteBuffer> content) {
+        return put(op, key, content, PutCondition.always());
+    }
+
+    /**
+     * Streams {@code content} to {@code key}, only if {@code condition} holds -- fails with
+     * {@link ObjectStoreException} (never partially writes, never overwrites) if it does not.
+     *
+     * @param op operation name, for metrics/tracing/failure reporting
+     * @param key the object key
+     * @param content the upload body
+     * @param condition the precondition the write must satisfy
+     * @return completes once the write is durable
+     */
+    Mono<Void> put(String op, String key, Flux<ByteBuffer> content, PutCondition condition);
 
     /**
      * The whole object's content, from the start.

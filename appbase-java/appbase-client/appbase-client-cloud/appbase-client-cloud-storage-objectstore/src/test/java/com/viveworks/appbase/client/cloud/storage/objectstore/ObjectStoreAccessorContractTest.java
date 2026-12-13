@@ -68,6 +68,46 @@ public abstract class ObjectStoreAccessorContractTest {
     }
 
     @Test
+    void putIfAbsentSucceedsOnlyWhenTheKeyDoesNotAlreadyExist() {
+        final ObjectStoreAccessor accessor = accessor();
+
+        StepVerifier.create(accessor.put("put", "k-absent", bodyOf("first"), PutCondition.ifAbsent()))
+                .expectComplete().verify(Duration.ofSeconds(5));
+
+        StepVerifier.create(accessor.put("put", "k-absent", bodyOf("second"), PutCondition.ifAbsent()))
+                .expectErrorMatches(ObjectStoreException.class::isInstance)
+                .verify(Duration.ofSeconds(5));
+
+        final InputStream result = accessor.get("get", "k-absent").block(Duration.ofSeconds(5));
+        Assertions.assertDoesNotThrow(() -> Assertions.assertEquals("first", readAll(result)));
+    }
+
+    @Test
+    void putIfMatchSucceedsOnlyWhenTheCurrentEtagMatches() {
+        final ObjectStoreAccessor accessor = accessor();
+        accessor.put("put", "k-match", bodyOf("original")).block(Duration.ofSeconds(5));
+        final String currentEtag = accessor.list("list", "k-match")
+                .blockFirst(Duration.ofSeconds(5)).getEtag();
+
+        StepVerifier.create(accessor.put("put", "k-match", bodyOf("wrong etag"), PutCondition.ifMatch("not-the-real-etag")))
+                .expectErrorMatches(ObjectStoreException.class::isInstance)
+                .verify(Duration.ofSeconds(5));
+
+        StepVerifier.create(accessor.put("put", "k-match", bodyOf("replaced"), PutCondition.ifMatch(currentEtag)))
+                .expectComplete().verify(Duration.ofSeconds(5));
+
+        final InputStream result = accessor.get("get", "k-match").block(Duration.ofSeconds(5));
+        Assertions.assertDoesNotThrow(() -> Assertions.assertEquals("replaced", readAll(result)));
+    }
+
+    @Test
+    void putIfMatchFailsWhenTheKeyDoesNotExistAtAll() {
+        StepVerifier.create(accessor().put("put", "k-match-missing", bodyOf("x"), PutCondition.ifMatch("any-etag")))
+                .expectErrorMatches(ObjectStoreException.class::isInstance)
+                .verify(Duration.ofSeconds(5));
+    }
+
+    @Test
     void getOnAMissingKeyFailsRatherThanReturningNullOrEmpty() {
         StepVerifier.create(accessor().get("get", "does-not-exist"))
                 .expectErrorMatches(ObjectStoreException.class::isInstance)
