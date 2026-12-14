@@ -122,9 +122,9 @@ class LeakyFixtureChatModelMutationTest {
         final AiCloudBoundaryContractTest<FixtureProviderClient> probe = newProbe();
         Assertions.assertThrows(AssertionError.class,
                 () -> probe.assertFailureTranslated(probe.buildModelOverAFailingFactory().complete(probeSampleRequest())),
-                "the shared boundary contract must fail against a leaf that never translates a "
-                        + "synchronous acquisition failure -- it passing here would mean the "
-                        + "contract itself is vacuous");
+                "the shared boundary contract must fail against a leaf that never translates a " +
+                        "synchronous acquisition failure -- it passing here would mean the " +
+                        "contract itself is vacuous");
     }
 
     @Test
@@ -133,9 +133,9 @@ class LeakyFixtureChatModelMutationTest {
         final ChatModel leakyModel = probe.modelOverAnAsynchronouslyFailingCall();
         Assertions.assertThrows(AssertionError.class,
                 () -> probe.assertFailureTranslated(leakyModel.complete(probeSampleRequest())),
-                "the shared boundary contract must fail against a leaf that never translates an "
-                        + "asynchronous call failure -- it passing here would mean the contract's "
-                        + "H1 fix is itself vacuous");
+                "the shared boundary contract must fail against a leaf that never translates an " +
+                        "asynchronous call failure -- it passing here would mean the contract's " +
+                        "H1 fix is itself vacuous");
     }
 
     private static ChatRequest probeSampleRequest() {

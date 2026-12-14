@@ -115,8 +115,8 @@ public abstract class AiCloudBoundaryContractTest<T> {
         final ChatModel model = buildModelOverAFailingFactory();
         assertFailureTranslated(model.complete(sampleRequest()));
         Assertions.assertTrue(failingFactoryInvocations.get() > 0,
-                "the injected factory was never invoked -- the model under test did not actually "
-                        + "use the supplied scope to acquire a client on complete()");
+                "the injected factory was never invoked -- the model under test did not actually " +
+                        "use the supplied scope to acquire a client on complete()");
     }
 
     @Test
@@ -124,8 +124,8 @@ public abstract class AiCloudBoundaryContractTest<T> {
         final ChatModel model = buildModelOverAFailingFactory();
         assertFailureTranslated(model.stream(sampleRequest()));
         Assertions.assertTrue(failingFactoryInvocations.get() > 0,
-                "the injected factory was never invoked -- the model under test did not actually "
-                        + "use the supplied scope to acquire a client on stream()");
+                "the injected factory was never invoked -- the model under test did not actually " +
+                        "use the supplied scope to acquire a client on stream()");
     }
 
     @Test
@@ -147,8 +147,8 @@ public abstract class AiCloudBoundaryContractTest<T> {
                 .expectError()
                 .verify();
         Assertions.assertTrue(probe.wasCancelled(),
-                "the leaf's underlying call was never cancelled -- its configured "
-                        + "AiCloudCallDeadline was not actually applied around the real call");
+                "the leaf's underlying call was never cancelled -- its configured " +
+                        "AiCloudCallDeadline was not actually applied around the real call");
     }
 
     /**
@@ -165,8 +165,8 @@ public abstract class AiCloudBoundaryContractTest<T> {
         StepVerifier.create(publisher)
                 .expectErrorSatisfies(throwable -> {
                     Assertions.assertInstanceOf(ChatProviderException.class, throwable,
-                            "a Cloud-layer failure must surface as a ChatProviderException, not "
-                                    + "the raw Cloud failure: " + throwable);
+                            "a Cloud-layer failure must surface as a ChatProviderException, not " +
+                                    "the raw Cloud failure: " + throwable);
                     final String chain = renderFullCauseChain(throwable);
                     Assertions.assertFalse(chain.contains(PLANTED_SECRET),
                             "the planted secret leaked into the surfaced failure's cause chain: " + chain);

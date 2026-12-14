@@ -25,9 +25,11 @@ import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import org.xml.sax.InputSource;
+import org.xml.sax.SAXException;
 
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.parsers.ParserConfigurationException;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -91,8 +93,8 @@ class CloudBoundaryDependencyConventionTest {
             Map.entry("software.amazon.awssdk.http.",
                     "raw AWS SDK HTTP client construction -- use appbase-client-cloud-aws-httpclient"),
             Map.entry("software.amazon.awssdk.services.",
-                    "raw AWS service-client construction (e.g. BedrockRuntimeClient) -- "
-                            + "use the injected CloudClientFactory"),
+                    "raw AWS service-client construction (e.g. BedrockRuntimeClient) -- " +
+                            "use the injected CloudClientFactory"),
             Map.entry("com.google.auth.",
                     "GCP credential chain -- use the injected CloudClientFactory"),
             Map.entry("com.google.api.client.http.",
@@ -170,54 +172,54 @@ class CloudBoundaryDependencyConventionTest {
         Assertions.assertTrue(Files.isRegularFile(thisFile), "could not locate this test's own source file at " + thisFile);
         final String ownSource = readFile(thisFile);
         Assertions.assertTrue(forbiddenReferenceIn(ownSource).isPresent(),
-                "this file no longer carries any forbidden prefix as documentation text -- "
-                        + "the self-exclusion this test exists to prove is now untestable, update the fixture");
+                "this file no longer carries any forbidden prefix as documentation text -- " +
+                        "the self-exclusion this test exists to prove is now untestable, update the fixture");
         Assertions.assertTrue(isExcludedFromLiveScan(thisFile),
                 "this file is not excluded from the live scan despite legitimately documenting forbidden prefixes");
     }
 
     @Test
     void theScannerActuallyDetectsAForbiddenReferenceInAFixture() {
-        final String violatingImport = "package com.example;\n\n"
-                + "import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;\n\n"
-                + "class Sample {}\n";
-        final String violatingFullyQualifiedCallNoImport = "package com.example;\n\n"
-                + "class Sample {\n"
-                + "    Object client() { return software.amazon.awssdk.services.bedrockruntime"
-                + ".BedrockRuntimeAsyncClient.builder(); }\n"
-                + "}\n";
-        final String compliantFixture = "package com.example;\n\n"
-                + "import com.viveworks.appbase.ai.cloud.AiCloudClientScope;\n\n"
-                + "class Sample {}\n";
+        final String violatingImport = "package com.example;\n\n" +
+                "import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;\n\n" +
+                "class Sample {}\n";
+        final String violatingFullyQualifiedCallNoImport = "package com.example;\n\n" +
+                "class Sample {\n" +
+                "    Object client() { return software.amazon.awssdk.services.bedrockruntime" +
+                ".BedrockRuntimeAsyncClient.builder(); }\n" +
+                "}\n";
+        final String compliantFixture = "package com.example;\n\n" +
+                "import com.viveworks.appbase.ai.cloud.AiCloudClientScope;\n\n" +
+                "class Sample {}\n";
 
         Assertions.assertTrue(forbiddenReferenceIn(violatingImport).isPresent(),
-                "the detector failed to flag a known forbidden import -- it would be vacuously green "
-                        + "against a real leaf too");
+                "the detector failed to flag a known forbidden import -- it would be vacuously green " +
+                        "against a real leaf too");
         Assertions.assertTrue(forbiddenReferenceIn(violatingFullyQualifiedCallNoImport).isPresent(),
-                "the detector failed to flag a fully qualified call with no import line -- "
-                        + "exactly the bypass an import-line-only scan misses");
+                "the detector failed to flag a fully qualified call with no import line -- " +
+                        "exactly the bypass an import-line-only scan misses");
         Assertions.assertTrue(forbiddenReferenceIn(compliantFixture).isEmpty(),
                 "the detector flagged a compliant fixture as a false positive");
     }
 
     @Test
     void thePomScannerActuallyDetectsAForbiddenDependencyInAFixture() {
-        final String violatingPom = "<project>"
-                + "<dependencies>"
-                + "<dependency><groupId>software.amazon.awssdk</groupId>"
-                + "<artifactId>bedrockruntime</artifactId></dependency>"
-                + "</dependencies>"
-                + "</project>";
-        final String compliantPom = "<project>"
-                + "<dependencies>"
-                + "<dependency><groupId>com.viveworks.appbase</groupId>"
-                + "<artifactId>appbase-client-cloud-core</artifactId></dependency>"
-                + "</dependencies>"
-                + "</project>";
+        final String violatingPom = "<project>" +
+                "<dependencies>" +
+                "<dependency><groupId>software.amazon.awssdk</groupId>" +
+                "<artifactId>bedrockruntime</artifactId></dependency>" +
+                "</dependencies>" +
+                "</project>";
+        final String compliantPom = "<project>" +
+                "<dependencies>" +
+                "<dependency><groupId>com.viveworks.appbase</groupId>" +
+                "<artifactId>appbase-client-cloud-core</artifactId></dependency>" +
+                "</dependencies>" +
+                "</project>";
 
         Assertions.assertFalse(forbiddenDependenciesIn(parseXmlString(violatingPom)).isEmpty(),
-                "the POM detector failed to flag a known forbidden dependency -- it would be vacuously "
-                        + "green against a real leaf's POM too");
+                "the POM detector failed to flag a known forbidden dependency -- it would be vacuously " +
+                        "green against a real leaf's POM too");
         Assertions.assertTrue(forbiddenDependenciesIn(parseXmlString(compliantPom)).isEmpty(),
                 "the POM detector flagged a compliant dependency as a false positive");
     }
@@ -351,7 +353,7 @@ class CloudBoundaryDependencyConventionTest {
     private static Element parseXmlFile(final Path pom) {
         try {
             return hardenedDocumentBuilder().parse(pom.toFile()).getDocumentElement();
-        } catch (Exception ex) {
+        } catch (ParserConfigurationException | SAXException | IOException ex) {
             throw new IllegalStateException("failed to parse " + pom, ex);
         }
     }
@@ -361,13 +363,13 @@ class CloudBoundaryDependencyConventionTest {
             return hardenedDocumentBuilder()
                     .parse(new InputSource(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8))))
                     .getDocumentElement();
-        } catch (Exception ex) {
+        } catch (ParserConfigurationException | SAXException | IOException ex) {
             throw new IllegalStateException("failed to parse fixture XML", ex);
         }
     }
 
     /** Hardened against XXE (CWE-611): no DOCTYPE or external entity is ever resolved. */
-    private static DocumentBuilder hardenedDocumentBuilder() throws Exception {
+    private static DocumentBuilder hardenedDocumentBuilder() throws ParserConfigurationException {
         final DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         factory.setNamespaceAware(false);
         factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
