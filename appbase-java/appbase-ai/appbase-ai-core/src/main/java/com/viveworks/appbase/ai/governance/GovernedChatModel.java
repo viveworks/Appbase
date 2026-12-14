@@ -48,6 +48,7 @@ import java.util.regex.Pattern;
  */
 public final class GovernedChatModel implements ChatModel {
 
+    private static final int MAX_TELEMETRY_ALLOWLIST_SIZE = 32;
     private static final Pattern TELEMETRY_DIMENSION =
             Pattern.compile("[A-Za-z0-9._-]{1,64}");
 
@@ -129,7 +130,7 @@ public final class GovernedChatModel implements ChatModel {
                         observation.usage.set(Optional.of(safe.usage()));
                         return safe;
                     })
-                    .onErrorMap(this::safeFailure)
+                    .onErrorResume(this::safeMonoFailure)
                     .doOnError(ignored -> observation.outcome.set(ChatTelemetryEvent.Outcome.ERROR))
                     .doFinally(observation::finish);
         });
@@ -139,25 +140,19 @@ public final class GovernedChatModel implements ChatModel {
     public Flux<ChatChunk> stream(final ChatRequest request) {
         return Flux.defer(() -> {
             final Observation observation = new Observation(ChatTelemetryEvent.Operation.STREAM);
-            final ChatStreamRedactor streamRedactor;
-            try {
-                streamRedactor = safeStreamRedactor();
-            } catch (RuntimeException failure) {
-                return Flux.<ChatChunk>error(safeFailure(failure))
-                        .doOnError(ignored ->
-                                observation.outcome.set(ChatTelemetryEvent.Outcome.ERROR))
-                        .doFinally(observation::finish);
-            }
-            return Flux.defer(() -> delegate.stream(safeRequest(request)))
-                    .takeUntil(chunk -> chunk.finishReason().isPresent())
-                    .concatMapIterable(chunk -> safeChunks(streamRedactor.redact(chunk)), 1)
-                    .concatWith(Flux.defer(() -> Flux.fromIterable(
-                            safeChunks(streamRedactor.complete()))))
-                    .doOnNext(chunk -> chunk.usage().ifPresent(usage ->
-                            observation.usage.set(Optional.of(usage))))
-                    .onErrorMap(this::safeFailure)
+            return Mono.fromCallable(this::safeStreamRedactor)
+                    .flatMapMany(streamRedactor ->
+                            Flux.defer(() -> delegate.stream(safeRequest(request)))
+                                    .takeUntil(chunk -> chunk.finishReason().isPresent())
+                                    .concatMapIterable(chunk ->
+                                            safeChunks(streamRedactor.redact(chunk)), 1)
+                                    .concatWith(Flux.defer(() -> Flux.fromIterable(
+                                            safeChunks(streamRedactor.complete()))))
+                                    .doOnNext(chunk -> chunk.usage().ifPresent(usage ->
+                                            observation.usage.set(Optional.of(usage))))
+                                    .doOnCancel(streamRedactor::cancel))
+                    .onErrorResume(this::safeFluxFailure)
                     .doOnError(ignored -> observation.outcome.set(ChatTelemetryEvent.Outcome.ERROR))
-                    .doOnCancel(streamRedactor::cancel)
                     .doFinally(observation::finish);
         });
     }
@@ -179,15 +174,11 @@ public final class GovernedChatModel implements ChatModel {
     }
 
     private ChatStreamRedactor safeStreamRedactor() {
-        try {
-            final ChatStreamRedactor safe = redactor.newStreamRedactor();
-            if (safe == null) {
-                throw new ChatRedactionException();
-            }
-            return safe;
-        } catch (RuntimeException ignored) {
+        final ChatStreamRedactor safe = redactor.newStreamRedactor();
+        if (safe == null) {
             throw new ChatRedactionException();
         }
+        return safe;
     }
 
     private static List<ChatChunk> safeChunks(final List<ChatChunk> chunks) {
@@ -197,22 +188,33 @@ public final class GovernedChatModel implements ChatModel {
         return List.copyOf(chunks);
     }
 
-    private RuntimeException safeFailure(final Throwable failure) {
-        try {
-            final RuntimeException safe = redactor.redactFailure(failure);
-            if (safe instanceof ChatProviderException providerFailure) {
-                return new ChatProviderException("redacted-provider", providerFailure.errorCode(),
-                        providerFailure.retryDirective());
-            }
-            return new ChatRedactionException();
-        } catch (RuntimeException ignored) {
-            return new ChatRedactionException();
+    private <T> Mono<T> safeMonoFailure(final Throwable failure) {
+        return safeFailure(failure).flatMap(safe -> Mono.error(safe));
+    }
+
+    private <T> Flux<T> safeFluxFailure(final Throwable failure) {
+        return safeFailure(failure).flatMapMany(safe -> Flux.error(safe));
+    }
+
+    private Mono<RuntimeException> safeFailure(final Throwable failure) {
+        return Mono.fromCallable(() -> redactor.redactFailure(failure))
+                .map(GovernedChatModel::freshSafeFailure)
+                .switchIfEmpty(Mono.fromSupplier(ChatRedactionException::new))
+                .onErrorReturn(new ChatRedactionException());
+    }
+
+    private static RuntimeException freshSafeFailure(final RuntimeException failure) {
+        if (failure instanceof ChatProviderException providerFailure) {
+            return new ChatProviderException("redacted-provider", providerFailure.errorCode(),
+                    providerFailure.retryDirective());
         }
+        return new ChatRedactionException();
     }
 
     private static boolean validAllowList(final Set<String> values) {
-        return values != null && values.size() <= 32 && values.stream().allMatch(value ->
-                value != null && TELEMETRY_DIMENSION.matcher(value).matches());
+        return values != null && values.size() <= MAX_TELEMETRY_ALLOWLIST_SIZE &&
+                values.stream().allMatch(value -> value != null &&
+                        TELEMETRY_DIMENSION.matcher(value).matches());
     }
 
     private static String safeDimension(final String value, final Set<String> allowed) {
@@ -240,11 +242,9 @@ public final class GovernedChatModel implements ChatModel {
             final long elapsed = Math.max(0, nanoTime.getAsLong() - startedAt);
             final ChatTelemetryEvent event = new ChatTelemetryEvent(telemetryProvider,
                     telemetryModel, operation, outcome.get(), elapsed, usage.get());
-            try {
-                telemetry.record(event);
-            } catch (RuntimeException ignored) {
-                // Observation infrastructure must not alter the governed caller path.
-            }
+            Mono.fromRunnable(() -> telemetry.record(event))
+                    .onErrorComplete()
+                    .subscribe();
         }
     }
 }
