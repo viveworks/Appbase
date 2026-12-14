@@ -47,7 +47,7 @@ jobs:
   build-unit-coverage:
     name: build + unit tests + coverage
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       # No explicit `ref:` here -- actions/checkout's own default on a pull_request event is the
       # synthetic PR MERGE ref (base + head merged), not the raw PR head SHA. That is the right
@@ -70,25 +70,6 @@ jobs:
 
       - name: build.sh --mode develop (unit tests + coverage gate)
         run: ./build.sh --mode develop
-
-  ai-provider-mapping-mutation:
-    name: AI provider mapping mutation receipt
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
-    steps:
-      - name: Check out the pull request merge ref
-        uses: actions/checkout@3d3c42e5aac5ba805825a76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Temurin JDK 25
-        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
-        with:
-          distribution: temurin
-          java-version: "25"
-          cache: maven
 
       - name: Prove chunk, usage, and error assertions kill semantic mutants
         run: bash scripts/ci/ai-provider-mapping-mutation-test.sh
