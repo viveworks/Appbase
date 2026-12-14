@@ -692,10 +692,6 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       Apache-2.0
   * Kotlin Stdlib Common (org.jetbrains.kotlin:kotlin-stdlib-common:1.4.20)
       The Apache License, Version 2.0
-  * Kotlin Stdlib Common (org.jetbrains.kotlin:kotlin-stdlib-common:1.9.0)
-      The Apache License, Version 2.0
-  * Kotlin Stdlib Common (org.jetbrains.kotlin:kotlin-stdlib-common:2.4.21)
-      Apache-2.0
   * Kotlin Stdlib Jdk7 (org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.4.20)
       The Apache License, Version 2.0
   * Kotlin Stdlib Jdk7 (org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.0)
@@ -837,6 +833,8 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       Upstream provenance:
       https://repo1.maven.org/maven2/net/openhft/affinity/3.0.6/affinity-3.0.6-sources.jar
   * OpenTelemetry Java (io.opentelemetry:opentelemetry-api:1.62.0)
+      The Apache License, Version 2.0
+  * OpenTelemetry Java (io.opentelemetry:opentelemetry-common:1.62.0)
       The Apache License, Version 2.0
   * OpenTelemetry Java (io.opentelemetry:opentelemetry-context:1.62.0)
       The Apache License, Version 2.0
@@ -1009,6 +1007,8 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       The 2-Clause BSD License
   * Swagger UI (org.webjars:swagger-ui:5.9.0)
       Apache 2.0
+  * swagger-annotations (io.swagger.core.v3:swagger-annotations:2.2.50)
+      Apache License 2.0
   * swagger-annotations (io.swagger.core.v3:swagger-annotations:2.2.55)
       Apache License 2.0
   * swagger-annotations-jakarta (io.swagger.core.v3:swagger-annotations-jakarta:2.2.55)
