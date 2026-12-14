@@ -41,6 +41,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.opentracing.Scope;
 import io.opentracing.Span;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 
 import java.util.Arrays;
@@ -48,6 +49,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -123,7 +125,7 @@ class AppbaseChatTelemetryTest {
                 assertEquals("other", span.getTags().get("appbase.ai.model"));
                 assertEquals("error", span.getTags().get("appbase.ai.outcome"));
                 assertEquals(42_000_000L, span.getTags().get("appbase.ai.latency_nanos"));
-                assertTrue(span.getLogs().isEmpty());
+                assertTrue(span.getLogs() == null || span.getLogs().isEmpty());
                 assertEquals(0, span.context().baggageCount());
 
                 assertEquals(1, fixture.appender.list.size());
@@ -215,8 +217,11 @@ class AppbaseChatTelemetryTest {
         }
         for (JaegerSpan span : spans) {
             captured.append(span.getOperationName()).append(span.getTags());
-            for (LogData log : span.getLogs()) {
-                captured.append(log.getMessage()).append(log.getFields());
+            final List<LogData> logs = span.getLogs();
+            if (logs != null) {
+                for (LogData log : logs) {
+                    captured.append(log.getMessage()).append(log.getFields());
+                }
             }
             for (Map.Entry<String, String> baggage : span.context().baggageItems()) {
                 captured.append(baggage.getKey()).append(baggage.getValue());
@@ -257,12 +262,17 @@ class AppbaseChatTelemetryTest {
                 .withSampler(new ConstSampler(true))
                 .withReporter(reporter)
                 .build();
-        private final LoggerContext loggerContext = new LoggerContext();
-        private final Logger logger = loggerContext.getLogger(AppbaseChatTelemetry.class);
+        private final LoggerContext loggerContext =
+                (LoggerContext) LoggerFactory.getILoggerFactory();
+        private final Logger logger = loggerContext.getLogger(
+                AppbaseChatTelemetry.class.getName() + ".test." + UUID.randomUUID());
         private final ListAppender<ILoggingEvent> appender = new SnapshotListAppender();
+        private final Level previousLevel;
+        private final boolean previousAdditive;
 
         private TelemetryFixture() {
-            loggerContext.start();
+            previousLevel = logger.getLevel();
+            previousAdditive = logger.isAdditive();
             logger.setLevel(Level.INFO);
             logger.setAdditive(false);
             appender.setContext(loggerContext);
@@ -285,8 +295,10 @@ class AppbaseChatTelemetryTest {
 
         @Override
         public void close() {
+            logger.detachAppender(appender);
+            logger.setLevel(previousLevel);
+            logger.setAdditive(previousAdditive);
             appender.stop();
-            loggerContext.stop();
             tracer.close();
             registry.close();
         }
