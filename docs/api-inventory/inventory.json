@@ -585,7 +585,7 @@
     "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-storage-objectstore",
     "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-storage-objectstore",
     "packages": [
-      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.storage.objectstore", "public_members": 38, "public_type_count": 6, "public_types": ["Blob", "ByteRange", "InMemoryObjectStoreAccessor", "ObjectStoreAccessor", "ObjectStoreException", "PutCondition"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 8, "undocumented_types": 0}
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.storage.objectstore", "public_members": 50, "public_type_count": 8, "public_types": ["Blob", "ByteRange", "InMemoryObjectStoreAccessor", "ListCursor", "ListPage", "ObjectStoreAccessor", "ObjectStoreException", "PutCondition"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 11, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "supported-public",

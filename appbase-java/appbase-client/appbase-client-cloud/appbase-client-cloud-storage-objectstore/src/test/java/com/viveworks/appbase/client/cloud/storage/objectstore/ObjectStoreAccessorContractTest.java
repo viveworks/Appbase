@@ -30,7 +30,9 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Shared, provider-neutral contract every {@link ObjectStoreAccessor} leaf must pass, published
@@ -167,6 +169,63 @@ public abstract class ObjectStoreAccessorContractTest {
                 .stream().sorted().collect(Collectors.toList());
 
         Assertions.assertEquals(List.of("a/1", "a/2"), keys);
+    }
+
+    @Test
+    void listPageReturnsAtMostPageSizeBlobsAndACursorToContinue() {
+        final ObjectStoreAccessor accessor = accessor();
+        accessor.put("put", "p/1", bodyOf("x")).block(Duration.ofSeconds(5));
+        accessor.put("put", "p/2", bodyOf("yy")).block(Duration.ofSeconds(5));
+        accessor.put("put", "p/3", bodyOf("zzz")).block(Duration.ofSeconds(5));
+
+        final ListPage firstPage = accessor.listPage("list", "p/", Optional.empty(), 2).block(Duration.ofSeconds(5));
+        Assertions.assertEquals(2, firstPage.getBlobs().size());
+        Assertions.assertTrue(firstPage.getNextCursor().isPresent());
+
+        final ListPage secondPage = accessor.listPage("list", "p/", firstPage.getNextCursor(), 2)
+                .block(Duration.ofSeconds(5));
+        Assertions.assertEquals(1, secondPage.getBlobs().size());
+        Assertions.assertTrue(secondPage.getNextCursor().isEmpty());
+
+        final List<String> keysAcrossBothPages = Stream
+                .concat(firstPage.getBlobs().stream(), secondPage.getBlobs().stream())
+                .map(Blob::getKey)
+                .sorted()
+                .collect(Collectors.toList());
+        Assertions.assertEquals(List.of("p/1", "p/2", "p/3"), keysAcrossBothPages);
+    }
+
+    @Test
+    void listPageOnAnEmptyMatchReturnsAnEmptyLastPage() {
+        final ListPage page = accessor().listPage("list", "does-not-exist/", Optional.empty(), 10)
+                .block(Duration.ofSeconds(5));
+        Assertions.assertTrue(page.getBlobs().isEmpty());
+        Assertions.assertTrue(page.getNextCursor().isEmpty());
+    }
+
+    @Test
+    void listPageRejectsAnOutOfRangePageSize() {
+        final ObjectStoreAccessor accessor = accessor();
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> accessor.listPage("list", "p/", Optional.empty(), 0));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> accessor.listPage("list", "p/", Optional.empty(), ObjectStoreAccessor.MAX_PAGE_SIZE + 1));
+    }
+
+    @Test
+    void listAssembledFromPaginationMatchesListReturnsOnlyBlobsMatchingThePrefix() {
+        final ObjectStoreAccessor accessor = accessor();
+        accessor.put("put", "q/1", bodyOf("x")).block(Duration.ofSeconds(5));
+        accessor.put("put", "q/2", bodyOf("yy")).block(Duration.ofSeconds(5));
+        accessor.put("put", "q/3", bodyOf("zzz")).block(Duration.ofSeconds(5));
+
+        final List<String> keys = accessor.list("list", "q/")
+                .map(Blob::getKey)
+                .collectList()
+                .block(Duration.ofSeconds(5))
+                .stream().sorted().collect(Collectors.toList());
+
+        Assertions.assertEquals(List.of("q/1", "q/2", "q/3"), keys);
     }
 
     @Test

@@ -24,6 +24,7 @@ import reactor.core.publisher.Mono;
 
 import java.io.InputStream;
 import java.nio.ByteBuffer;
+import java.util.Optional;
 
 /**
  * Provider-neutral object-store SPI (architecture doc §2.1): one leaf per provider
@@ -40,9 +41,9 @@ import java.nio.ByteBuffer;
  * obtained, same as any other JDK stream, but obtaining it (opening the connection, resolving
  * ranges/conditions) is the part this SPI makes reactive.
  *
- * <p>Known gap, tracked as navaneeth-mysore/Appbase#4085: pagination cursors and multipart
- * upload are both named in T02's scope but not yet part of this interface. Conditional/versioned
- * put (below) closes the first of #4085's items.
+ * <p>Known gap, tracked as navaneeth-mysore/Appbase#4085: multipart upload is named in T02's
+ * scope but not yet part of this interface. Conditional/versioned put and pagination (below)
+ * close the first two of #4085's items.
  *
  * <p>Every {@code op} argument below is held to
  * {@link com.viveworks.appbase.client.cloud.core.SafeIdentifiers#SAFE_IDENTIFIER} (round-3
@@ -62,6 +63,14 @@ import java.nio.ByteBuffer;
  * @since 2.0.0
  */
 public interface ObjectStoreAccessor {
+
+    /**
+     * The most blobs {@link #listPage} may return in one page, and the page size {@link #list}
+     * uses internally. S3's {@code ListObjectsV2} hard-caps {@code MaxKeys} at this same value
+     * regardless of what is requested; this SPI holds every leaf to the same bound rather than
+     * letting leaves silently diverge on how large a page can get.
+     */
+    int MAX_PAGE_SIZE = 1000;
 
     /**
      * Streams {@code content} to {@code key}, overwriting whatever was there, unconditionally
@@ -117,13 +126,39 @@ public interface ObjectStoreAccessor {
     Mono<InputStream> get(String op, String key, ByteRange range);
 
     /**
-     * Every {@link Blob} whose key starts with {@code prefix}.
+     * One page of the {@link Blob}s whose key starts with {@code prefix}, continuation-token
+     * based the same way every real provider's own list API already works (S3 {@code
+     * ContinuationToken}/{@code NextContinuationToken}, GCS {@code pageToken}, Azure Blob
+     * {@code continuationToken}) -- so a caller that needs to pause and resume a listing
+     * (checkpointed sync jobs, a paginated UI) can do so across calls, which handing back a
+     * single unbounded {@link Flux} cannot express: a {@code Flux} can be backpressured within
+     * one subscription, but gives the caller nothing serializable to resume from in a later one.
+     *
+     * @param op operation name, for metrics/tracing/failure reporting
+     * @param prefix the key prefix to list
+     * @param cursor where to resume from; empty starts from the beginning
+     * @param pageSize the most blobs this page may contain, 1 to {@link #MAX_PAGE_SIZE} inclusive
+     * @return one page of matching blobs plus the cursor to request the next page, if any
+     * @throws IllegalArgumentException if {@code pageSize} is outside {@code [1, MAX_PAGE_SIZE]}
+     */
+    Mono<ListPage> listPage(String op, String prefix, Optional<ListCursor> cursor, int pageSize);
+
+    /**
+     * Every {@link Blob} whose key starts with {@code prefix}, assembled by paginating through
+     * {@link #listPage} at {@link #MAX_PAGE_SIZE} until its cursor is exhausted (equivalent to
+     * {@link #listPage} called repeatedly and its pages' blobs concatenated).
      *
      * @param op operation name, for metrics/tracing/failure reporting
      * @param prefix the key prefix to list
      * @return the matching blobs
      */
-    Flux<Blob> list(String op, String prefix);
+    default Flux<Blob> list(final String op, final String prefix) {
+        return listPage(op, prefix, Optional.empty(), MAX_PAGE_SIZE)
+                .expand(page -> page.getNextCursor()
+                        .map(next -> listPage(op, prefix, Optional.of(next), MAX_PAGE_SIZE))
+                        .orElseGet(Mono::empty))
+                .concatMap(page -> Flux.fromIterable(page.getBlobs()));
+    }
 
     /**
      * Idempotent: deleting a key that does not exist still completes successfully.
