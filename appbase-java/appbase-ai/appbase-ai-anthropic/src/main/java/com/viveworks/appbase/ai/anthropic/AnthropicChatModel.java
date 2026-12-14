@@ -72,6 +72,19 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class AnthropicChatModel implements ChatModel {
 
     private static final String PROVIDER = "anthropic";
+    private static final int HTTP_BAD_REQUEST = 400;
+    private static final int HTTP_UNAUTHORIZED = 401;
+    private static final int HTTP_FORBIDDEN = 403;
+    private static final int HTTP_NOT_FOUND = 404;
+    private static final int HTTP_REQUEST_TIMEOUT = 408;
+    private static final int HTTP_CONFLICT = 409;
+    private static final int HTTP_UNPROCESSABLE_ENTITY = 422;
+    private static final int HTTP_TOO_MANY_REQUESTS = 429;
+    private static final int HTTP_INTERNAL_SERVER_ERROR = 500;
+    private static final int HTTP_BAD_GATEWAY = 502;
+    private static final int HTTP_SERVICE_UNAVAILABLE = 503;
+    private static final int HTTP_GATEWAY_TIMEOUT = 504;
+    private static final int HTTP_OVERLOADED = 529;
 
     private final AnthropicAsyncTransport transport;
     private final ChatModelCapabilities capabilities;
@@ -115,14 +128,9 @@ public final class AnthropicChatModel implements ChatModel {
     public Flux<ChatChunk> stream(final ChatRequest request) {
         return Flux.defer(() -> {
             requireBoundModel(request);
+            final AsyncStreamResponse<RawMessageStreamEvent> response =
+                    transport.stream(toParams(request));
             return Flux.create(sink -> {
-                final AsyncStreamResponse<RawMessageStreamEvent> response;
-                try {
-                    response = transport.stream(toParams(request));
-                } catch (RuntimeException exception) {
-                    sink.error(mapFailure(exception));
-                    return;
-                }
                 final AtomicLong sequence = new AtomicLong();
                 final AtomicReference<Long> inputTokens = new AtomicReference<>();
                 final AtomicReference<Long> outputTokens = new AtomicReference<>();
@@ -132,13 +140,13 @@ public final class AnthropicChatModel implements ChatModel {
                 response.subscribe(new AsyncStreamResponse.Handler<>() {
                     @Override
                     public void onNext(final RawMessageStreamEvent event) {
-                        try {
-                            translateEvent(request, event, sequence, inputTokens, outputTokens,
-                                    finish, terminalSent, sink);
-                        } catch (RuntimeException exception) {
-                            response.close();
-                            sink.error(mapFailure(exception));
-                        }
+                        Mono.fromRunnable(() -> translateEvent(request, event, sequence, inputTokens,
+                                        outputTokens, finish, terminalSent, sink))
+                                .onErrorResume(exception -> {
+                                    response.close();
+                                    sink.error(mapFailure(exception));
+                                    return Mono.empty();
+                                }).subscribe();
                     }
 
                     @Override
@@ -156,7 +164,7 @@ public final class AnthropicChatModel implements ChatModel {
                     }
                 });
             });
-        });
+        }).onErrorMap(error -> mapFailure(error));
     }
 
     private void requireBoundModel(final ChatRequest request) {
@@ -289,19 +297,22 @@ public final class AnthropicChatModel implements ChatModel {
 
     private ChatErrorCode statusCode(final int status) {
         return switch (status) {
-            case 400, 404, 409, 422 -> ChatErrorCode.INVALID_REQUEST;
-            case 401 -> ChatErrorCode.AUTHENTICATION;
-            case 403 -> ChatErrorCode.AUTHORIZATION;
-            case 408 -> ChatErrorCode.TIMEOUT;
-            case 429 -> ChatErrorCode.THROTTLED;
-            case 500, 502, 503, 504, 529 -> ChatErrorCode.PROVIDER_UNAVAILABLE;
+            case HTTP_BAD_REQUEST, HTTP_NOT_FOUND, HTTP_CONFLICT,
+                    HTTP_UNPROCESSABLE_ENTITY -> ChatErrorCode.INVALID_REQUEST;
+            case HTTP_UNAUTHORIZED -> ChatErrorCode.AUTHENTICATION;
+            case HTTP_FORBIDDEN -> ChatErrorCode.AUTHORIZATION;
+            case HTTP_REQUEST_TIMEOUT -> ChatErrorCode.TIMEOUT;
+            case HTTP_TOO_MANY_REQUESTS -> ChatErrorCode.THROTTLED;
+            case HTTP_INTERNAL_SERVER_ERROR, HTTP_BAD_GATEWAY, HTTP_SERVICE_UNAVAILABLE,
+                    HTTP_GATEWAY_TIMEOUT, HTTP_OVERLOADED -> ChatErrorCode.PROVIDER_UNAVAILABLE;
             default -> ChatErrorCode.UNKNOWN;
         };
     }
 
     private RetryDirective retryDirective(final AnthropicServiceException exception) {
-        if (exception.statusCode() == 429 || exception.statusCode() == 529 ||
-                exception.statusCode() >= 500)
+        if (exception.statusCode() == HTTP_TOO_MANY_REQUESTS ||
+                exception.statusCode() == HTTP_OVERLOADED ||
+                exception.statusCode() >= HTTP_INTERNAL_SERVER_ERROR)
         {
             return exception.headers().values("retry-after").stream().findFirst()
                     .flatMap(this::retryAfter)
@@ -316,7 +327,7 @@ public final class AnthropicChatModel implements ChatModel {
             if (delay.compareTo(RetryDirective.MAX_DELAY) <= 0) {
                 return Optional.of(RetryDirective.retryableAfter(delay));
             }
-        } catch (RuntimeException ignored) {
+        } catch (NumberFormatException ignored) {
             // Invalid provider guidance is deliberately discarded.
         }
         return Optional.empty();
