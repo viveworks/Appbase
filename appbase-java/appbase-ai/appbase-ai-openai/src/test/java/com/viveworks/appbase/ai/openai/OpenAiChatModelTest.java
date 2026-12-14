@@ -210,7 +210,7 @@ class OpenAiChatModelTest {
         }
 
         @Override
-        public AsyncStreamResponse<T> subscribe(final Handler<T> handler) {
+        public AsyncStreamResponse<T> subscribe(final Handler<? super T> handler) {
             values.forEach(handler::onNext);
             if (complete) {
                 handler.onComplete(Optional.empty());
@@ -220,7 +220,7 @@ class OpenAiChatModelTest {
         }
 
         @Override
-        public AsyncStreamResponse<T> subscribe(final Handler<T> handler,
+        public AsyncStreamResponse<T> subscribe(final Handler<? super T> handler,
                                                 final java.util.concurrent.Executor executor)
         {
             executor.execute(() -> subscribe(handler));
