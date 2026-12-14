@@ -804,15 +804,19 @@ class GovernedChatModelTest {
         @Override public ChatRequest redactRequest(final ChatRequest request) {
             return delegate.redactRequest(request);
         }
+
         @Override public ChatResponse redactResponse(final ChatResponse response) {
             return delegate.redactResponse(response);
         }
+
         @Override public ChatChunk redactChunk(final ChatChunk chunk) {
             return delegate.redactChunk(chunk);
         }
+
         @Override public RuntimeException redactFailure(final Throwable failure) {
             return delegate.redactFailure(failure);
         }
+
         @Override public ChatStreamRedactor newStreamRedactor() {
             return delegate.newStreamRedactor();
         }
@@ -824,10 +828,12 @@ class GovernedChatModelTest {
                 order.add("request");
                 return super.redactRequest(request);
             }
+
             @Override public ChatResponse redactResponse(final ChatResponse response) {
                 order.add("response");
                 return super.redactResponse(response);
             }
+
             @Override public RuntimeException redactFailure(final Throwable failure) {
                 order.add("failure");
                 return super.redactFailure(failure);
@@ -840,10 +846,12 @@ class GovernedChatModelTest {
     {
         return new ChatModel() {
             @Override public ChatModelCapabilities capabilities() { return CAPABILITIES; }
+
             @Override public Mono<ChatResponse> complete(final ChatRequest request) {
                 order.add("provider");
                 return completion;
             }
+
             @Override public Flux<ChatChunk> stream(final ChatRequest request) {
                 return Flux.never();
             }
@@ -856,10 +864,12 @@ class GovernedChatModelTest {
     {
         return new ChatModel() {
             @Override public ChatModelCapabilities capabilities() { return CAPABILITIES; }
+
             @Override public Mono<ChatResponse> complete(final ChatRequest request) {
                 observed.set(request);
                 return completion;
             }
+
             @Override public Flux<ChatChunk> stream(final ChatRequest request) {
                 observed.set(request);
                 return chunks;
