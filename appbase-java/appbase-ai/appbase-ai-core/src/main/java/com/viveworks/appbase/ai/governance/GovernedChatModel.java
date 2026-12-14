@@ -55,6 +55,8 @@ public final class GovernedChatModel implements ChatModel {
             Pattern.compile("[A-Za-z0-9._-]{1,64}");
     private static final Pattern SECRET_LIKE_TELEMETRY_DIMENSION = Pattern.compile(
             "(?i)(secret|token|password|passwd|credential|bearer|api[-_.]?key|^sk[-_.])");
+    private static final Pattern JWT_LIKE_TELEMETRY_DIMENSION = Pattern.compile(
+            "^eyJ[A-Za-z0-9_-]{2,}\\.[A-Za-z0-9_-]{4,}\\.[A-Za-z0-9_-]{4,}$");
 
     private final ChatModel delegate;
     private final ChatRedactor redactor;
@@ -252,7 +254,8 @@ public final class GovernedChatModel implements ChatModel {
     private static boolean validTelemetryDimension(final String value) {
         return value != null && TELEMETRY_DIMENSION.matcher(value).matches() &&
                 !OTHER_TELEMETRY_DIMENSION.equals(value) &&
-                !SECRET_LIKE_TELEMETRY_DIMENSION.matcher(value).find();
+                !SECRET_LIKE_TELEMETRY_DIMENSION.matcher(value).find() &&
+                !JWT_LIKE_TELEMETRY_DIMENSION.matcher(value).matches();
     }
 
     private final class Observation {

@@ -155,10 +155,12 @@ class DefaultChatRedactorTest {
         new DefaultChatRedactor(atLimit);
         assertThrows(IllegalArgumentException.class, () -> new DefaultChatRedactor(tooMany));
         for (String unsafe : List.of("", "bad/key", "alice@example.com", "authorization", "api-key",
-                "customer-token-count", "request-id", "content", "a".repeat(65)))
+                "customer-token-count", "request-id", "content", "sk-abcdefghijklmnop",
+                "123-45-6789", "416-555-0199", "4111-1111-1111-1111", "a".repeat(65)))
         {
-            assertThrows(IllegalArgumentException.class,
+            final IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
                     () -> new DefaultChatRedactor(Set.of(unsafe)));
+            assertFalse(failure.getMessage().contains(unsafe));
         }
     }
 
