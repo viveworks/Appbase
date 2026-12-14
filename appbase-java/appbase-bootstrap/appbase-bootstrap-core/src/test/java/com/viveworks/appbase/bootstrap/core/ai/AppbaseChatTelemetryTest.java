@@ -19,6 +19,7 @@
 
 package com.viveworks.appbase.bootstrap.core.ai;
 
+import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -107,11 +108,17 @@ class AppbaseChatTelemetryTest {
                 assertEquals(1, spans.size());
                 final JaegerSpan span = spans.get(0);
                 assertEquals(AppbaseChatTelemetry.SPAN_NAME, span.getOperationName());
+                final Set<String> appbaseTags = span.getTags().keySet().stream()
+                        .filter(key -> key.startsWith("appbase.ai."))
+                        .collect(Collectors.toSet());
                 assertEquals(Set.of("appbase.ai.provider", "appbase.ai.model",
                                 "appbase.ai.operation", "appbase.ai.outcome",
                                 "appbase.ai.latency_nanos", "appbase.ai.input_tokens",
                                 "appbase.ai.output_tokens"),
-                        span.getTags().keySet());
+                        appbaseTags);
+                assertTrue(span.getTags().keySet().stream().allMatch(key ->
+                        key.startsWith("appbase.ai.") ||
+                                Set.of("sampler.type", "sampler.param").contains(key)));
                 assertEquals("other", span.getTags().get("appbase.ai.provider"));
                 assertEquals("other", span.getTags().get("appbase.ai.model"));
                 assertEquals("error", span.getTags().get("appbase.ai.outcome"));
@@ -253,6 +260,9 @@ class AppbaseChatTelemetryTest {
         private final ListAppender<ILoggingEvent> appender = new SnapshotListAppender();
 
         private TelemetryFixture() {
+            loggerContext.start();
+            logger.setLevel(Level.INFO);
+            logger.setAdditive(false);
             appender.setContext(loggerContext);
             appender.start();
             logger.addAppender(appender);

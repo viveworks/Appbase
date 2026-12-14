@@ -28,9 +28,15 @@ package com.viveworks.appbase.ai.governance;
 @FunctionalInterface
 public interface ChatTelemetry {
 
-    /** Sink which intentionally discards observations. */
+    /**
+     * Sink which intentionally discards observations.
+     */
     ChatTelemetry NOOP = event -> { };
 
-    /** @param event bounded, low-cardinality observation */
+    /**
+     * Records one bounded, content-free observation.
+     *
+     * @param event bounded, low-cardinality observation
+     */
     void record(ChatTelemetryEvent event);
 }
