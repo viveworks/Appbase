@@ -56,6 +56,23 @@ class PutConditionTest {
     }
 
     @Test
+    void ifMatchRejectsOverBoundControlAndBidiEtags() {
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> PutCondition.ifMatch("x".repeat(PutCondition.MAX_ETAG_LENGTH + 1)));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> PutCondition.ifMatch("etag\nvalue"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> PutCondition.ifMatch("etag\u202Evalue"));
+    }
+
+    @Test
+    void diagnosticStringNeverDisclosesTheExpectedEtag() {
+        final String rawEtag = "secret-provider-etag";
+        final String diagnostic = PutCondition.ifMatch(rawEtag).toString();
+
+        Assertions.assertFalse(diagnostic.contains(rawEtag));
+        Assertions.assertTrue(diagnostic.contains("<redacted>"));
+    }
+
+    @Test
     void equalsAndHashCodeAreConsistentAcrossTheThreeKinds() {
         Assertions.assertEquals(PutCondition.always(), PutCondition.always());
         Assertions.assertEquals(PutCondition.ifAbsent(), PutCondition.ifAbsent());

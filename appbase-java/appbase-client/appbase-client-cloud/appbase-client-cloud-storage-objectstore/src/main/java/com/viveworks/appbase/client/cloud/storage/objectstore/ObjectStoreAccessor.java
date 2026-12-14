@@ -24,8 +24,10 @@ import reactor.core.publisher.Mono;
 
 import java.io.InputStream;
 import java.nio.ByteBuffer;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * Provider-neutral object-store SPI (architecture doc §2.1): one leaf per provider
@@ -87,21 +89,36 @@ public interface ObjectStoreAccessor {
      * @param content the upload body
      * @return completes once the write is durable
      */
-    default Mono<Void> put(final String op, final String key, final Flux<ByteBuffer> content) {
-        return put(op, key, content, PutCondition.always());
-    }
+    Mono<Void> put(String op, String key, Flux<ByteBuffer> content);
 
     /**
      * Streams {@code content} to {@code key}, only if {@code condition} holds -- fails with
      * {@link ObjectStoreException} (never partially writes, never overwrites) if it does not.
+     * The default preserves source and binary compatibility for implementations of the original
+     * SPI: it delegates {@link PutCondition#always()} to the original three-argument method and
+     * rejects other conditions. Implementations advertising conditional writes override this
+     * method with one atomic provider operation.
      *
      * @param op operation name, for metrics/tracing/failure reporting
      * @param key the object key
      * @param content the upload body
      * @param condition the precondition the write must satisfy
      * @return completes once the write is durable
+     * @throws UnsupportedOperationException when a legacy implementation has not added
+     *         conditional-write support and {@code condition} is not {@link PutCondition#always()}
      */
-    Mono<Void> put(String op, String key, Flux<ByteBuffer> content, PutCondition condition);
+    default Mono<Void> put(
+            final String op, final String key, final Flux<ByteBuffer> content, final PutCondition condition)
+    {
+        if (condition == null) {
+            throw new IllegalArgumentException("condition must not be null");
+        }
+        if (PutCondition.always().equals(condition)) {
+            return put(op, key, content);
+        }
+        return Mono.error(new UnsupportedOperationException(
+                "This object-store implementation does not support conditional put"));
+    }
 
     /**
      * The whole object's content, from the start.
@@ -137,6 +154,9 @@ public interface ObjectStoreAccessor {
      * (checkpointed sync jobs, a paginated UI) can do so across calls, which handing back a
      * single unbounded {@link Flux} cannot express: a {@code Flux} can be backpressured within
      * one subscription, but gives the caller nothing serializable to resume from in a later one.
+     * The default is a compatibility adapter for implementations of the original SPI: it sorts
+     * their existing {@link #list} result and uses the last key as its bounded cursor. Provider
+     * leaves override this method to use their native continuation token.
      *
      * @param op operation name, for metrics/tracing/failure reporting
      * @param prefix the key prefix to list
@@ -145,24 +165,35 @@ public interface ObjectStoreAccessor {
      * @return one page of matching blobs plus the cursor to request the next page, if any
      * @throws IllegalArgumentException if {@code pageSize} is outside {@code [1, MAX_PAGE_SIZE]}
      */
-    Mono<ListPage> listPage(String op, String prefix, Optional<ListCursor> cursor, int pageSize);
+    default Mono<ListPage> listPage(
+            final String op, final String prefix, final Optional<ListCursor> cursor, final int pageSize)
+    {
+        if (cursor == null) {
+            throw new IllegalArgumentException("cursor must not be null");
+        }
+        if (pageSize < 1 || pageSize > MAX_PAGE_SIZE) {
+            throw new IllegalArgumentException(
+                    "pageSize must be between 1 and " + MAX_PAGE_SIZE + " inclusive: " + pageSize);
+        }
+        return list(op, prefix)
+                .sort(Comparator.comparing(Blob::getKey))
+                .filter(blob -> cursor.map(value -> blob.getKey().compareTo(value.getToken()) > 0).orElse(true))
+                .take((long) pageSize + 1L)
+                .collectList()
+                .map(remaining -> legacyPage(remaining, pageSize));
+    }
 
     /**
-     * Every {@link Blob} whose key starts with {@code prefix}, assembled by paginating through
-     * {@link #listPage} at {@link #MAX_PAGE_SIZE} until its cursor is exhausted (equivalent to
-     * {@link #listPage} called repeatedly and its pages' blobs concatenated).
+     * Every {@link Blob} whose key starts with {@code prefix}. This original SPI method remains
+     * abstract so source and binary implementations compiled before pagination continue to
+     * satisfy the same contract unchanged. New implementations may assemble it by repeatedly
+     * calling their native {@link #listPage} implementation.
      *
      * @param op operation name, for metrics/tracing/failure reporting
      * @param prefix the key prefix to list
      * @return the matching blobs
      */
-    default Flux<Blob> list(final String op, final String prefix) {
-        return listPage(op, prefix, Optional.empty(), MAX_PAGE_SIZE)
-                .expand(page -> page.getNextCursor()
-                        .map(next -> listPage(op, prefix, Optional.of(next), MAX_PAGE_SIZE))
-                        .orElseGet(Mono::empty))
-                .concatMap(page -> Flux.fromIterable(page.getBlobs()));
-    }
+    Flux<Blob> list(String op, String prefix);
 
     /**
      * Idempotent: deleting a key that does not exist still completes successfully.
@@ -175,13 +206,20 @@ public interface ObjectStoreAccessor {
 
     /**
      * Begins an upload whose object remains invisible until {@link #completeMultipartUpload}.
+     * The default preserves compatibility for legacy implementations and reports the capability
+     * as unsupported; multipart-capable implementations override all four multipart methods.
      *
      * @param op operation name
      * @param key destination object key
      * @param condition condition evaluated atomically when the upload completes
      * @return the opaque upload handle
      */
-    Mono<MultipartUpload> beginMultipartUpload(String op, String key, PutCondition condition);
+    default Mono<MultipartUpload> beginMultipartUpload(
+            final String op, final String key, final PutCondition condition)
+    {
+        return Mono.error(new UnsupportedOperationException(
+                "This object-store implementation does not support multipart upload"));
+    }
 
     /**
      * Streams one numbered part. Cancelling the subscription aborts the whole upload.
@@ -192,7 +230,15 @@ public interface ObjectStoreAccessor {
      * @param content backpressure-aware part content
      * @return the provider receipt required for completion
      */
-    Mono<MultipartPart> uploadPart(String op, MultipartUpload upload, int partNumber, Flux<ByteBuffer> content);
+    default Mono<MultipartPart> uploadPart(
+            final String op,
+            final MultipartUpload upload,
+            final int partNumber,
+            final Flux<ByteBuffer> content)
+    {
+        return Mono.error(new UnsupportedOperationException(
+                "This object-store implementation does not support multipart upload"));
+    }
 
     /**
      * Atomically publishes uploaded parts in strictly increasing part-number order.
@@ -202,7 +248,12 @@ public interface ObjectStoreAccessor {
      * @param parts non-empty provider receipts in strictly increasing order
      * @return completes once the assembled object is durable
      */
-    Mono<Void> completeMultipartUpload(String op, MultipartUpload upload, List<MultipartPart> parts);
+    default Mono<Void> completeMultipartUpload(
+            final String op, final MultipartUpload upload, final List<MultipartPart> parts)
+    {
+        return Mono.error(new UnsupportedOperationException(
+                "This object-store implementation does not support multipart upload"));
+    }
 
     /**
      * Idempotently aborts an upload and releases its uploaded parts.
@@ -211,5 +262,15 @@ public interface ObjectStoreAccessor {
      * @param upload upload handle
      * @return completes when the session is absent
      */
-    Mono<Void> abortMultipartUpload(String op, MultipartUpload upload);
+    default Mono<Void> abortMultipartUpload(final String op, final MultipartUpload upload) {
+        return Mono.error(new UnsupportedOperationException(
+                "This object-store implementation does not support multipart upload"));
+    }
+
+    private static ListPage legacyPage(final List<Blob> remaining, final int pageSize) {
+        final List<Blob> page = remaining.stream().limit(pageSize).collect(Collectors.toList());
+        final Optional<ListCursor> nextCursor = page.size() < remaining.size() ?
+                Optional.of(ListCursor.of(page.get(page.size() - 1).getKey())) : Optional.empty();
+        return new ListPage(page, nextCursor);
+    }
 }

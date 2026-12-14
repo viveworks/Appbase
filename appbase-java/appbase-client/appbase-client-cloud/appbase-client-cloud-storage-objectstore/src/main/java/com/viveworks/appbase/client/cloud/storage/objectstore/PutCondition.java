@@ -35,6 +35,13 @@ import java.util.Optional;
  */
 public final class PutCondition {
 
+    /**
+     * Maximum provider etag length accepted at the public boundary. This accommodates quoted,
+     * multipart, and provider-specific etags while preventing an unbounded caller value from
+     * becoming retained condition state.
+     */
+    public static final int MAX_ETAG_LENGTH = 1024;
+
     private enum Kind { ALWAYS, IF_MATCH, IF_ABSENT }
 
     private static final PutCondition ALWAYS = new PutCondition(Kind.ALWAYS, Optional.empty());
@@ -62,13 +69,18 @@ public final class PutCondition {
      * Write only if the key's current object has exactly this etag -- fails with {@link
      * ObjectStoreException} (never overwrites) if the key is absent or its etag differs.
      *
-     * @param etag the expected current etag
+     * @param etag the expected current etag; never blank, at most {@link #MAX_ETAG_LENGTH}
+     *             characters, and free of control or Unicode format characters
      * @return a new {@link PutCondition}
-     * @throws IllegalArgumentException if {@code etag} is {@code null} or blank
+     * @throws IllegalArgumentException if {@code etag} violates the documented bounds
      */
     public static PutCondition ifMatch(final String etag) {
-        if (etag == null || etag.isBlank()) {
-            throw new IllegalArgumentException("etag must not be blank");
+        if (etag == null || etag.isBlank() || etag.length() > MAX_ETAG_LENGTH) {
+            throw new IllegalArgumentException(
+                    "etag must be non-blank and at most " + MAX_ETAG_LENGTH + " characters");
+        }
+        if (containsUnsafeCharacter(etag)) {
+            throw new IllegalArgumentException("etag must not contain control or Unicode format characters");
         }
         return new PutCondition(Kind.IF_MATCH, Optional.of(etag));
     }
@@ -115,6 +127,12 @@ public final class PutCondition {
 
     @Override
     public String toString() {
-        return "PutCondition{kind=" + kind + ", expectedEtag=" + expectedEtag + '}';
+        final String etagState = expectedEtag.isPresent() ? "<redacted>" : "<empty>";
+        return "PutCondition{kind=" + kind + ", expectedEtag=" + etagState + '}';
+    }
+
+    private static boolean containsUnsafeCharacter(final String value) {
+        return value.codePoints().anyMatch(codePoint ->
+                Character.isISOControl(codePoint) || Character.getType(codePoint) == Character.FORMAT);
     }
 }

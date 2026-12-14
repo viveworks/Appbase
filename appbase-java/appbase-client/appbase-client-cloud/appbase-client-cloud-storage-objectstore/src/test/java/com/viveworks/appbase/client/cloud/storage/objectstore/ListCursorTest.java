@@ -41,6 +41,23 @@ class ListCursorTest {
     }
 
     @Test
+    void rejectsOverBoundControlAndBidiTokens() {
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> ListCursor.of("x".repeat(ListCursor.MAX_TOKEN_LENGTH + 1)));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ListCursor.of("token\nvalue"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ListCursor.of("token\u202Evalue"));
+    }
+
+    @Test
+    void diagnosticStringNeverDisclosesTheOpaqueToken() {
+        final String rawToken = "secret-provider-token";
+        final String diagnostic = ListCursor.of(rawToken).toString();
+
+        Assertions.assertFalse(diagnostic.contains(rawToken));
+        Assertions.assertTrue(diagnostic.contains("<redacted>"));
+    }
+
+    @Test
     void equalsAndHashCodeAreConsistent() {
         Assertions.assertEquals(ListCursor.of("x"), ListCursor.of("x"));
         Assertions.assertEquals(ListCursor.of("x").hashCode(), ListCursor.of("x").hashCode());

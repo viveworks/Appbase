@@ -33,6 +33,13 @@ import java.util.Objects;
  */
 public final class ListCursor {
 
+    /**
+     * Maximum continuation-token length accepted at the provider boundary. The supported
+     * providers issue substantially smaller tokens; this generous ceiling prevents an opaque
+     * provider value from becoming an unbounded in-memory or diagnostic payload.
+     */
+    public static final int MAX_TOKEN_LENGTH = 4096;
+
     private final String token;
 
     private ListCursor(final String token) {
@@ -42,13 +49,18 @@ public final class ListCursor {
     /**
      * Wraps a provider-issued (or, for the in-memory fake, locally assigned) continuation token.
      *
-     * @param token the opaque continuation token; never blank
+     * @param token the opaque continuation token; never blank, at most {@link #MAX_TOKEN_LENGTH}
+     *              characters, and free of control or Unicode format characters
      * @return a new {@link ListCursor}
-     * @throws IllegalArgumentException if {@code token} is {@code null} or blank
+     * @throws IllegalArgumentException if {@code token} violates the documented bounds
      */
     public static ListCursor of(final String token) {
-        if (token == null || token.isBlank()) {
-            throw new IllegalArgumentException("token must not be blank");
+        if (token == null || token.isBlank() || token.length() > MAX_TOKEN_LENGTH) {
+            throw new IllegalArgumentException(
+                    "token must be non-blank and at most " + MAX_TOKEN_LENGTH + " characters");
+        }
+        if (containsUnsafeCharacter(token)) {
+            throw new IllegalArgumentException("token must not contain control or Unicode format characters");
         }
         return new ListCursor(token);
     }
@@ -76,6 +88,11 @@ public final class ListCursor {
 
     @Override
     public String toString() {
-        return "ListCursor{token='" + token + "'}";
+        return "ListCursor{token=<redacted>, length=" + token.length() + '}';
+    }
+
+    private static boolean containsUnsafeCharacter(final String value) {
+        return value.codePoints().anyMatch(codePoint ->
+                Character.isISOControl(codePoint) || Character.getType(codePoint) == Character.FORMAT);
     }
 }

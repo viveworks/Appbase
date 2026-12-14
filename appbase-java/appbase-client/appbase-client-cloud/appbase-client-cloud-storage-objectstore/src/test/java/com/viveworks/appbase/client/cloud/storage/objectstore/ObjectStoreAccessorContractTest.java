@@ -32,6 +32,9 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -109,6 +112,54 @@ public abstract class ObjectStoreAccessorContractTest {
         StepVerifier.create(accessor().put("put", "k-match-missing", bodyOf("x"), PutCondition.ifMatch("any-etag")))
                 .expectErrorMatches(ObjectStoreException.class::isInstance)
                 .verify(Duration.ofSeconds(5));
+    }
+
+    @Test
+    void concurrentPutIfAbsentAllowsExactlyOneWriterAndPreservesItsContent() throws Exception {
+        final ObjectStoreAccessor accessor = accessor();
+        final CountDownLatch ready = new CountDownLatch(2);
+        final CountDownLatch start = new CountDownLatch(1);
+        final CompletableFuture<Optional<String>> first = racedPut(
+                accessor, "k-absent-race", "first", PutCondition.ifAbsent(), ready, start);
+        final CompletableFuture<Optional<String>> second = racedPut(
+                accessor, "k-absent-race", "second", PutCondition.ifAbsent(), ready, start);
+
+        Assertions.assertTrue(ready.await(5, TimeUnit.SECONDS));
+        start.countDown();
+        final List<String> winners = Stream.of(first.get(5, TimeUnit.SECONDS), second.get(5, TimeUnit.SECONDS))
+                .filter(Optional::isPresent)
+                .map(Optional::get)
+                .collect(Collectors.toList());
+
+        Assertions.assertEquals(1, winners.size());
+        final InputStream stored = accessor.get("get", "k-absent-race").block(Duration.ofSeconds(5));
+        Assertions.assertEquals(winners.get(0), readAll(stored));
+    }
+
+    @Test
+    void concurrentPutIfMatchAllowsExactlyOneWriterAndPreservesItsContent() throws Exception {
+        final ObjectStoreAccessor accessor = accessor();
+        accessor.put("put", "k-match-race", bodyOf("original")).block(Duration.ofSeconds(5));
+        final String originalEtag = accessor.list("list", "k-match-race")
+                .blockFirst(Duration.ofSeconds(5)).getEtag();
+        final CountDownLatch ready = new CountDownLatch(2);
+        final CountDownLatch start = new CountDownLatch(1);
+        final PutCondition staleAfterWinner = PutCondition.ifMatch(originalEtag);
+        final CompletableFuture<Optional<String>> first = racedPut(
+                accessor, "k-match-race", "first", staleAfterWinner, ready, start);
+        final CompletableFuture<Optional<String>> second = racedPut(
+                accessor, "k-match-race", "second", staleAfterWinner, ready, start);
+
+        Assertions.assertTrue(ready.await(5, TimeUnit.SECONDS));
+        start.countDown();
+        final List<String> winners = Stream.of(first.get(5, TimeUnit.SECONDS), second.get(5, TimeUnit.SECONDS))
+                .filter(Optional::isPresent)
+                .map(Optional::get)
+                .collect(Collectors.toList());
+
+        Assertions.assertEquals(1, winners.size());
+        final InputStream stored = accessor.get("get", "k-match-race").block(Duration.ofSeconds(5));
+        Assertions.assertEquals(winners.get(0), readAll(stored));
     }
 
     @Test
@@ -374,5 +425,30 @@ public abstract class ObjectStoreAccessorContractTest {
                 .verify(Duration.ofSeconds(5));
         final InputStream result = accessor.get("get", "multipart/conditional").block(Duration.ofSeconds(5));
         Assertions.assertDoesNotThrow(() -> Assertions.assertEquals("newer", readAll(result)));
+    }
+
+    private static CompletableFuture<Optional<String>> racedPut(
+            final ObjectStoreAccessor accessor,
+            final String key,
+            final String value,
+            final PutCondition condition,
+            final CountDownLatch ready,
+            final CountDownLatch start)
+    {
+        return CompletableFuture.supplyAsync(() -> {
+            ready.countDown();
+            try {
+                if (!start.await(5, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("concurrent put start was not released");
+                }
+                accessor.put("put", key, bodyOf(value), condition).block(Duration.ofSeconds(5));
+                return Optional.of(value);
+            } catch (final ObjectStoreException rejected) {
+                return Optional.empty();
+            } catch (final InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("concurrent put interrupted", interrupted);
+            }
+        });
     }
 }

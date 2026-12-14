@@ -55,6 +55,11 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
     private final Map<String, MultipartSession> multipartSessions = new ConcurrentHashMap<>();
 
     @Override
+    public Mono<Void> put(final String op, final String key, final Flux<ByteBuffer> content) {
+        return put(op, key, content, PutCondition.always());
+    }
+
+    @Override
     public Mono<Void> put(
             final String op, final String key, final Flux<ByteBuffer> content, final PutCondition condition)
     {
@@ -165,6 +170,16 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
                     Optional.empty();
             return Mono.just(new ListPage(blobs, nextCursor));
         });
+    }
+
+    @Override
+    public Flux<Blob> list(final String op, final String prefix) {
+        return listPage(op, prefix, Optional.empty(), ObjectStoreAccessor.MAX_PAGE_SIZE)
+                .expand(page -> page.getNextCursor()
+                        .map(next -> listPage(
+                                op, prefix, Optional.of(next), ObjectStoreAccessor.MAX_PAGE_SIZE))
+                        .orElseGet(Mono::empty))
+                .concatMap(page -> Flux.fromIterable(page.getBlobs()));
     }
 
     @Override

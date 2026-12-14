@@ -96,7 +96,10 @@ bean using this module's types plus `appbase-client-cloud-core`'s `CloudClientFa
 - `ObjectStoreExceptionTest` -- hierarchy and message-content checks.
 - `ObjectStoreAccessorContractTest` -- the shared behavioral suite (round-trip, ranged read,
   conditional write, paginated list, multipart completion/abort/cancellation/backpressure,
-  idempotent delete, missing-key failure, overwrite).
+  concurrent conditional-write races, idempotent delete, missing-key failure, and overwrite).
+- `ObjectStoreAccessorCompatibilityTest` -- compile-time control proving a legacy implementor
+  remains source-compatible, plus the conditional-put, pagination, and multipart compatibility
+  adapters.
 - `InMemoryObjectStoreAccessorTest` -- extends the contract suite, plus state-isolation and
   out-of-range checks specific to the fake.
 
