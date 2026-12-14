@@ -36,6 +36,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
@@ -51,6 +52,7 @@ import java.util.stream.Collectors;
 public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
 
     private final Map<String, StoredObject> objects = new ConcurrentHashMap<>();
+    private final Map<String, MultipartSession> multipartSessions = new ConcurrentHashMap<>();
 
     @Override
     public Mono<Void> put(final String op, final String key, final Flux<ByteBuffer> content) {
@@ -187,6 +189,115 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
         return Mono.fromRunnable(() -> objects.remove(key));
     }
 
+    @Override
+    public Mono<MultipartUpload> beginMultipartUpload(
+            final String op, final String key, final PutCondition condition)
+    {
+        SafeIdentifiers.require(op, "op");
+        ObjectKeys.requireValid(key);
+        AppbaseUtil.notNull(condition, "condition");
+        return Mono.fromSupplier(() -> {
+            final MultipartUpload upload = MultipartUpload.of(UUID.randomUUID().toString(), key);
+            multipartSessions.put(upload.getUploadId(), new MultipartSession(key, condition));
+            return upload;
+        });
+    }
+
+    @Override
+    public Mono<MultipartPart> uploadPart(
+            final String op,
+            final MultipartUpload upload,
+            final int partNumber,
+            final Flux<ByteBuffer> content)
+    {
+        SafeIdentifiers.require(op, "op");
+        AppbaseUtil.notNull(upload, "upload");
+        AppbaseUtil.notNull(content, "content");
+        final MultipartPart partShape = new MultipartPart(partNumber, "pending");
+        return Mono.defer(() -> {
+            final MultipartSession session = requireMultipartSession(op, upload);
+            return content
+                    .limitRate(1)
+                    .collect(ByteArrayOutputStream::new, (out, buffer) -> {
+                        final byte[] bytes = new byte[buffer.remaining()];
+                        buffer.get(bytes);
+                        out.write(bytes, 0, bytes.length);
+                    })
+                    .map(out -> session.storePart(op, partShape.getPartNumber(), out.toByteArray()))
+                    .doOnCancel(() -> abortSession(upload, session));
+        });
+    }
+
+    @Override
+    public Mono<Void> completeMultipartUpload(
+            final String op, final MultipartUpload upload, final List<MultipartPart> parts)
+    {
+        SafeIdentifiers.require(op, "op");
+        AppbaseUtil.notNull(upload, "upload");
+        final List<MultipartPart> immutableParts = List.copyOf(AppbaseUtil.notNull(parts, "parts"));
+        return Mono.defer(() -> {
+            final MultipartSession session = requireMultipartSession(op, upload);
+            synchronized (session) {
+                final byte[] content = session.assemble(op, immutableParts);
+                final StoredObject candidate = new StoredObject(content, etagOf(content), Instant.now());
+                final AtomicBoolean preconditionFailed = new AtomicBoolean(false);
+                objects.compute(session.getKey(), (ignoredKey, existing) -> {
+                    if (!conditionMatches(session.getCondition(), existing)) {
+                        preconditionFailed.set(true);
+                        return existing;
+                    }
+                    return candidate;
+                });
+                if (preconditionFailed.get()) {
+                    session.abort();
+                    multipartSessions.remove(upload.getUploadId(), session);
+                    return Mono.error(ObjectStoreException.preconditionFailed(op, session.getKey()));
+                }
+                session.finish();
+                multipartSessions.remove(upload.getUploadId(), session);
+            }
+            return Mono.empty();
+        });
+    }
+
+    @Override
+    public Mono<Void> abortMultipartUpload(final String op, final MultipartUpload upload) {
+        SafeIdentifiers.require(op, "op");
+        AppbaseUtil.notNull(upload, "upload");
+        return Mono.fromRunnable(() -> {
+            final MultipartSession session = multipartSessions.get(upload.getUploadId());
+            if (session != null) {
+                if (!session.getKey().equals(upload.getKey())) {
+                    throw ObjectStoreException.multipartRejected(op);
+                }
+                abortSession(upload, session);
+            }
+        });
+    }
+
+    private void abortSession(final MultipartUpload upload, final MultipartSession session) {
+        synchronized (session) {
+            session.abort();
+            multipartSessions.remove(upload.getUploadId(), session);
+        }
+    }
+
+    private MultipartSession requireMultipartSession(final String op, final MultipartUpload upload) {
+        final MultipartSession session = multipartSessions.get(upload.getUploadId());
+        if (session == null || !session.getKey().equals(upload.getKey())) {
+            throw ObjectStoreException.multipartRejected(op);
+        }
+        return session;
+    }
+
+    private static boolean conditionMatches(final PutCondition condition, final StoredObject existing) {
+        if (condition.isIfAbsent()) {
+            return existing == null;
+        }
+        return condition.getExpectedEtag().isEmpty() ||
+                existing != null && existing.getEtag().equals(condition.getExpectedEtag().get());
+    }
+
     private static String etagOf(final byte[] content) {
         try {
             final MessageDigest digest = MessageDigest.getInstance("SHA-256");
@@ -221,4 +332,87 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
         }
     }
 
+    private static final class MultipartSession {
+
+        private final PutCondition condition;
+        private final String key;
+        private final Map<Integer, StoredPart> parts = new ConcurrentHashMap<>();
+        private boolean active = true;
+
+        MultipartSession(final String key, final PutCondition condition) {
+            this.key = key;
+            this.condition = condition;
+        }
+
+        synchronized MultipartPart storePart(final String op, final int partNumber, final byte[] content) {
+            requireActive(op);
+            final String etag = etagOf(content);
+            parts.put(partNumber, new StoredPart(content, etag));
+            return new MultipartPart(partNumber, etag);
+        }
+
+        synchronized byte[] assemble(final String op, final List<MultipartPart> receipts) {
+            requireActive(op);
+            if (receipts.isEmpty()) {
+                throw ObjectStoreException.multipartRejected(op);
+            }
+            final ByteArrayOutputStream assembled = new ByteArrayOutputStream();
+            int previousPartNumber = 0;
+            for (final MultipartPart receipt : receipts) {
+                if (receipt == null || receipt.getPartNumber() <= previousPartNumber) {
+                    throw ObjectStoreException.multipartRejected(op);
+                }
+                final StoredPart stored = parts.get(receipt.getPartNumber());
+                if (stored == null || !stored.getEtag().equals(receipt.getEtag())) {
+                    throw ObjectStoreException.multipartRejected(op);
+                }
+                assembled.write(stored.getContent(), 0, stored.getContent().length);
+                previousPartNumber = receipt.getPartNumber();
+            }
+            return assembled.toByteArray();
+        }
+
+        synchronized void abort() {
+            active = false;
+            parts.clear();
+        }
+
+        synchronized void finish() {
+            active = false;
+            parts.clear();
+        }
+
+        private void requireActive(final String op) {
+            if (!active) {
+                throw ObjectStoreException.multipartRejected(op);
+            }
+        }
+
+        PutCondition getCondition() {
+            return condition;
+        }
+
+        String getKey() {
+            return key;
+        }
+    }
+
+    private static final class StoredPart {
+
+        private final byte[] content;
+        private final String etag;
+
+        StoredPart(final byte[] content, final String etag) {
+            this.content = content;
+            this.etag = etag;
+        }
+
+        byte[] getContent() {
+            return content;
+        }
+
+        String getEtag() {
+            return etag;
+        }
+    }
 }
