@@ -28,6 +28,7 @@ import com.viveworks.appbase.ai.ChatResponse;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -43,6 +44,7 @@ import java.util.regex.Pattern;
 public final class DefaultChatRedactor implements ChatRedactor {
 
     static final int MAX_STREAM_CANDIDATE_LENGTH = 512;
+    static final int MAX_METADATA_KEYS = 32;
 
     private static final Pattern EMAIL = Pattern.compile(
             "(?i)(?<![\\w.+-])[\\w.!#$%&'*+/=?^`{|}~-]+@[a-z0-9.-]+\\.[a-z]{2,}(?![\\w.-])");
@@ -65,6 +67,14 @@ public final class DefaultChatRedactor implements ChatRedactor {
                     "(?![A-Za-z0-9_-])");
     private static final Pattern PEM = Pattern.compile(
             "-----BEGIN ([A-Z0-9 ]+)-----[\\s\\S]*?-----END \\1-----");
+    private static final Pattern METADATA_KEY = Pattern.compile(
+            "[A-Za-z0-9][A-Za-z0-9._-]{0,63}");
+    private static final Pattern SENSITIVE_METADATA_KEY = Pattern.compile(
+            "(?i)(authorization|cookie|credential|password|passwd|secret|token|api[-_.]?key|" +
+                    "private[-_.]?key|request[-_.]?id|prompt|completion|response|error|header)");
+    private static final Set<String> RESERVED_METADATA_KEYS = Set.of(
+            "model", "messages", "content", "role", "finishreason", "finish-reason",
+            "finish_reason", "usage", "metadata");
 
     private final Set<String> allowedMetadataKeys;
 
@@ -79,12 +89,7 @@ public final class DefaultChatRedactor implements ChatRedactor {
      * @param allowedMetadataKeys metadata keys permitted across the boundary
      */
     public DefaultChatRedactor(final Set<String> allowedMetadataKeys) {
-        if (allowedMetadataKeys == null || allowedMetadataKeys.stream().anyMatch(key ->
-                key == null || key.isBlank()))
-        {
-            throw new IllegalArgumentException("allowedMetadataKeys must contain non-blank keys");
-        }
-        this.allowedMetadataKeys = Set.copyOf(allowedMetadataKeys);
+        this.allowedMetadataKeys = validateMetadataKeys(allowedMetadataKeys);
     }
 
     @Override
@@ -144,6 +149,21 @@ public final class DefaultChatRedactor implements ChatRedactor {
             }
         });
         return Map.copyOf(safe);
+    }
+
+    private static Set<String> validateMetadataKeys(final Set<String> keys) {
+        if (keys == null || keys.size() > MAX_METADATA_KEYS) {
+            throw new IllegalArgumentException("allowedMetadataKeys must be present and bounded");
+        }
+        for (String key : keys) {
+            if (key == null || !METADATA_KEY.matcher(key).matches() ||
+                    SENSITIVE_METADATA_KEY.matcher(key).find() ||
+                    RESERVED_METADATA_KEYS.contains(key.toLowerCase(Locale.ROOT)))
+            {
+                throw new IllegalArgumentException("allowedMetadataKeys contains an unsafe key");
+            }
+        }
+        return Set.copyOf(keys);
     }
 
     private String redactText(final String value) {
@@ -216,6 +236,7 @@ public final class DefaultChatRedactor implements ChatRedactor {
 
     private final class StatefulStreamRedactor implements ChatStreamRedactor {
         private String retained = "";
+        private String rawRequestId;
         private String requestId;
         private long nextSequence;
         private Map<String, String> lastMetadata = Map.of();
@@ -227,12 +248,13 @@ public final class DefaultChatRedactor implements ChatRedactor {
             if (chunk == null || terminated) {
                 throw new ChatRedactionException();
             }
-            final String safeRequestId = redactText(chunk.requestId());
             if (!initialized) {
-                requestId = safeRequestId;
+                rawRequestId = chunk.requestId();
+                requestId = redactText(rawRequestId);
                 nextSequence = chunk.sequence();
                 initialized = true;
-            } else if (!requestId.equals(safeRequestId)) {
+            } else if (!rawRequestId.equals(chunk.requestId())) {
+                clear();
                 throw new ChatRedactionException();
             }
             lastMetadata = redactMetadata(chunk.metadata());
@@ -240,6 +262,7 @@ public final class DefaultChatRedactor implements ChatRedactor {
             if (chunk.finishReason().isPresent()) {
                 terminated = true;
                 retained = "";
+                rawRequestId = null;
                 return List.of(new ChatChunk(requestId, nextSequence, redactText(combined),
                         chunk.finishReason(), chunk.usage(), lastMetadata));
             }
@@ -280,6 +303,11 @@ public final class DefaultChatRedactor implements ChatRedactor {
 
         private void clear() {
             retained = "";
+            rawRequestId = null;
+            requestId = null;
+            nextSequence = 0;
+            lastMetadata = Map.of();
+            initialized = false;
             terminated = true;
         }
     }

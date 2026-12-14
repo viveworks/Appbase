@@ -31,16 +31,20 @@ import com.viveworks.appbase.ai.RetryDirective;
 import com.viveworks.appbase.ai.TokenUsage;
 import org.junit.jupiter.api.Test;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DefaultChatRedactorTest {
@@ -119,6 +123,57 @@ class DefaultChatRedactorTest {
         assertFalse(safe.contains("eyJabcd.abcdefgh.ijklmnop"));
         assertFalse(safe.contains("4165550199"));
         assertFalse(safe.contains("secret-body"));
+    }
+
+    @Test
+    void test_AC3294_2_streamRequestIdentityUsesRawEqualityBeforeRedaction() {
+        final ChatStreamRedactor stream = REDACTOR.newStreamRedactor();
+        final List<ChatChunk> first = stream.redact(new ChatChunk("alice@example.com", 0,
+                "safe content ", Optional.empty(), Optional.empty(), Map.of()));
+
+        assertEquals(1, first.size());
+        assertEquals("[REDACTED_EMAIL]", first.get(0).requestId());
+        assertFalse(first.get(0).toString().contains("alice@example.com"));
+
+        final ChatRedactionException collision = assertThrows(ChatRedactionException.class,
+                () -> stream.redact(new ChatChunk("bob@example.com", 1, "more safe content ",
+                        Optional.empty(), Optional.empty(), Map.of())));
+        assertFalse(collision.toString().contains("alice@example.com"));
+        assertFalse(collision.toString().contains("bob@example.com"));
+        assertTrue(stream.complete().isEmpty());
+    }
+
+    @Test
+    void test_AC3294_1_metadataKeyAllowlistIsBoundedAndRejectsUnsafeKeys() {
+        final Set<String> atLimit = IntStream.range(0, DefaultChatRedactor.MAX_METADATA_KEYS)
+                .mapToObj(index -> "key-" + index)
+                .collect(Collectors.toSet());
+        final Set<String> tooMany = IntStream.range(0, DefaultChatRedactor.MAX_METADATA_KEYS + 1)
+                .mapToObj(index -> "key-" + index)
+                .collect(Collectors.toSet());
+
+        new DefaultChatRedactor(atLimit);
+        assertThrows(IllegalArgumentException.class, () -> new DefaultChatRedactor(tooMany));
+        for (String unsafe : List.of("", "bad/key", "alice@example.com", "authorization", "api-key",
+                "customer-token-count", "request-id", "content", "a".repeat(65)))
+        {
+            assertThrows(IllegalArgumentException.class,
+                    () -> new DefaultChatRedactor(Set.of(unsafe)));
+        }
+    }
+
+    @Test
+    void test_AC3294_1_metadataValuesAreRedactedAndConfigurationMutationCannotExpandKeys() {
+        final Set<String> mutableKeys = new HashSet<>(Set.of("safe-note"));
+        final DefaultChatRedactor redactor = new DefaultChatRedactor(mutableKeys);
+        mutableKeys.add("later-key");
+        final ChatRequest request = new ChatRequest("request-1", "model-1",
+                List.of(new ChatMessage(ChatRole.USER, "safe", Map.of())),
+                Map.of("safe-note", PII, "later-key", PII));
+
+        final Map<String, String> safe = redactor.redactRequest(request).metadata();
+        assertEquals(Set.of("safe-note"), safe.keySet());
+        assertSelectiveRedaction(safe.get("safe-note"));
     }
 
     private static void assertSelectiveRedaction(final String safe) {

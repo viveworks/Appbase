@@ -43,6 +43,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
@@ -52,6 +53,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GovernedChatModelTest {
@@ -387,6 +389,46 @@ class GovernedChatModelTest {
     }
 
     @Test
+    void test_AC3294_3_secretLikeTelemetryDimensionsNeverReachGenericSink() {
+        final String secret = "sk-secret-never-emit";
+        final List<ChatTelemetryEvent> events = new ArrayList<>();
+        final ChatModel secretCapabilities = new ChatModel() {
+            @Override
+            public ChatModelCapabilities capabilities() {
+                return new ChatModelCapabilities(secret, secret,
+                        Set.of(ChatCapability.COMPLETION));
+            }
+
+            @Override
+            public Mono<ChatResponse> complete(final ChatRequest request) {
+                return Mono.just(response("safe response"));
+            }
+
+            @Override
+            public Flux<ChatChunk> stream(final ChatRequest request) {
+                return Flux.never();
+            }
+        };
+        final GovernedChatModel governed = new GovernedChatModel(secretCapabilities,
+                new DefaultChatRedactor(), events::add);
+
+        StepVerifier.create(governed.complete(REQUEST))
+                .expectNextCount(1)
+                .verifyComplete();
+
+        assertEquals(1, events.size());
+        assertEquals("other", events.get(0).provider());
+        assertEquals("other", events.get(0).model());
+        assertFalse(events.get(0).toString().contains(secret));
+        assertThrows(IllegalArgumentException.class, () -> new GovernedChatModel(
+                secretCapabilities, new DefaultChatRedactor(), events::add,
+                Set.of(secret), Set.of(secret)));
+        assertThrows(IllegalArgumentException.class, () -> new GovernedChatModel(
+                secretCapabilities, new DefaultChatRedactor(), events::add,
+                Set.of("other"), Set.of()));
+    }
+
+    @Test
     void test_AC3294_2_emptyAndTruncatedStreamsFailClosed() {
         final GovernedChatModel empty = new GovernedChatModel(
                 model(new AtomicReference<>(), Mono.never(), Flux.empty()),
@@ -403,6 +445,86 @@ class GovernedChatModelTest {
                 .assertNext(value -> assertEquals("visible ", value.content()))
                 .expectError(ChatRedactionException.class)
                 .verify();
+    }
+
+    @Test
+    void test_AC3294_3_streamStateIsDisposedOnceOnEveryTerminalPath() {
+        final AtomicInteger providerError = new AtomicInteger();
+        StepVerifier.create(disposalGoverned(Flux.concat(
+                        Flux.just(chunk(0, "alice@", false)),
+                        Flux.error(new IllegalStateException("provider"))),
+                        false, providerError).stream(REQUEST))
+                .expectError(ChatRedactionException.class)
+                .verify();
+        assertEquals(1, providerError.get());
+
+        final AtomicInteger redactorError = new AtomicInteger();
+        StepVerifier.create(disposalGoverned(Flux.just(chunk(0, "safe", true)),
+                        true, redactorError).stream(REQUEST))
+                .expectError(ChatRedactionException.class)
+                .verify();
+        assertEquals(1, redactorError.get());
+
+        final AtomicInteger truncated = new AtomicInteger();
+        StepVerifier.create(disposalGoverned(Flux.just(chunk(0, "alice@", false)),
+                        false, truncated).stream(REQUEST))
+                .expectError(ChatRedactionException.class)
+                .verify();
+        assertEquals(1, truncated.get());
+
+        final AtomicInteger normalTerminal = new AtomicInteger();
+        StepVerifier.create(disposalGoverned(Flux.just(chunk(0, "safe", true)),
+                        false, normalTerminal).stream(REQUEST))
+                .expectNextCount(1)
+                .verifyComplete();
+        assertEquals(1, normalTerminal.get());
+
+        final AtomicInteger downstreamCancellation = new AtomicInteger();
+        StepVerifier.create(disposalGoverned(Flux.concat(
+                        Flux.just(chunk(0, "alice@", false)), Flux.never()), false,
+                        downstreamCancellation).stream(REQUEST))
+                .thenCancel()
+                .verify();
+        assertEquals(1, downstreamCancellation.get());
+    }
+
+    @Test
+    void test_AC3294_2_streamRejectsChunkFromDifferentRequestBeforeRedaction() {
+        final AtomicBoolean redactorInvoked = new AtomicBoolean();
+        final ChatRedactor tracking = new ForwardingRedactor() {
+            @Override
+            public ChatStreamRedactor newStreamRedactor() {
+                final ChatStreamRedactor stream = super.newStreamRedactor();
+                return new ChatStreamRedactor() {
+                    @Override
+                    public List<ChatChunk> redact(final ChatChunk chunk) {
+                        redactorInvoked.set(true);
+                        return stream.redact(chunk);
+                    }
+
+                    @Override
+                    public List<ChatChunk> complete() {
+                        return stream.complete();
+                    }
+
+                    @Override
+                    public void cancel() {
+                        stream.cancel();
+                    }
+                };
+            }
+        };
+        final ChatChunk foreign = new ChatChunk("different-request", 0, "safe",
+                Optional.of(FinishReason.STOP), Optional.empty(), Map.of());
+        final GovernedChatModel governed = new GovernedChatModel(
+                model(new AtomicReference<>(), Mono.never(), Flux.just(foreign)),
+                tracking, ChatTelemetry.NOOP);
+
+        StepVerifier.create(governed.stream(REQUEST))
+                .expectError(ChatRedactionException.class)
+                .verify();
+
+        assertFalse(redactorInvoked.get());
     }
 
     @Test
@@ -640,6 +762,40 @@ class GovernedChatModelTest {
         for (String fragment : unsafeFragments) {
             assertFalse(content.contains(fragment), "unsafe fragment emission=" + content);
         }
+    }
+
+    private static GovernedChatModel disposalGoverned(final Flux<ChatChunk> chunks,
+                                                       final boolean failOnRedact,
+                                                       final AtomicInteger disposals)
+    {
+        final ChatRedactor tracking = new ForwardingRedactor() {
+            @Override
+            public ChatStreamRedactor newStreamRedactor() {
+                final ChatStreamRedactor stream = super.newStreamRedactor();
+                return new ChatStreamRedactor() {
+                    @Override
+                    public List<ChatChunk> redact(final ChatChunk chunk) {
+                        if (failOnRedact) {
+                            throw new IllegalStateException("redactor");
+                        }
+                        return stream.redact(chunk);
+                    }
+
+                    @Override
+                    public List<ChatChunk> complete() {
+                        return stream.complete();
+                    }
+
+                    @Override
+                    public void cancel() {
+                        disposals.incrementAndGet();
+                        stream.cancel();
+                    }
+                };
+            }
+        };
+        return new GovernedChatModel(model(new AtomicReference<>(), Mono.never(), chunks),
+                tracking, ChatTelemetry.NOOP);
     }
 
     private static class ForwardingRedactor implements ChatRedactor {
