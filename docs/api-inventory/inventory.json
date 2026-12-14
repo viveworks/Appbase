@@ -580,12 +580,12 @@
     "family": "client",
     "group_id": "com.viveworks.appbase",
     "id": "com.viveworks.appbase:appbase-client-cloud-storage-objectstore",
-    "limitations": "SPI contract (put/get/ranged-get/list/delete) and neutral fake only in this increment. Conditional/versioned put and cursor pagination are delivered here; multipart/cancellation, AWS/GCP/Azure leaves, cross-leaf conformance, and migration proof are authorized successor work tracked by navaneeth-mysore/Appbase#4085 (see this module's README). Release coordinate: `2.0.0`.",
+    "limitations": "SPI contract (put/get/ranged-get/list/delete) and neutral fake only in this increment -- conditional/versioned put, pagination, multipart upload, and the AWS/GCP/Azure leaf implementations are this task's own disclosed remaining scope (see this module's README). Release coordinate: `2.0.0`.",
     "module_group": "cloud",
     "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-storage-objectstore",
     "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-storage-objectstore",
     "packages": [
-      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.storage.objectstore", "public_members": 52, "public_type_count": 8, "public_types": ["Blob", "ByteRange", "InMemoryObjectStoreAccessor", "ListCursor", "ListPage", "ObjectStoreAccessor", "ObjectStoreException", "PutCondition"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 11, "undocumented_types": 0}
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.storage.objectstore", "public_members": 74, "public_type_count": 10, "public_types": ["Blob", "ByteRange", "InMemoryObjectStoreAccessor", "ListCursor", "ListPage", "MultipartPart", "MultipartUpload", "ObjectStoreAccessor", "ObjectStoreException", "PutCondition"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 11, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "supported-public",
