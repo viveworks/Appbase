@@ -121,23 +121,23 @@ class OpenAiSdkHttpStubTest {
     }
 
     private static String streamEvents() {
-        return """
-                data: {"id":"chatcmpl-test","object":"chat.completion.chunk","created":1,
-                "model":"gpt-test","choices":[{"index":0,"delta":{"content":"hello "},
-                "finish_reason":null}]}
-
-                data: {"id":"chatcmpl-test","object":"chat.completion.chunk","created":1,
-                "model":"gpt-test","choices":[{"index":0,"delta":{"content":"back"},
-                "finish_reason":null}]}
-
-                data: {"id":"chatcmpl-test","object":"chat.completion.chunk","created":1,
-                "model":"gpt-test","choices":[{"index":0,"delta":{},
-                "finish_reason":"stop"}],"usage":{"prompt_tokens":7,"completion_tokens":5,
-                "total_tokens":12}}
-
-                data: [DONE]
-
-                """;
+        return String.join("\n",
+                "data: {\"id\":\"chatcmpl-test\",\"object\":\"chat.completion.chunk\","
+                        + "\"created\":1,\"model\":\"gpt-test\",\"choices\":[{\"index\":0,"
+                        + "\"delta\":{\"content\":\"hello \"},\"finish_reason\":null}]}",
+                "",
+                "data: {\"id\":\"chatcmpl-test\",\"object\":\"chat.completion.chunk\","
+                        + "\"created\":1,\"model\":\"gpt-test\",\"choices\":[{\"index\":0,"
+                        + "\"delta\":{\"content\":\"back\"},\"finish_reason\":null}]}",
+                "",
+                "data: {\"id\":\"chatcmpl-test\",\"object\":\"chat.completion.chunk\","
+                        + "\"created\":1,\"model\":\"gpt-test\",\"choices\":[{\"index\":0,"
+                        + "\"delta\":{},\"finish_reason\":\"stop\"}],\"usage\":{"
+                        + "\"prompt_tokens\":7,\"completion_tokens\":5,\"total_tokens\":12}}",
+                "",
+                "data: [DONE]",
+                "",
+                "");
     }
 
     private static String errorJson() {
