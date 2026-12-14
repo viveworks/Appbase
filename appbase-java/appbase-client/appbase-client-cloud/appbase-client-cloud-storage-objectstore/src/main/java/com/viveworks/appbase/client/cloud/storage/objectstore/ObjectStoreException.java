@@ -100,4 +100,22 @@ public class ObjectStoreException extends CloudClientException {
     public static ObjectStoreException multipartRejected(final String op) {
         return new ObjectStoreException("Object store operation '" + op + "': multipart upload rejected");
     }
+
+    /**
+     * A provider operation failed. The provider's message is deliberately not copied into this
+     * exception's own message; the cause remains attached under the documented cloud-exception
+     * cause-chain policy.
+     *
+     * @param op operation name
+     * @param key object key
+     * @param cause originating provider failure
+     * @return a sanitized {@link ObjectStoreException}
+     */
+    public static ObjectStoreException operationFailed(
+            final String op, final String key, final Throwable cause)
+    {
+        return new ObjectStoreException(
+                "Object store operation '" + op + "' failed for key: " + key,
+                cause);
+    }
 }
