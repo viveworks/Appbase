@@ -309,7 +309,7 @@ public final class OpenAiChatModel implements ChatModel {
     private Optional<RetryDirective> retryAfter(final String raw) {
         try {
             final Duration delay = Duration.ofSeconds(Long.parseLong(raw.trim()));
-            if (delay.compareTo(RetryDirective.MAX_DELAY) <= 0) {
+            if (!delay.isNegative() && delay.compareTo(RetryDirective.MAX_DELAY) <= 0) {
                 return Optional.of(RetryDirective.retryableAfter(delay));
             }
         } catch (NumberFormatException ignored) {

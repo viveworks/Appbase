@@ -94,6 +94,11 @@ class OpenAiChatModelTest {
         }
 
         @Override
+        public ChatModel negativeRetryAfter() {
+            return failed(serviceFailure(429, "-1"));
+        }
+
+        @Override
         public ChatModel timeout() {
             return failed(new TimeoutException("secret provider timeout detail"));
         }

@@ -578,9 +578,21 @@
                 <version>${openai-java.version}</version>
             </dependency>
             <dependency>
+                <groupId>com.openai</groupId>
+                <artifactId>openai-java-client-okhttp</artifactId>
+                <version>${openai-java.version}</version>
+                <scope>test</scope>
+            </dependency>
+            <dependency>
                 <groupId>com.anthropic</groupId>
                 <artifactId>anthropic-java-core</artifactId>
                 <version>${anthropic-java.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.anthropic</groupId>
+                <artifactId>anthropic-java-client-okhttp</artifactId>
+                <version>${anthropic-java.version}</version>
+                <scope>test</scope>
             </dependency>
             <!--
               reactor-netty 1.1.21 is the reactor-bom 2023.0.8 alignment for reactor-core 3.6.8.

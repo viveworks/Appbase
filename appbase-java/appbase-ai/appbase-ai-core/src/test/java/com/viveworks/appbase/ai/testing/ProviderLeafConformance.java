@@ -68,6 +68,8 @@ public final class ProviderLeafConformance {
                 false, null);
         verifyFailure(factory.throttled().complete(request), ChatErrorCode.THROTTLED, true,
                 Duration.ofSeconds(3));
+        verifyFailure(factory.negativeRetryAfter().complete(request), ChatErrorCode.THROTTLED,
+                true, null);
         verifyFailure(factory.timeout().complete(request), ChatErrorCode.TIMEOUT, true, null);
 
         final CancellationProbe completion = factory.cancellation();
@@ -124,6 +126,13 @@ public final class ProviderLeafConformance {
          * @return model receiving throttling with a three-second retry-after
          */
         ChatModel throttled();
+
+        /**
+         * Returns a model receiving throttling with invalid negative retry guidance.
+         *
+         * @return model receiving throttling with discarded negative retry guidance
+         */
+        ChatModel negativeRetryAfter();
 
         /**
          * Returns a model receiving a transport timeout.
