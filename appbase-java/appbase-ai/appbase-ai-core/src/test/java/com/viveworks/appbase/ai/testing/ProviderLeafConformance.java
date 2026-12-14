@@ -97,17 +97,46 @@ public final class ProviderLeafConformance {
 
     /** Supplies isolated provider-specific wire scenarios. */
     public interface ProbeFactory {
-        /** @return successful complete and stream model */
+        /**
+         * Returns a successful complete and stream model.
+         *
+         * @return successful complete and stream model
+         */
         ChatModel success();
-        /** @return model receiving malformed provider data */
+
+        /**
+         * Returns a model receiving malformed provider data.
+         *
+         * @return model receiving malformed provider data
+         */
         ChatModel malformed();
-        /** @return model receiving a provider authentication failure */
+
+        /**
+         * Returns a model receiving a provider authentication failure.
+         *
+         * @return model receiving a provider authentication failure
+         */
         ChatModel authentication();
-        /** @return model receiving throttling with a three-second retry-after */
+
+        /**
+         * Returns a model receiving throttling with a retry-after value.
+         *
+         * @return model receiving throttling with a three-second retry-after
+         */
         ChatModel throttled();
-        /** @return model receiving a transport timeout */
+
+        /**
+         * Returns a model receiving a transport timeout.
+         *
+         * @return model receiving a transport timeout
+         */
         ChatModel timeout();
-        /** @return cancellable complete and stream model */
+
+        /**
+         * Returns a cancellable complete and stream model.
+         *
+         * @return cancellable complete and stream model
+         */
         CancellationProbe cancellation();
     }
 
