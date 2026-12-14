@@ -84,15 +84,6 @@ class ObjectStoreAccessorCompatibilityTest {
         Assertions.assertTrue(second.getNextCursor().isEmpty());
     }
 
-    @Test
-    void unsupportedMultipartMethodsDoNotBreakTheLegacyImplementation() {
-        final LegacyAccessor legacy = new LegacyAccessor();
-
-        StepVerifier.create(legacy.beginMultipartUpload("begin", "key", PutCondition.always()))
-                .expectError(UnsupportedOperationException.class)
-                .verify(Duration.ofSeconds(5));
-    }
-
     private static List<String> keys(final ListPage page) {
         return page.getBlobs().stream().map(Blob::getKey).collect(Collectors.toList());
     }

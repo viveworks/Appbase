@@ -12,7 +12,6 @@ object-store leaf is a dependency/config change, never a caller-code change.
 | An inclusive byte range for a ranged `get` | `ByteRange` |
 | Conditional/versioned writes | `PutCondition` |
 | Cursor-based listing | `ListCursor`, `ListPage` |
-| Multipart upload handle and part receipt | `MultipartUpload`, `MultipartPart` |
 | The accessor contract every leaf implements | `ObjectStoreAccessor` |
 | Sanitized failure type | `ObjectStoreException` (extends `appbase-client-cloud-core`'s `CloudClientException`) |
 | The neutral fake every leaf's own test also runs against | `InMemoryObjectStoreAccessor` |
@@ -23,9 +22,9 @@ object-store leaf is a dependency/config change, never a caller-code change.
 - **Not a provider SDK dependency.** This module has zero AWS/GCP/Azure SDK classes on its
   classpath -- `appbase-client-cloud-aws-s3` (an existing module) and the GCS/Azure leaves this
   epic still owes depend on this module and on `appbase-client-cloud-core`, never the reverse.
-- **Not a provider leaf.** The neutral contract now covers conditional/versioned writes, cursor
-  pagination, and multipart begin/part/complete/abort. AWS/GCP/Azure adapters and their shared
-  provider conformance remain tracked by navaneeth-mysore/Appbase#4085.
+- **Not a provider leaf.** This authorized increment covers conditional/versioned writes and
+  cursor pagination. Multipart/cancellation, AWS/GCP/Azure adapters, shared provider conformance,
+  and migration proof remain named successor work tracked by navaneeth-mysore/Appbase#4085.
 - **Not a health checker.** `appbase-service-core`'s existing `S3HealthChecker` (and its GCS/Azure
   counterparts, once they exist) stay exactly where they are -- they already do active,
   provider-specific probes and depend on the relevant client module; this module, one layer
@@ -42,12 +41,6 @@ exactly. This is the same "reactive handle onto a blocking resource" pattern
 `AbstractReactiveAccessor.monoFromBlocking` already documents elsewhere in Appbase: obtaining the
 stream (resolving the range/condition, opening the connection) is the part made reactive; the
 `InputStream` itself, once obtained, is read synchronously like any other JDK stream.
-
-Multipart uploads are explicit sessions. Parts are numbered and streamed with bounded demand;
-the object is not visible until `completeMultipartUpload` atomically publishes a strictly ordered
-receipt list. Cancelling an in-flight part aborts the session, while `abortMultipartUpload` is
-idempotent for cleanup/retry paths. The write condition is re-evaluated at completion, preventing
-a long-running upload from overwriting a newer object after an etag changed.
 
 ```java
 ObjectStoreAccessor accessor = objectStoreClientFactory.createClient(credentialReference);
@@ -91,15 +84,14 @@ bean using this module's types plus `appbase-client-cloud-core`'s `CloudClientFa
 ## Tests
 
 - `BlobTest`, `ByteRangeTest` -- model-type validation and equality.
-- `PutConditionTest`, `ListCursorTest`, `ListPageTest`, `MultipartUploadTest`,
-  `MultipartPartTest` -- conditional, pagination, and multipart value contracts.
+- `PutConditionTest`, `ListCursorTest`, `ListPageTest` -- conditional and pagination value
+  contracts.
 - `ObjectStoreExceptionTest` -- hierarchy and message-content checks.
 - `ObjectStoreAccessorContractTest` -- the shared behavioral suite (round-trip, ranged read,
-  conditional write, paginated list, multipart completion/abort/cancellation/backpressure,
-  concurrent conditional-write races, idempotent delete, missing-key failure, and overwrite).
+  conditional write, paginated list, concurrent conditional-write races, idempotent delete,
+  missing-key failure, and overwrite).
 - `ObjectStoreAccessorCompatibilityTest` -- compile-time control proving a legacy implementor
-  remains source-compatible, plus the conditional-put, pagination, and multipart compatibility
-  adapters.
+  remains source-compatible, plus the conditional-put and pagination compatibility adapters.
 - `InMemoryObjectStoreAccessorTest` -- extends the contract suite, plus state-isolation and
   out-of-range checks specific to the fake.
 

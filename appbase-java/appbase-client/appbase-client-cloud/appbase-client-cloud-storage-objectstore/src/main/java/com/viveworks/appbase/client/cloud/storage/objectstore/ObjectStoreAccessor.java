@@ -44,9 +44,7 @@ import java.util.stream.Collectors;
  * obtained, same as any other JDK stream, but obtaining it (opening the connection, resolving
  * ranges/conditions) is the part this SPI makes reactive.
  *
- * <p>Conditional/versioned put, cursor pagination, and multipart begin/part/complete/abort are
- * provider-neutral contracts. Multipart content stays invisible until atomic completion;
- * cancelling a part subscription aborts its upload so provider-side parts are not orphaned.
+ * <p>Conditional/versioned put and cursor pagination are provider-neutral contracts.
  *
  * <p>Every {@code op} argument below is held to
  * {@link com.viveworks.appbase.client.cloud.core.SafeIdentifiers#SAFE_IDENTIFIER} (round-3
@@ -74,9 +72,6 @@ public interface ObjectStoreAccessor {
      * letting leaves silently diverge on how large a page can get.
      */
     int MAX_PAGE_SIZE = 1000;
-
-    /** Provider-neutral upper bound shared by S3, GCS, and Azure multipart leaves. */
-    int MAX_MULTIPART_PARTS = 10000;
 
     /**
      * Streams {@code content} to {@code key}, overwriting whatever was there, unconditionally
@@ -204,69 +199,6 @@ public interface ObjectStoreAccessor {
      * @return completes once the delete is durable
      */
     Mono<Void> delete(String op, String key);
-
-    /**
-     * Begins an upload whose object remains invisible until {@link #completeMultipartUpload}.
-     * The default preserves compatibility for legacy implementations and reports the capability
-     * as unsupported; multipart-capable implementations override all four multipart methods.
-     *
-     * @param op operation name
-     * @param key destination object key
-     * @param condition condition evaluated atomically when the upload completes
-     * @return the opaque upload handle
-     */
-    default Mono<MultipartUpload> beginMultipartUpload(
-            final String op, final String key, final PutCondition condition)
-    {
-        return Mono.error(new UnsupportedOperationException(
-                "This object-store implementation does not support multipart upload"));
-    }
-
-    /**
-     * Streams one numbered part. Cancelling the subscription aborts the whole upload.
-     *
-     * @param op operation name
-     * @param upload upload handle
-     * @param partNumber part number, 1 to {@link #MAX_MULTIPART_PARTS}
-     * @param content backpressure-aware part content
-     * @return the provider receipt required for completion
-     */
-    default Mono<MultipartPart> uploadPart(
-            final String op,
-            final MultipartUpload upload,
-            final int partNumber,
-            final Flux<ByteBuffer> content)
-    {
-        return Mono.error(new UnsupportedOperationException(
-                "This object-store implementation does not support multipart upload"));
-    }
-
-    /**
-     * Atomically publishes uploaded parts in strictly increasing part-number order.
-     *
-     * @param op operation name
-     * @param upload upload handle
-     * @param parts non-empty provider receipts in strictly increasing order
-     * @return completes once the assembled object is durable
-     */
-    default Mono<Void> completeMultipartUpload(
-            final String op, final MultipartUpload upload, final List<MultipartPart> parts)
-    {
-        return Mono.error(new UnsupportedOperationException(
-                "This object-store implementation does not support multipart upload"));
-    }
-
-    /**
-     * Idempotently aborts an upload and releases its uploaded parts.
-     *
-     * @param op operation name
-     * @param upload upload handle
-     * @return completes when the session is absent
-     */
-    default Mono<Void> abortMultipartUpload(final String op, final MultipartUpload upload) {
-        return Mono.error(new UnsupportedOperationException(
-                "This object-store implementation does not support multipart upload"));
-    }
 
     private static ListPage legacyPage(final List<Blob> remaining, final int pageSize) {
         final List<Blob> page = remaining.stream().limit(pageSize).collect(Collectors.toList());

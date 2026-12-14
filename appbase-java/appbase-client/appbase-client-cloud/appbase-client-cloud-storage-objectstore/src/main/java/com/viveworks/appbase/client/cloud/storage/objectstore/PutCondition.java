@@ -37,7 +37,7 @@ public final class PutCondition {
 
     /**
      * Maximum provider etag length accepted at the public boundary. This accommodates quoted,
-     * multipart, and provider-specific etags while preventing an unbounded caller value from
+     * future provider-specific etags while preventing an unbounded caller value from
      * becoming retained condition state.
      */
     public static final int MAX_ETAG_LENGTH = 1024;
