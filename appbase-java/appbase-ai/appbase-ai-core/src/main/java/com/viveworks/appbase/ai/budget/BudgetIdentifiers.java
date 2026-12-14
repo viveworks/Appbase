@@ -67,7 +67,7 @@ final class BudgetIdentifiers {
             throw new ChatValidationException(field + " must contain 1 to " +
                     MAX_IDENTIFIER_LENGTH + " non-blank characters");
         }
-        for (int index = 0; index < value.length(); ) {
+        for (int index = 0; index < value.length();) {
             final int codePoint = value.codePointAt(index);
             if (Character.isISOControl(codePoint) || Character.getType(codePoint) == Character.FORMAT) {
                 throw new ChatValidationException(field +
