@@ -20,6 +20,7 @@
 package com.viveworks.appbase.ai.budget;
 
 import com.viveworks.appbase.ai.ChatValidationException;
+import com.viveworks.appbase.ai.TokenUsage;
 import com.viveworks.appbase.ai.budget.testing.BudgetLedgerConformance;
 import org.junit.jupiter.api.Test;
 
@@ -86,5 +87,61 @@ class InMemoryBudgetLedgerTest {
     void availableUnitsRejectsNullScope() {
         final InMemoryBudgetLedger ledger = InMemoryBudgetLedger.withLimit(SCOPE, 100);
         assertThrows(ChatValidationException.class, () -> ledger.availableUnits(null));
+    }
+
+    @Test
+    void reconcileWithUsageTotalingLongMaxValueSaturatesChargedWithoutWrappingAvailability() {
+        final InMemoryBudgetLedger ledger = InMemoryBudgetLedger.withLimit(SCOPE, 100);
+        final BudgetReservation reservation = ledger.reserve(new BudgetKey(SCOPE, "req-1"), 10);
+
+        ledger.reconcile(reservation, new BudgetOutcome.Actual(new TokenUsage(Long.MAX_VALUE, 0)));
+
+        assertEquals(0, ledger.availableUnits(SCOPE),
+                "a single Long.MAX_VALUE usage report must saturate the charge, never wrap " +
+                        "around into a positive or misleadingly small availability");
+    }
+
+    @Test
+    void reconcileOfMultipleSimultaneousReservationsOverflowingChargedSaturatesAndRefusesFurtherReservation() {
+        final InMemoryBudgetLedger ledger = InMemoryBudgetLedger.withLimit(SCOPE, 1_000);
+        final BudgetReservation first = ledger.reserve(new BudgetKey(SCOPE, "req-1"), 100);
+        final BudgetReservation second = ledger.reserve(new BudgetKey(SCOPE, "req-2"), 100);
+
+        ledger.reconcile(first, new BudgetOutcome.Actual(new TokenUsage(Long.MAX_VALUE, 0)));
+        ledger.reconcile(second, new BudgetOutcome.Actual(new TokenUsage(Long.MAX_VALUE, 0)));
+
+        assertEquals(0, ledger.availableUnits(SCOPE),
+                "two simultaneously active reservations whose combined actual usage overflows " +
+                        "the internal accumulator must saturate as debt, not wrap into spare " +
+                        "budget");
+
+        final BudgetOverrunException overrun = assertThrows(BudgetOverrunException.class,
+                () -> ledger.reserve(new BudgetKey(SCOPE, "req-3"), 1));
+        assertEquals(0, overrun.availableUnits(),
+                "a reserve attempt made right after an overflow-prone reconciliation must still " +
+                        "be refused, never see reopened budget");
+    }
+
+    @Test
+    void reconcileActualUsageGreaterThanItsOwnEstimateChargesTheHigherAmount() {
+        final InMemoryBudgetLedger ledger = InMemoryBudgetLedger.withLimit(SCOPE, 100);
+        final BudgetReservation reservation = ledger.reserve(new BudgetKey(SCOPE, "req-1"), 10);
+
+        ledger.reconcile(reservation, new BudgetOutcome.Actual(new TokenUsage(30, 20)));
+
+        assertEquals(50, ledger.availableUnits(SCOPE),
+                "actual usage of 50, well above the 10-unit estimate, must be the amount charged");
+    }
+
+    @Test
+    void reconcileActualUsageGreaterThanScopeLimitClampsAvailableUnitsAtZeroNotNegative() {
+        final InMemoryBudgetLedger ledger = InMemoryBudgetLedger.withLimit(SCOPE, 20);
+        final BudgetReservation reservation = ledger.reserve(new BudgetKey(SCOPE, "req-1"), 10);
+
+        ledger.reconcile(reservation, new BudgetOutcome.Actual(new TokenUsage(30, 20)));
+
+        assertEquals(0, ledger.availableUnits(SCOPE),
+                "actual usage of 50 against a 20-unit limit must clamp the public availability " +
+                        "at zero, never report a negative amount");
     }
 }

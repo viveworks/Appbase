@@ -103,11 +103,11 @@ public final class InMemoryBudgetLedger implements BudgetLedger {
                 }
                 return existing.toReservation(key);
             }
-            final long available = scopeLedger.limit - scopeLedger.charged;
+            final long available = clampNonNegative(saturatingSubtract(scopeLedger.limit, scopeLedger.charged));
             if (estimatedUnits > available) {
                 throw new BudgetOverrunException(key, estimatedUnits, available);
             }
-            scopeLedger.charged += estimatedUnits;
+            scopeLedger.charged = saturatingAdd(scopeLedger.charged, estimatedUnits);
             final Entry entry = new Entry(UUID.randomUUID().toString(), estimatedUnits, 1L,
                     EntryState.ACTIVE);
             entries.put(key, entry);
@@ -140,7 +140,8 @@ public final class InMemoryBudgetLedger implements BudgetLedger {
                 throw new StaleBudgetVersionException(key);
             }
             final long chargedUnits = outcome.chargedUnits(current.estimatedUnits);
-            scopeLedger.charged += chargedUnits - current.estimatedUnits;
+            final long delta = saturatingSubtract(chargedUnits, current.estimatedUnits);
+            scopeLedger.charged = saturatingAdd(scopeLedger.charged, delta);
             current.version = current.version + 1;
             current.state = EntryState.RECONCILED;
         } finally {
@@ -159,10 +160,58 @@ public final class InMemoryBudgetLedger implements BudgetLedger {
         }
         scopeLedger.lock.lock();
         try {
-            return scopeLedger.limit - scopeLedger.charged;
+            return clampNonNegative(saturatingSubtract(scopeLedger.limit, scopeLedger.charged));
         } finally {
             scopeLedger.lock.unlock();
         }
+    }
+
+    /**
+     * Adds {@code delta} to {@code base}, saturating at {@link Long#MAX_VALUE} or {@link
+     * Long#MIN_VALUE} instead of wrapping around on overflow. A saturated result still
+     * represents, conservatively, "at least this much" -- never a smaller or sign-flipped amount
+     * that could look like spare or negative budget.
+     *
+     * @param base running total to add to
+     * @param delta amount to add, positive or negative
+     * @return the saturated sum
+     */
+    private static long saturatingAdd(final long base, final long delta) {
+        try {
+            return Math.addExact(base, delta);
+        } catch (final ArithmeticException overflow) {
+            return delta > 0 ? Long.MAX_VALUE : Long.MIN_VALUE;
+        }
+    }
+
+    /**
+     * Subtracts {@code subtrahend} from {@code minuend}, saturating at {@link Long#MAX_VALUE} or
+     * {@link Long#MIN_VALUE} instead of wrapping around on overflow.
+     *
+     * @param minuend value subtracted from
+     * @param subtrahend value subtracted
+     * @return the saturated difference
+     */
+    private static long saturatingSubtract(final long minuend, final long subtrahend) {
+        try {
+            return Math.subtractExact(minuend, subtrahend);
+        } catch (final ArithmeticException overflow) {
+            return minuend > subtrahend ? Long.MAX_VALUE : Long.MIN_VALUE;
+        }
+    }
+
+    /**
+     * Clamps a possibly-negative internal quantity to the non-negative range this ledger's public
+     * contract promises for {@link #availableUnits} and for the available-units refusal detail on
+     * {@link BudgetOverrunException}. The ledger's own internal {@code charged} bookkeeping may
+     * still legitimately exceed a scope's limit (real usage can exceed its estimate, or the limit
+     * itself); only the public surface is clamped at zero.
+     *
+     * @param value internal quantity that may be negative
+     * @return {@code value}, or zero if {@code value} is negative
+     */
+    private static long clampNonNegative(final long value) {
+        return Math.max(0L, value);
     }
 
     private enum EntryState {
