@@ -12,7 +12,7 @@ License at http://www.apache.org/licenses/LICENSE-2.0
 THIRD-PARTY DEPENDENCIES
 ================================================================================
 
-This product redistributes the 475 third-party works listed below, on a compile or
+This product redistributes the 494 third-party works listed below, on a compile or
 runtime path. Test- and provided-scope dependencies are excluded: they are not
 redistributed, so Apache-2.0 section 4(d) attribution does not attach to them.
 
@@ -248,6 +248,10 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       The MIT License (MIT)
   * ClassMate (com.fasterxml:classmate:1.5.1)
       Apache License, Version 2.0
+  * ClassMate (com.fasterxml:classmate:1.7.0)
+      Apache License, Version 2.0
+  * Claude API (com.anthropic:anthropic-java-core:3.17.0)
+      Apache-2.0
   * Cloud Storage JSON API v1-rev20240319-2.0.0 (com.google.apis:google-api-services-storage:v1-rev20240319-2.0.0)
       The Apache Software License, Version 2.0
   * Commons CLI (commons-cli:commons-cli:1.2)
@@ -488,6 +492,8 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       The Apache Software License, Version 2.0
   * Jackson-dataformat-YAML (com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.22.1)
       The Apache Software License, Version 2.0
+  * jackson-module-kotlin (com.fasterxml.jackson.module:jackson-module-kotlin:2.22.1)
+      The Apache Software License, Version 2.0
   * Jackson-module-parameter-names (com.fasterxml.jackson.module:jackson-module-parameter-names:2.22.1)
       The Apache Software License, Version 2.0
   * jackson-module-scala (com.fasterxml.jackson.module:jackson-module-scala_2.12:2.22.1)
@@ -534,6 +540,12 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       The Apache Software License, Version 2.0
   * jasync-sql (com.github.jasync-sql:jasync-postgresql:1.2.3)
       The Apache Software License, Version 2.0
+  * Java JSON Schema Generator (com.github.victools:jsonschema-generator:4.38.0)
+      The Apache License, Version 2.0
+  * Java JSON Schema Generator Module – jackson (com.github.victools:jsonschema-module-jackson:4.38.0)
+      The Apache License, Version 2.0
+  * Java JSON Schema Generator Module – swagger (2.x) (com.github.victools:jsonschema-module-swagger-2:4.38.0)
+      The Apache License, Version 2.0
   * Java Native Access (net.java.dev.jna:jna:4.2.1)
       ASL, version 2 or LGPL, version 2.1
   * Java Native Access Platform (net.java.dev.jna:jna-platform:4.2.1)
@@ -668,13 +680,29 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       Apache 2.0 License
   * Kotlin Reflect (org.jetbrains.kotlin:kotlin-reflect:1.4.20)
       The Apache License, Version 2.0
+  * Kotlin Reflect (org.jetbrains.kotlin:kotlin-reflect:1.9.0)
+      The Apache License, Version 2.0
+  * Kotlin Reflect (org.jetbrains.kotlin:kotlin-reflect:2.4.21)
+      Apache-2.0
   * Kotlin Stdlib (org.jetbrains.kotlin:kotlin-stdlib:1.4.20)
       The Apache License, Version 2.0
+  * Kotlin Stdlib (org.jetbrains.kotlin:kotlin-stdlib:1.9.0)
+      The Apache License, Version 2.0
+  * Kotlin Stdlib (org.jetbrains.kotlin:kotlin-stdlib:2.4.21)
+      Apache-2.0
   * Kotlin Stdlib Common (org.jetbrains.kotlin:kotlin-stdlib-common:1.4.20)
       The Apache License, Version 2.0
+  * Kotlin Stdlib Common (org.jetbrains.kotlin:kotlin-stdlib-common:1.9.0)
+      The Apache License, Version 2.0
+  * Kotlin Stdlib Common (org.jetbrains.kotlin:kotlin-stdlib-common:2.4.21)
+      Apache-2.0
   * Kotlin Stdlib Jdk7 (org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.4.20)
       The Apache License, Version 2.0
+  * Kotlin Stdlib Jdk7 (org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.0)
+      The Apache License, Version 2.0
   * Kotlin Stdlib Jdk8 (org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.4.20)
+      The Apache License, Version 2.0
+  * Kotlin Stdlib Jdk8 (org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.0)
       The Apache License, Version 2.0
   * kotlin-logging (io.github.microutils:kotlin-logging:1.7.6)
       The Apache Software License, Version 2.0
@@ -788,6 +816,10 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       The Apache Software License, Version 2.0
   * Okio (com.squareup.okio:okio:2.8.0)
       The Apache Software License, Version 2.0
+  * OpenAI API (com.openai:openai-java-core:5.2.0)
+      Apache-2.0
+  * OpenAI API (com.openai:openai-java-runtime:5.2.0)
+      Apache-2.0
   * OpenCensus (io.opencensus:opencensus-api:0.31.1)
       The Apache License, Version 2.0
   * OpenCensus (io.opencensus:opencensus-contrib-grpc-util:0.31.1)
@@ -804,6 +836,10 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       Corresponding source (embedded): META-INF/lgpl/sources/affinity-3.0.6-sources.jar
       Upstream provenance:
       https://repo1.maven.org/maven2/net/openhft/affinity/3.0.6/affinity-3.0.6-sources.jar
+  * OpenTelemetry Java (io.opentelemetry:opentelemetry-api:1.62.0)
+      The Apache License, Version 2.0
+  * OpenTelemetry Java (io.opentelemetry:opentelemetry-context:1.62.0)
+      The Apache License, Version 2.0
   * OpenTracing API (io.opentracing:opentracing-api:0.33.0)
       The Apache Software License, Version 2.0
   * OpenTracing-noop (io.opentracing:opentracing-noop:0.33.0)
@@ -965,6 +1001,8 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       Corresponding source (embedded): META-INF/lgpl/sources/spotbugs-annotations-4.10.3-sources.jar
       Upstream provenance:
       https://repo1.maven.org/maven2/com/github/spotbugs/spotbugs-annotations/4.10.3/spotbugs-annotations-4.10.3-sources.jar
+  * standardwebhooks (com.standardwebhooks:standardwebhooks:1.2.0)
+      The MIT License
   * stream-lib (com.clearspring.analytics:stream:2.9.6)
       Apache License, Version 2.0
   * stringprep (com.ongres.stringprep:stringprep:1.1)
