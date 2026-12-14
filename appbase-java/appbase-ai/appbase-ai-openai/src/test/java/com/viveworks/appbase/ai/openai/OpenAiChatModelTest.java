@@ -145,7 +145,8 @@ class OpenAiChatModelTest {
         when(choice.messageOrThrow()).thenReturn(message);
         when(message.content()).thenReturn(Optional.of("hello back"));
         when(choice.finishReasonOrThrow()).thenReturn(ChatCompletion.Choice.FinishReason.STOP);
-        when(completion.usageOrThrow()).thenReturn(usage());
+        final CompletionUsage usage = usage();
+        when(completion.usageOrThrow()).thenReturn(usage);
         return completion;
     }
 
@@ -174,7 +175,8 @@ class OpenAiChatModelTest {
         when(delta.content()).thenReturn(Optional.empty());
         when(choice.finishReason()).thenReturn(
                 Optional.of(ChatCompletionChunk.Choice.FinishReason.STOP));
-        when(chunk.usage()).thenReturn(Optional.of(usage()));
+        final CompletionUsage usage = usage();
+        when(chunk.usage()).thenReturn(Optional.of(usage));
         return chunk;
     }
 
