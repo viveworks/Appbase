@@ -22,37 +22,41 @@ package com.viveworks.appbase.client.cloud.storage.objectstore;
 import java.util.Objects;
 
 /**
- * Provider receipt for one successfully uploaded multipart part.
+ * Provider-neutral receipt for one successfully uploaded multipart part. The opaque completion
+ * token is an S3 part etag, an Azure block id, or a GCS resumable-upload committed-offset token;
+ * callers preserve it without interpreting provider-specific contents.
  *
  * @author Navaneeth Mysore G
  * @since 2.0.0
  */
 public final class MultipartPart {
 
-    /** Maximum provider part-etag length retained by the neutral contract. */
-    public static final int MAX_ETAG_LENGTH = 2048;
+    /** Maximum opaque provider completion-token length retained by the neutral contract. */
+    public static final int MAX_COMPLETION_TOKEN_LENGTH = 2048;
 
-    private final String etag;
+    private final String completionToken;
     private final int partNumber;
 
     /**
      * Creates a provider part receipt.
      *
      * @param partNumber part number, 1 to {@link ObjectStoreAccessor#MAX_MULTIPART_PARTS}
-     * @param etag opaque provider etag
+     * @param completionToken opaque provider completion coordinate: etag, block id, or offset token
      * @throws IllegalArgumentException when either argument is outside its supported bounds
      */
-    public MultipartPart(final int partNumber, final String etag) {
+    public MultipartPart(final int partNumber, final String completionToken) {
         if (partNumber < 1 || partNumber > ObjectStoreAccessor.MAX_MULTIPART_PARTS) {
             throw new IllegalArgumentException("partNumber is outside the supported range");
         }
-        if (etag == null || etag.isBlank() || etag.length() > MAX_ETAG_LENGTH ||
-                containsUnsafeCharacter(etag))
+        if (completionToken == null || completionToken.isBlank() ||
+                completionToken.length() > MAX_COMPLETION_TOKEN_LENGTH ||
+                containsUnsafeCharacter(completionToken))
         {
-            throw new IllegalArgumentException("etag must be non-blank, bounded, and contain no controls");
+            throw new IllegalArgumentException(
+                    "completionToken must be non-blank, bounded, and contain no controls");
         }
         this.partNumber = partNumber;
-        this.etag = etag;
+        this.completionToken = completionToken;
     }
 
     /**
@@ -65,12 +69,12 @@ public final class MultipartPart {
     }
 
     /**
-     * Returns the provider etag needed to complete the upload.
+     * Returns the opaque provider coordinate needed to complete the upload.
      *
-     * @return the opaque provider etag required for completion
+     * @return the opaque provider completion token
      */
-    public String getEtag() {
-        return etag;
+    public String getCompletionToken() {
+        return completionToken;
     }
 
     @Override
@@ -82,17 +86,17 @@ public final class MultipartPart {
             return false;
         }
         final MultipartPart that = (MultipartPart) o;
-        return partNumber == that.partNumber && etag.equals(that.etag);
+        return partNumber == that.partNumber && completionToken.equals(that.completionToken);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(partNumber, etag);
+        return Objects.hash(partNumber, completionToken);
     }
 
     @Override
     public String toString() {
-        return "MultipartPart{partNumber=" + partNumber + ", etag='[REDACTED]'}";
+        return "MultipartPart{partNumber=" + partNumber + ", completionToken='[REDACTED]'}";
     }
 
     private static boolean containsUnsafeCharacter(final String value) {

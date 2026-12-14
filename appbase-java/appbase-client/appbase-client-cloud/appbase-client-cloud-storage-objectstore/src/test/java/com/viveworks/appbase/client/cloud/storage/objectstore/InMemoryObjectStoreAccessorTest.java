@@ -21,11 +21,15 @@ package com.viveworks.appbase.client.cloud.storage.objectstore;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
+import reactor.test.StepVerifier;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Runs the shared {@link ObjectStoreAccessorContractTest} against {@link
@@ -61,5 +65,74 @@ class InMemoryObjectStoreAccessorTest extends ObjectStoreAccessorContractTest {
 
         Assertions.assertThrows(ObjectStoreException.class,
                 () -> accessor.get("get", "k", ByteRange.from(100)).block(Duration.ofSeconds(5)));
+    }
+
+    @Test
+    void multipartSessionCapacityIsFiniteAndExpiredSessionsAreReclaimed() {
+        final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-12-14T00:00:00Z"));
+        final InMemoryObjectStoreAccessor accessor =
+                new InMemoryObjectStoreAccessor(now::get, Duration.ofSeconds(10), 1, 1, 4, 6);
+        accessor.beginMultipartUpload("begin", "first", PutCondition.always()).block(Duration.ofSeconds(5));
+
+        StepVerifier.create(accessor.beginMultipartUpload("begin", "second", PutCondition.always()))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+
+        now.set(now.get().plusSeconds(10));
+        StepVerifier.create(accessor.beginMultipartUpload("begin", "second", PutCondition.always()))
+                .expectNextCount(1)
+                .verifyComplete();
+    }
+
+    @Test
+    void multipartPartAndSessionByteBoundsFailClosedAndAbortTheSession() {
+        final InMemoryObjectStoreAccessor accessor = new InMemoryObjectStoreAccessor(
+                Instant::now, Duration.ofMinutes(1), 2, 1, 4, 6);
+        final MultipartUpload oversizedPart = accessor.beginMultipartUpload(
+                "begin", "oversized-part", PutCondition.always()).block(Duration.ofSeconds(5));
+
+        StepVerifier.create(accessor.uploadPart(
+                        "part", oversizedPart, 1, Flux.just(ByteBuffer.wrap(new byte[5]))))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+        StepVerifier.create(accessor.uploadPart(
+                        "part", oversizedPart, 1, Flux.just(ByteBuffer.wrap(new byte[1]))))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+
+        final MultipartUpload oversizedSession = accessor.beginMultipartUpload(
+                "begin", "oversized-session", PutCondition.always()).block(Duration.ofSeconds(5));
+        accessor.uploadPart("part", oversizedSession, 1, Flux.just(ByteBuffer.wrap(new byte[4])))
+                .block(Duration.ofSeconds(5));
+        StepVerifier.create(accessor.uploadPart(
+                        "part", oversizedSession, 2, Flux.just(ByteBuffer.wrap(new byte[3]))))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+        StepVerifier.create(accessor.uploadPart(
+                        "part", oversizedSession, 2, Flux.just(ByteBuffer.wrap(new byte[1]))))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+    }
+
+    @Test
+    void multipartConcurrentBufferAdmissionIsFiniteAndReleasedOnCancellation() {
+        final InMemoryObjectStoreAccessor accessor = new InMemoryObjectStoreAccessor(
+                Instant::now, Duration.ofMinutes(1), 2, 1, 4, 6);
+        final MultipartUpload upload = accessor.beginMultipartUpload(
+                "begin", "concurrent-buffers", PutCondition.always()).block(Duration.ofSeconds(5));
+        final Disposable first = accessor.uploadPart("part", upload, 1, Flux.never()).subscribe();
+
+        StepVerifier.create(accessor.uploadPart(
+                        "part", upload, 2, Flux.just(ByteBuffer.wrap(new byte[1]))))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+
+        first.dispose();
+        final MultipartUpload next = accessor.beginMultipartUpload(
+                "begin", "released-buffer", PutCondition.always()).block(Duration.ofSeconds(5));
+        StepVerifier.create(accessor.uploadPart(
+                        "part", next, 1, Flux.just(ByteBuffer.wrap(new byte[1]))))
+                .expectNextCount(1)
+                .verifyComplete();
     }
 }

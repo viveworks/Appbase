@@ -92,13 +92,24 @@ public class ObjectStoreException extends CloudClientException {
 
     /**
      * A multipart handle or receipt set is unknown, stale, or inconsistent. The opaque upload
-     * identifier and provider etags are deliberately absent from the failure text.
+     * identifier and provider completion coordinates are deliberately absent from the failure text.
      *
      * @param op operation name
      * @return a new {@link ObjectStoreException}
      */
     public static ObjectStoreException multipartRejected(final String op) {
         return new ObjectStoreException("Object store operation '" + op + "': multipart upload rejected");
+    }
+
+    /**
+     * A finite multipart session, part, or retained-byte bound was reached. Bound values and
+     * opaque provider coordinates stay out of the failure text.
+     *
+     * @param op operation name
+     * @return a new {@link ObjectStoreException}
+     */
+    public static ObjectStoreException multipartLimitExceeded(final String op) {
+        return new ObjectStoreException("Object store operation '" + op + "': multipart resource limit exceeded");
     }
 
     /**
