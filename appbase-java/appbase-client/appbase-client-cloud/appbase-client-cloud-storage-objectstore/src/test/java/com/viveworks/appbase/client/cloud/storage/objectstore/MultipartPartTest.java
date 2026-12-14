@@ -30,11 +30,11 @@ class MultipartPartTest {
 
     @Test
     void test_AC4085_part_receipt_is_bounded_and_redacted() {
-        final MultipartPart part = new MultipartPart(1, "secret-provider-etag");
+        final MultipartPart part = new MultipartPart(1, "secret-provider-completion-token");
 
         Assertions.assertEquals(1, part.getPartNumber());
-        Assertions.assertEquals("secret-provider-etag", part.getEtag());
-        Assertions.assertFalse(part.toString().contains("secret-provider-etag"));
+        Assertions.assertEquals("secret-provider-completion-token", part.getCompletionToken());
+        Assertions.assertFalse(part.toString().contains("secret-provider-completion-token"));
         Assertions.assertThrows(IllegalArgumentException.class, () -> new MultipartPart(0, "etag"));
         Assertions.assertThrows(IllegalArgumentException.class,
                 () -> new MultipartPart(ObjectStoreAccessor.MAX_MULTIPART_PARTS + 1, "etag"));
@@ -43,6 +43,6 @@ class MultipartPartTest {
         Assertions.assertThrows(IllegalArgumentException.class,
                 () -> new MultipartPart(1, "unsafe" + (char) 0x202e));
         Assertions.assertThrows(IllegalArgumentException.class,
-                () -> new MultipartPart(1, "x".repeat(MultipartPart.MAX_ETAG_LENGTH + 1)));
+                () -> new MultipartPart(1, "x".repeat(MultipartPart.MAX_COMPLETION_TOKEN_LENGTH + 1)));
     }
 }

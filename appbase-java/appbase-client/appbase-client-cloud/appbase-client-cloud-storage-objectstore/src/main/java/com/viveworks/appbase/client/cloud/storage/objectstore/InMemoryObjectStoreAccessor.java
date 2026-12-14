@@ -23,6 +23,7 @@ import com.viveworks.appbase.client.cloud.core.SafeIdentifiers;
 import com.viveworks.appbase.core.util.AppbaseUtil;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.Sinks;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -30,7 +31,9 @@ import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
@@ -39,6 +42,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -51,8 +56,54 @@ import java.util.stream.Collectors;
  */
 public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
 
+    static final int DEFAULT_MAX_ACTIVE_MULTIPART_UPLOADS = 128;
+    static final Duration DEFAULT_MULTIPART_SESSION_TTL = Duration.ofMinutes(15);
+    static final Duration MULTIPART_CLEANUP_TIMEOUT = Duration.ofSeconds(5);
+
     private final Map<String, StoredObject> objects = new ConcurrentHashMap<>();
     private final Map<String, MultipartSession> multipartSessions = new ConcurrentHashMap<>();
+    private final AtomicInteger activePartBuffers = new AtomicInteger();
+    private final int maxActiveMultipartUploads;
+    private final int maxConcurrentPartBuffers;
+    private final int maxPartBytes;
+    private final int maxSessionBytes;
+    private final Duration multipartSessionTtl;
+    private final Supplier<Instant> now;
+
+    /** Creates the neutral fake with conservative, finite multipart resource bounds. */
+    public InMemoryObjectStoreAccessor() {
+        this(
+                Instant::now,
+                DEFAULT_MULTIPART_SESSION_TTL,
+                DEFAULT_MAX_ACTIVE_MULTIPART_UPLOADS,
+                MAX_CONCURRENT_MULTIPART_PART_UPLOADS,
+                MAX_MULTIPART_PART_BYTES,
+                MAX_MULTIPART_OBJECT_BYTES);
+    }
+
+    InMemoryObjectStoreAccessor(
+            final Supplier<Instant> now,
+            final Duration multipartSessionTtl,
+            final int maxActiveMultipartUploads,
+            final int maxConcurrentPartBuffers,
+            final int maxPartBytes,
+            final int maxSessionBytes)
+    {
+        this.now = AppbaseUtil.notNull(now, "now");
+        this.multipartSessionTtl = AppbaseUtil.notNull(multipartSessionTtl, "multipartSessionTtl");
+        if (multipartSessionTtl.isZero() || multipartSessionTtl.isNegative()) {
+            throw new IllegalArgumentException("multipartSessionTtl must be positive");
+        }
+        if (maxActiveMultipartUploads < 1 || maxConcurrentPartBuffers < 1 ||
+                maxPartBytes < 1 || maxSessionBytes < maxPartBytes)
+        {
+            throw new IllegalArgumentException("multipart resource bounds are invalid");
+        }
+        this.maxActiveMultipartUploads = maxActiveMultipartUploads;
+        this.maxConcurrentPartBuffers = maxConcurrentPartBuffers;
+        this.maxPartBytes = maxPartBytes;
+        this.maxSessionBytes = maxSessionBytes;
+    }
 
     @Override
     public Mono<Void> put(final String op, final String key, final Flux<ByteBuffer> content) {
@@ -198,7 +249,16 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
         AppbaseUtil.notNull(condition, "condition");
         return Mono.fromSupplier(() -> {
             final MultipartUpload upload = MultipartUpload.of(UUID.randomUUID().toString(), key);
-            multipartSessions.put(upload.getUploadId(), new MultipartSession(key, condition));
+            synchronized (multipartSessions) {
+                purgeExpiredSessions();
+                if (multipartSessions.size() >= maxActiveMultipartUploads) {
+                    throw ObjectStoreException.multipartLimitExceeded(op);
+                }
+                multipartSessions.put(
+                        upload.getUploadId(),
+                        new MultipartSession(
+                                key, condition, now.get().plus(multipartSessionTtl), maxSessionBytes));
+            }
             return upload;
         });
     }
@@ -216,15 +276,30 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
         final MultipartPart partShape = new MultipartPart(partNumber, "pending");
         return Mono.defer(() -> {
             final MultipartSession session = requireMultipartSession(op, upload);
+            acquirePartBuffer(op);
+            try {
+                session.beginPart(op);
+            } catch (final ObjectStoreException failure) {
+                activePartBuffers.decrementAndGet();
+                throw failure;
+            }
             return content
                     .limitRate(1)
-                    .collect(ByteArrayOutputStream::new, (out, buffer) -> {
-                        final byte[] bytes = new byte[buffer.remaining()];
-                        buffer.get(bytes);
-                        out.write(bytes, 0, bytes.length);
-                    })
-                    .map(out -> session.storePart(op, partShape.getPartNumber(), out.toByteArray()))
-                    .doOnCancel(() -> abortSession(upload, session));
+                    .takeUntilOther(session.abortSignal())
+                    .collect(
+                            () -> new BoundedPartBuffer(op, maxPartBytes),
+                            BoundedPartBuffer::append)
+                    .flatMap(buffer -> Mono.justOrEmpty(
+                            session.storePartIfActive(op, partShape.getPartNumber(), buffer)))
+                    .onErrorMap(
+                            error -> !(error instanceof ObjectStoreException),
+                            error -> ObjectStoreException.operationFailed(op, upload.getKey(), error))
+                    .doOnError(ignored -> session.abort())
+                    .doOnCancel(session::abort)
+                    .doFinally(ignored -> {
+                        finishPart(upload, session);
+                        activePartBuffers.decrementAndGet();
+                    });
         });
     }
 
@@ -264,21 +339,39 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
     public Mono<Void> abortMultipartUpload(final String op, final MultipartUpload upload) {
         SafeIdentifiers.require(op, "op");
         AppbaseUtil.notNull(upload, "upload");
-        return Mono.fromRunnable(() -> {
+        return Mono.defer(() -> {
             final MultipartSession session = multipartSessions.get(upload.getUploadId());
-            if (session != null) {
-                if (!session.getKey().equals(upload.getKey())) {
-                    throw ObjectStoreException.multipartRejected(op);
-                }
-                abortSession(upload, session);
+            if (session == null) {
+                return Mono.empty();
             }
+            if (!session.getKey().equals(upload.getKey())) {
+                return Mono.error(ObjectStoreException.multipartRejected(op));
+            }
+            return session.abort().doOnSuccess(ignored -> multipartSessions.remove(upload.getUploadId(), session));
         });
     }
 
-    private void abortSession(final MultipartUpload upload, final MultipartSession session) {
-        synchronized (session) {
-            session.abort();
+    @Override
+    public void close() {
+        Flux.fromIterable(List.copyOf(multipartSessions.values()))
+                .flatMap(MultipartSession::abort)
+                .then()
+                .block(MULTIPART_CLEANUP_TIMEOUT);
+        multipartSessions.clear();
+    }
+
+    private void finishPart(final MultipartUpload upload, final MultipartSession session) {
+        session.finishPart();
+        if (session.isTerminal()) {
             multipartSessions.remove(upload.getUploadId(), session);
+        }
+    }
+
+    private void acquirePartBuffer(final String op) {
+        final int active = activePartBuffers.incrementAndGet();
+        if (active > maxConcurrentPartBuffers) {
+            activePartBuffers.decrementAndGet();
+            throw ObjectStoreException.multipartLimitExceeded(op);
         }
     }
 
@@ -287,7 +380,25 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
         if (session == null || !session.getKey().equals(upload.getKey())) {
             throw ObjectStoreException.multipartRejected(op);
         }
+        if (session.isExpired(now.get())) {
+            session.abort();
+            if (session.isTerminal()) {
+                multipartSessions.remove(upload.getUploadId(), session);
+            }
+            throw ObjectStoreException.multipartRejected(op);
+        }
         return session;
+    }
+
+    private void purgeExpiredSessions() {
+        multipartSessions.forEach((uploadId, session) -> {
+            if (session.isExpired(now.get())) {
+                session.abort();
+                if (session.isTerminal()) {
+                    multipartSessions.remove(uploadId, session);
+                }
+            }
+        });
     }
 
     private static boolean conditionMatches(final PutCondition condition, final StoredObject existing) {
@@ -334,26 +445,58 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
 
     private static final class MultipartSession {
 
-        private final PutCondition condition;
-        private final String key;
-        private final Map<Integer, StoredPart> parts = new ConcurrentHashMap<>();
-        private boolean active = true;
+        private enum State { ACTIVE, ABORTING, TERMINAL, COMPLETED }
 
-        MultipartSession(final String key, final PutCondition condition) {
+        private final Sinks.One<Void> abortSignal = Sinks.one();
+        private final PutCondition condition;
+        private final Sinks.One<Void> drained = Sinks.one();
+        private final Instant expiresAt;
+        private final String key;
+        private final int maxSessionBytes;
+        private final Map<Integer, StoredPart> parts = new ConcurrentHashMap<>();
+        private int inFlight;
+        private long retainedBytes;
+        private State state = State.ACTIVE;
+
+        MultipartSession(
+                final String key,
+                final PutCondition condition,
+                final Instant expiresAt,
+                final int maxSessionBytes)
+        {
             this.key = key;
             this.condition = condition;
+            this.expiresAt = expiresAt;
+            this.maxSessionBytes = maxSessionBytes;
         }
 
-        synchronized MultipartPart storePart(final String op, final int partNumber, final byte[] content) {
+        synchronized void beginPart(final String op) {
             requireActive(op);
-            final String etag = etagOf(content);
-            parts.put(partNumber, new StoredPart(content, etag));
-            return new MultipartPart(partNumber, etag);
+            inFlight++;
+        }
+
+        synchronized Optional<MultipartPart> storePartIfActive(
+                final String op, final int partNumber, final BoundedPartBuffer content)
+        {
+            if (state != State.ACTIVE) {
+                return Optional.empty();
+            }
+            final String completionToken = content.completionToken();
+            final StoredPart replacement = new StoredPart(content.chunks(), content.length(), completionToken);
+            final StoredPart existing = parts.get(partNumber);
+            final long replacedBytes = existing == null ? 0L : existing.getLength();
+            final long candidateBytes = retainedBytes - replacedBytes + content.length();
+            if (candidateBytes > maxSessionBytes) {
+                throw ObjectStoreException.multipartLimitExceeded(op);
+            }
+            parts.put(partNumber, replacement);
+            retainedBytes = candidateBytes;
+            return Optional.of(new MultipartPart(partNumber, completionToken));
         }
 
         synchronized byte[] assemble(final String op, final List<MultipartPart> receipts) {
             requireActive(op);
-            if (receipts.isEmpty()) {
+            if (inFlight != 0 || receipts.isEmpty()) {
                 throw ObjectStoreException.multipartRejected(op);
             }
             final ByteArrayOutputStream assembled = new ByteArrayOutputStream();
@@ -363,29 +506,68 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
                     throw ObjectStoreException.multipartRejected(op);
                 }
                 final StoredPart stored = parts.get(receipt.getPartNumber());
-                if (stored == null || !stored.getEtag().equals(receipt.getEtag())) {
+                if (stored == null || !stored.getCompletionToken().equals(receipt.getCompletionToken())) {
                     throw ObjectStoreException.multipartRejected(op);
                 }
-                assembled.write(stored.getContent(), 0, stored.getContent().length);
+                stored.writeTo(assembled);
                 previousPartNumber = receipt.getPartNumber();
             }
             return assembled.toByteArray();
         }
 
-        synchronized void abort() {
-            active = false;
-            parts.clear();
+        synchronized Mono<Void> abort() {
+            if (state == State.COMPLETED || state == State.TERMINAL) {
+                return Mono.empty();
+            }
+            if (state == State.ACTIVE) {
+                state = State.ABORTING;
+                clearParts();
+                abortSignal.tryEmitEmpty();
+            }
+            if (inFlight == 0) {
+                state = State.TERMINAL;
+                drained.tryEmitEmpty();
+                return Mono.empty();
+            }
+            return drained.asMono();
         }
 
         synchronized void finish() {
-            active = false;
-            parts.clear();
+            state = State.COMPLETED;
+            clearParts();
+        }
+
+        synchronized void finishPart() {
+            if (inFlight > 0) {
+                inFlight--;
+            }
+            if (state == State.ABORTING && inFlight == 0) {
+                state = State.TERMINAL;
+                drained.tryEmitEmpty();
+            }
+        }
+
+        Mono<Void> abortSignal() {
+            return abortSignal.asMono();
+        }
+
+        synchronized boolean isExpired(final Instant instant) {
+            return !instant.isBefore(expiresAt);
+        }
+
+        synchronized boolean isTerminal() {
+            return state == State.TERMINAL || state == State.COMPLETED;
         }
 
         private void requireActive(final String op) {
-            if (!active) {
+            if (state != State.ACTIVE) {
                 throw ObjectStoreException.multipartRejected(op);
             }
+        }
+
+        private void clearParts() {
+            parts.clear();
+            retainedBytes = 0L;
         }
 
         PutCondition getCondition() {
@@ -399,20 +581,68 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
 
     private static final class StoredPart {
 
-        private final byte[] content;
-        private final String etag;
+        private final List<byte[]> chunks;
+        private final String completionToken;
+        private final long length;
 
-        StoredPart(final byte[] content, final String etag) {
-            this.content = content;
-            this.etag = etag;
+        StoredPart(final List<byte[]> chunks, final long length, final String completionToken) {
+            this.chunks = chunks;
+            this.length = length;
+            this.completionToken = completionToken;
         }
 
-        byte[] getContent() {
-            return content;
+        long getLength() {
+            return length;
         }
 
-        String getEtag() {
-            return etag;
+        String getCompletionToken() {
+            return completionToken;
+        }
+
+        void writeTo(final ByteArrayOutputStream target) {
+            chunks.forEach(chunk -> target.write(chunk, 0, chunk.length));
+        }
+    }
+
+    private static final class BoundedPartBuffer {
+
+        private final List<byte[]> chunks = new ArrayList<>();
+        private final int maxBytes;
+        private final String op;
+        private long length;
+
+        BoundedPartBuffer(final String op, final int maxBytes) {
+            this.op = op;
+            this.maxBytes = maxBytes;
+        }
+
+        void append(final ByteBuffer buffer) {
+            final int chunkLength = buffer.remaining();
+            if (length + chunkLength > maxBytes) {
+                throw ObjectStoreException.multipartLimitExceeded(op);
+            }
+            final byte[] chunk = new byte[chunkLength];
+            buffer.get(chunk);
+            chunks.add(chunk);
+            length += chunkLength;
+        }
+
+        List<byte[]> chunks() {
+            return List.copyOf(chunks);
+        }
+
+        long length() {
+            return length;
+        }
+
+        String completionToken() {
+            try {
+                final MessageDigest digest = MessageDigest.getInstance("SHA-256");
+                chunks.forEach(digest::update);
+                return HexFormat.of().formatHex(digest.digest());
+            } catch (final NoSuchAlgorithmException noSuchAlgorithm) {
+                throw new IllegalStateException("SHA-256 must always be available", noSuchAlgorithm);
+            }
         }
     }
 }
