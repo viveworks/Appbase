@@ -595,6 +595,34 @@
       "docs_destination": "dartdoc (internal work item 1406)",
       "evidence": "publish_to: none (appbase-config-wizard/frontend/pubspec.yaml); built into and shipped only inside the appbase-config-wizard jar."
     },
+    "com.viveworks.appbase:appbase-client-cloud-core": {
+      "family": "client",
+      "support": "supported-public",
+      "evidence": "navaneeth-mysore/Appbase#3359 (Shared Cloud Client, Credential, Error, and Test Conventions) -- RA-approved Spec+Plan #3082, architecture doc docs/planning/2.0.0/architecture/02-cloud.md §2.1",
+      "entry_points": [
+        "`CloudCredentialReference`, `CloudCredential`, `CloudCredentialResolver`",
+        "`CloudClientFactory`, `NeutralCloudClientFactory`",
+        "`CloudIdentityPrecedence`, `CloudCredentialReferenceResolver`",
+        "`CloudRetryClassifier`, `DefaultCloudRetryClassifier`, `CloudRetrySpecs`",
+        "`CloudClientException`, `CloudClientNames`"
+      ],
+      "backend": "None -- provider-neutral; a leaf's own backend (an SDK client, a config source) is supplied by whatever CloudClientFactory a deployment wires in, never by this module.",
+      "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+      "limitations": "Shared conventions only -- no provider leaf ships in this task; AWS/GCP/Azure leaves land under P02-E01-T02 and later tasks of this epic. Release coordinate: `2.0.0`."
+    },
+    "com.viveworks.appbase:appbase-client-cloud-storage-objectstore": {
+      "family": "client",
+      "support": "supported-public",
+      "evidence": "navaneeth-mysore/Appbase#3361 (Object-store SPI and S3, GCS, and Blob Leaves) -- RA-approved Spec+Plan #3082, architecture doc docs/planning/2.0.0/architecture/02-cloud.md §2.1",
+      "entry_points": [
+        "`ObjectStoreAccessor`, `Blob`, `ByteRange`",
+        "`ObjectStoreException`",
+        "`InMemoryObjectStoreAccessor`, `ObjectStoreAccessorContractTest`"
+      ],
+      "backend": "None in this module -- the neutral fake is in-memory only; a real backend (S3/GCS/Azure Blob) is supplied by the provider-specific leaf this task still owes.",
+      "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+      "limitations": "SPI contract (put/get/ranged-get/list/delete) and neutral fake only in this increment -- conditional/versioned put, pagination, multipart upload, and the AWS/GCP/Azure leaf implementations are this task's own disclosed remaining scope (see this module's README). Release coordinate: `2.0.0`."
+    },
     "com.viveworks.appbase:appbase-ai": {
       "family": "build",
       "support": "internal-implementation",

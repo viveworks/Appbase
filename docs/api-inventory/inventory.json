@@ -5,14 +5,14 @@
   "package_classification": {
     "explicit": 14,
     "package_rule": "owner-approved rule-based default recorded on 2026-09-27",
-    "rule": 267
+    "rule": 275
   },
   "schema": 1,
   "summary": {
     "deferred-unsupported": 5,
     "generated-only": 1,
     "internal-implementation": 9,
-    "supported-public": 45
+    "supported-public": 47
   },
   "artifacts": [
    {
@@ -535,6 +535,58 @@
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.aws.s3.accessor", "public_members": 60, "public_type_count": 4, "public_types": ["AbstractObjectStoreAccessor", "ObjectStoreAccessor", "S3Accessor", "S3AccessorException"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.aws.s3.accessor.reactive", "public_members": 8, "public_type_count": 1, "public_types": ["ReactiveS3Accessor"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.aws.s3.configuration", "public_members": 35, "public_type_count": 5, "public_types": ["AwsSdkS3Configuration", "DefaultS3ClientsIntegrationServiceConfiguration", "DefaultS3ClientsServiceConfiguration", "S3ClientsIntegrationServiceConfiguration", "S3ClientsServiceConfiguration"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "supported-public",
+    "type": "maven-jar",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-client-cloud-core",
+    "backend": "None -- provider-neutral; a leaf's own backend (an SDK client, a config source) is supplied by whatever CloudClientFactory a deployment wires in, never by this module.",
+    "doc_issue": 1404,
+    "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+    "entry_points": ["`CloudCredentialReference`, `CloudCredential`, `CloudCredentialResolver`", "`CloudClientFactory`, `NeutralCloudClientFactory`", "`CloudIdentityPrecedence`, `CloudCredentialReferenceResolver`", "`CloudRetryClassifier`, `DefaultCloudRetryClassifier`, `CloudRetrySpecs`", "`CloudClientException`, `CloudClientNames`"],
+    "evidence": "navaneeth-mysore/Appbase#3359 (Shared Cloud Client, Credential, Error, and Test Conventions) -- RA-approved Spec+Plan #3082, architecture doc docs/planning/2.0.0/architecture/02-cloud.md §2.1",
+    "exported_by_bom": true,
+    "family": "client",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-client-cloud-core",
+    "limitations": "Shared conventions only -- no provider leaf ships in this task; AWS/GCP/Azure leaves land under P02-E01-T02 and later tasks of this epic. Release coordinate: `2.0.0`.",
+    "module_group": "cloud",
+    "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-core",
+    "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-core",
+    "packages": [
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.core", "public_members": 1, "public_type_count": 2, "public_types": ["CloudProvider", "SafeIdentifiers"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.core.client", "public_members": 3, "public_type_count": 2, "public_types": ["CloudClientFactory", "NeutralCloudClientFactory"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 1, "undocumented_types": 0},
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.core.credential", "public_members": 16, "public_type_count": 5, "public_types": ["CloudCredential", "CloudCredentialReference", "CloudCredentialResolutionException", "CloudCredentialResolver", "InMemoryCloudCredentialResolver"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 7, "undocumented_types": 0},
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.core.error", "public_members": 1, "public_type_count": 1, "public_types": ["CloudClientException"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.core.identity", "public_members": 3, "public_type_count": 3, "public_types": ["CloudCredentialReferenceResolver", "CloudIdentityPrecedence", "CloudIdentityResolutionException"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.core.naming", "public_members": 1, "public_type_count": 1, "public_types": ["CloudClientNames"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.core.retry", "public_members": 3, "public_type_count": 4, "public_types": ["CloudRetryClassification", "CloudRetryClassifier", "CloudRetrySpecs", "DefaultCloudRetryClassifier"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 1, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "supported-public",
+    "type": "maven-jar",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-client-cloud-storage-objectstore",
+    "backend": "None in this module -- the neutral fake is in-memory only; a real backend (S3/GCS/Azure Blob) is supplied by the provider-specific leaf this task still owes.",
+    "doc_issue": 1404,
+    "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+    "entry_points": ["`ObjectStoreAccessor`, `Blob`, `ByteRange`", "`ObjectStoreException`", "`InMemoryObjectStoreAccessor`, `ObjectStoreAccessorContractTest`"],
+    "evidence": "navaneeth-mysore/Appbase#3361 (Object-store SPI and S3, GCS, and Blob Leaves) -- RA-approved Spec+Plan #3082, architecture doc docs/planning/2.0.0/architecture/02-cloud.md §2.1",
+    "exported_by_bom": true,
+    "family": "client",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-client-cloud-storage-objectstore",
+    "limitations": "SPI contract (put/get/ranged-get/list/delete) and neutral fake only in this increment -- conditional/versioned put, pagination, multipart upload, and the AWS/GCP/Azure leaf implementations are this task's own disclosed remaining scope (see this module's README). Release coordinate: `2.0.0`.",
+    "module_group": "cloud",
+    "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-storage-objectstore",
+    "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-storage-objectstore",
+    "packages": [
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.storage.objectstore", "public_members": 28, "public_type_count": 5, "public_types": ["Blob", "ByteRange", "InMemoryObjectStoreAccessor", "ObjectStoreAccessor", "ObjectStoreException"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 7, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "supported-public",

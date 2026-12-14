@@ -33,9 +33,11 @@
     <artifactId>appbase-client-cloud</artifactId>
     <packaging>pom</packaging>
     <name>Appbase Client Cloud</name>
-    <description>Cloud client integrations for Appbase (currently AWS; multi-provider expansion deferred to P-018, 2.0.0).</description>
+    <description>Cloud client integrations for Appbase: provider-neutral core services (2.0.0, P02-E01) across AWS/GCP/Azure, extending the existing AWS module family rather than a new top-level tree.</description>
 
     <modules>
+        <module>appbase-client-cloud-core</module>
+        <module>appbase-client-cloud-storage-objectstore</module>
         <module>appbase-client-cloud-aws</module>
     </modules>
 </project>
