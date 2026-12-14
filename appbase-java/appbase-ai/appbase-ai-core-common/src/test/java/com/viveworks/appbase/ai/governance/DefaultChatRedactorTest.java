@@ -160,7 +160,7 @@ class DefaultChatRedactorTest {
         {
             final IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
                     () -> new DefaultChatRedactor(Set.of(unsafe)));
-            assertFalse(failure.getMessage().contains(unsafe));
+            assertEquals("allowedMetadataKeys contains an unsafe key", failure.getMessage());
         }
     }
 
