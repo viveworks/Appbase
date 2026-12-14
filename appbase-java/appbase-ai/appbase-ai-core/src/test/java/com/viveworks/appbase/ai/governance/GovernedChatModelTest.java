@@ -390,41 +390,44 @@ class GovernedChatModelTest {
 
     @Test
     void test_AC3294_3_secretLikeTelemetryDimensionsNeverReachGenericSink() {
-        final String secret = "sk-secret-never-emit";
         final List<ChatTelemetryEvent> events = new ArrayList<>();
-        final ChatModel secretCapabilities = new ChatModel() {
-            @Override
-            public ChatModelCapabilities capabilities() {
-                return new ChatModelCapabilities(secret, secret,
-                        Set.of(ChatCapability.COMPLETION));
-            }
+        for (String secret : List.of("sk-secret-never-emit", "eyJabcd.abcdefgh.ijklmnop")) {
+            final ChatModel secretCapabilities = new ChatModel() {
+                @Override
+                public ChatModelCapabilities capabilities() {
+                    return new ChatModelCapabilities(secret, secret,
+                            Set.of(ChatCapability.COMPLETION));
+                }
 
-            @Override
-            public Mono<ChatResponse> complete(final ChatRequest request) {
-                return Mono.just(response("safe response"));
-            }
+                @Override
+                public Mono<ChatResponse> complete(final ChatRequest request) {
+                    return Mono.just(response("safe response"));
+                }
 
-            @Override
-            public Flux<ChatChunk> stream(final ChatRequest request) {
-                return Flux.never();
-            }
-        };
-        final GovernedChatModel governed = new GovernedChatModel(secretCapabilities,
-                new DefaultChatRedactor(), events::add);
+                @Override
+                public Flux<ChatChunk> stream(final ChatRequest request) {
+                    return Flux.never();
+                }
+            };
+            final GovernedChatModel governed = new GovernedChatModel(secretCapabilities,
+                    new DefaultChatRedactor(), events::add);
 
-        StepVerifier.create(governed.complete(REQUEST))
-                .expectNextCount(1)
-                .verifyComplete();
+            StepVerifier.create(governed.complete(REQUEST))
+                    .expectNextCount(1)
+                    .verifyComplete();
 
-        assertEquals(1, events.size());
-        assertEquals("other", events.get(0).provider());
-        assertEquals("other", events.get(0).model());
-        assertFalse(events.get(0).toString().contains(secret));
+            assertEquals(1, events.size());
+            assertEquals("other", events.get(0).provider());
+            assertEquals("other", events.get(0).model());
+            assertFalse(events.get(0).toString().contains(secret));
+            assertThrows(IllegalArgumentException.class, () -> new GovernedChatModel(
+                    secretCapabilities, new DefaultChatRedactor(), events::add,
+                    Set.of(secret), Set.of(secret)));
+            events.clear();
+        }
         assertThrows(IllegalArgumentException.class, () -> new GovernedChatModel(
-                secretCapabilities, new DefaultChatRedactor(), events::add,
-                Set.of(secret), Set.of(secret)));
-        assertThrows(IllegalArgumentException.class, () -> new GovernedChatModel(
-                secretCapabilities, new DefaultChatRedactor(), events::add,
+                model(new AtomicReference<>(), Mono.never(), Flux.never()),
+                new DefaultChatRedactor(), events::add,
                 Set.of("other"), Set.of()));
     }
 

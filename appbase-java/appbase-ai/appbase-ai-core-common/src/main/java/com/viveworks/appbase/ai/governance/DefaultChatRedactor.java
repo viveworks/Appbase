@@ -158,6 +158,7 @@ public final class DefaultChatRedactor implements ChatRedactor {
         for (String key : keys) {
             if (key == null || !METADATA_KEY.matcher(key).matches() ||
                     SENSITIVE_METADATA_KEY.matcher(key).find() ||
+                    !redactText(key).equals(key) ||
                     RESERVED_METADATA_KEYS.contains(key.toLowerCase(Locale.ROOT)))
             {
                 throw new IllegalArgumentException("allowedMetadataKeys contains an unsafe key");
@@ -166,7 +167,7 @@ public final class DefaultChatRedactor implements ChatRedactor {
         return Set.copyOf(keys);
     }
 
-    private String redactText(final String value) {
+    private static String redactText(final String value) {
         String safe = PEM.matcher(value).replaceAll("[REDACTED_PEM]");
         safe = PROVIDER_KEY.matcher(safe).replaceAll("[REDACTED_PROVIDER_KEY]");
         safe = JWT.matcher(safe).replaceAll("[REDACTED_JWT]");
