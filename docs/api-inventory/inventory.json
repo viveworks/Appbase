@@ -74,7 +74,7 @@
     "owning_module": "appbase-java/appbase-ai/appbase-ai-core",
     "packages": [
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai", "public_members": 3, "public_type_count": 1, "public_types": ["ChatModel"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
-      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai.budget", "public_members": 22, "public_type_count": 13, "public_types": ["AbstractBudgetPolicyException", "BudgetEstimator", "BudgetKey", "BudgetLedger", "BudgetOutcome", "BudgetOutcomeClassifier", "BudgetOverrunException", "BudgetReservation", "BudgetScope", "BudgetingChatModel", "DuplicateReservationException", "InMemoryBudgetLedger", "StaleBudgetVersionException"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai.budget", "public_members": 23, "public_type_count": 14, "public_types": ["AbstractBudgetPolicyException", "BudgetEstimator", "BudgetKey", "BudgetLedger", "BudgetOutcome", "BudgetOutcomeClassifier", "BudgetOverrunException", "BudgetReservation", "BudgetScope", "BudgetingChatModel", "ConcurrentDuplicateCallException", "DuplicateReservationException", "InMemoryBudgetLedger", "StaleBudgetVersionException"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "supported-public",
