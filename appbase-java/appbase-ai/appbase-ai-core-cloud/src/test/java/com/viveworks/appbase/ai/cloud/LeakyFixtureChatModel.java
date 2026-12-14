@@ -33,23 +33,26 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
- * Deliberately skips {@link CloudToAiFailureTranslator} and lets the raw
+ * Deliberately skips {@link CloudToAiFailureTranslator} entirely and lets the raw
  * {@link com.viveworks.appbase.client.cloud.core.error.CloudClientException} propagate straight
- * out of {@link #complete}/{@link #stream} -- exactly the "no translation at all" leak a real
- * leaf must not ship. Used only by this module's own mutation test proving
- * {@link com.viveworks.appbase.ai.cloud.testkit.AiCloudBoundaryContractTest}'s shared assertion
- * actually rejects this, not merely that it accepts the compliant fixture.
+ * out of {@link #complete}/{@link #stream} -- whether it is thrown synchronously during
+ * acquisition or signalled asynchronously/mid-stream by the acquired client's own call, exactly
+ * the "no translation boundary at all" leak a real leaf must not ship. Used only by this
+ * module's own mutation test proving
+ * {@link com.viveworks.appbase.ai.cloud.testkit.AiCloudBoundaryContractTest}'s shared assertions
+ * actually reject this, not merely that they accept the compliant fixture.
  *
  * @author Navaneeth Mysore G
  */
 final class LeakyFixtureChatModel implements ChatModel {
 
-    private final AiCloudClientScope<String> scope;
+    private final AiCloudClientScope<FixtureProviderClient> scope;
 
-    LeakyFixtureChatModel(final AiCloudClientScope<String> scope) {
+    LeakyFixtureChatModel(final AiCloudClientScope<FixtureProviderClient> scope) {
         this.scope = scope;
     }
 
@@ -61,21 +64,25 @@ final class LeakyFixtureChatModel implements ChatModel {
 
     @Override
     public Mono<ChatResponse> complete(final ChatRequest request) {
-        // No try/catch around acquireClient(): a thrown CloudClientException propagates as-is
-        // through Mono.defer's own exception-to-onError conversion, raw and untranslated.
-        return Mono.defer(() -> {
-            final String client = scope.acquireClient();
-            return Mono.just(new ChatResponse(
-                    request.requestId(),
-                    new ChatMessage(ChatRole.ASSISTANT, "ok:" + client, Map.of()),
-                    FinishReason.STOP,
-                    new TokenUsage(1, 1),
-                    Map.of()));
-        });
+        // No try/catch around acquireClient() and no onErrorMap around the call: a synchronous
+        // acquisition throw propagates via Mono.defer's own exception-to-onError conversion, and
+        // an asynchronous CloudClientException from the client's own complete() propagates raw
+        // too -- neither path is translated.
+        return Mono.defer(() -> scope.acquireClient().complete())
+                .map(value -> new ChatResponse(
+                        request.requestId(),
+                        new ChatMessage(ChatRole.ASSISTANT, "ok:" + value, Map.of()),
+                        FinishReason.STOP,
+                        new TokenUsage(1, 1),
+                        Map.of()));
     }
 
     @Override
     public Flux<ChatChunk> stream(final ChatRequest request) {
-        return complete(request).then(Mono.<ChatChunk>empty()).flux();
+        return Flux.defer(() -> scope.acquireClient().stream())
+                .index()
+                .map(indexed -> new ChatChunk(
+                        request.requestId(), indexed.getT1(), "ok:" + indexed.getT2(),
+                        Optional.of(FinishReason.STOP), Optional.of(new TokenUsage(1, 1)), Map.of()));
     }
 }

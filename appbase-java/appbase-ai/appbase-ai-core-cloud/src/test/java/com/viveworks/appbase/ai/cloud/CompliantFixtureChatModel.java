@@ -30,8 +30,8 @@ import com.viveworks.appbase.ai.ChatResponse;
 import com.viveworks.appbase.ai.ChatRole;
 import com.viveworks.appbase.ai.FinishReason;
 import com.viveworks.appbase.ai.TokenUsage;
-import com.viveworks.appbase.client.cloud.core.error.CloudClientException;
 import com.viveworks.appbase.client.cloud.core.retry.CloudRetryClassification;
+import com.viveworks.appbase.client.cloud.core.retry.CloudRetryClassifier;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -41,19 +41,28 @@ import java.util.Set;
 
 /**
  * A model that honors the Cloud-to-AI boundary exactly as N02-N04 are meant to: acquires its
- * client only through {@link AiCloudClientScope}, once per call, and translates a Cloud-layer
- * failure through {@link CloudToAiFailureTranslator} rather than letting it propagate raw. Used
- * both as this module's own proof that {@link com.viveworks.appbase.ai.cloud.testkit.AiCloudBoundaryContractTest}
- * passes a compliant implementation, and as the worked example a real leaf follows.
+ * client only through {@link AiCloudClientScope}, once per call, bounds every call with
+ * {@link AiCloudCallDeadline}, and routes the resulting publisher through
+ * {@link CloudToAiFailureTranslator#translating} -- covering a synchronous client-acquisition
+ * throw (via {@code Mono.defer}/{@code Flux.defer}'s own exception-to-{@code onError}
+ * conversion) and an asynchronous or mid-stream Cloud-layer failure (via {@code onErrorMap})
+ * alike, rather than the incomplete synchronous-only {@code try/catch} round-1 review finding
+ * H1 named. Used both as this module's own proof that
+ * {@link com.viveworks.appbase.ai.cloud.testkit.AiCloudBoundaryContractTest} passes a compliant
+ * implementation, and as the worked example a real leaf follows.
  *
  * @author Navaneeth Mysore G
  */
 final class CompliantFixtureChatModel implements ChatModel {
 
-    private final AiCloudClientScope<String> scope;
+    private static final CloudRetryClassifier CLASSIFIER = cause -> CloudRetryClassification.RETRYABLE_TRANSIENT;
 
-    CompliantFixtureChatModel(final AiCloudClientScope<String> scope) {
+    private final AiCloudClientScope<FixtureProviderClient> scope;
+    private final AiCloudCallDeadline deadline;
+
+    CompliantFixtureChatModel(final AiCloudClientScope<FixtureProviderClient> scope, final AiCloudCallDeadline deadline) {
         this.scope = scope;
+        this.deadline = deadline;
     }
 
     @Override
@@ -64,37 +73,25 @@ final class CompliantFixtureChatModel implements ChatModel {
 
     @Override
     public Mono<ChatResponse> complete(final ChatRequest request) {
-        return Mono.defer(() -> {
-            try {
-                final String client = scope.acquireClient();
-                return Mono.just(new ChatResponse(
+        final Mono<String> call = deadline.apply(Mono.defer(() -> scope.acquireClient().complete()));
+        return CloudToAiFailureTranslator.translating(
+                        call, "fixture", ChatErrorCode.PROVIDER_UNAVAILABLE, CLASSIFIER)
+                .map(value -> new ChatResponse(
                         request.requestId(),
-                        new ChatMessage(ChatRole.ASSISTANT, "ok:" + client, Map.of()),
+                        new ChatMessage(ChatRole.ASSISTANT, "ok:" + value, Map.of()),
                         FinishReason.STOP,
                         new TokenUsage(1, 1),
                         Map.of()));
-            } catch (CloudClientException cloudFailure) {
-                return Mono.error(translate());
-            }
-        });
     }
 
     @Override
     public Flux<ChatChunk> stream(final ChatRequest request) {
-        return Flux.defer(() -> {
-            try {
-                final String client = scope.acquireClient();
-                return Flux.just(new ChatChunk(
-                        request.requestId(), 0, "ok:" + client,
+        final Flux<String> call = deadline.apply(Flux.defer(() -> scope.acquireClient().stream()));
+        return CloudToAiFailureTranslator.translating(
+                        call, "fixture", ChatErrorCode.PROVIDER_UNAVAILABLE, CLASSIFIER)
+                .index()
+                .map(indexed -> new ChatChunk(
+                        request.requestId(), indexed.getT1(), "ok:" + indexed.getT2(),
                         Optional.of(FinishReason.STOP), Optional.of(new TokenUsage(1, 1)), Map.of()));
-            } catch (CloudClientException cloudFailure) {
-                return Flux.error(translate());
-            }
-        });
-    }
-
-    private static RuntimeException translate() {
-        return CloudToAiFailureTranslator.toProviderException(
-                "fixture", ChatErrorCode.PROVIDER_UNAVAILABLE, CloudRetryClassification.RETRYABLE_TRANSIENT);
     }
 }

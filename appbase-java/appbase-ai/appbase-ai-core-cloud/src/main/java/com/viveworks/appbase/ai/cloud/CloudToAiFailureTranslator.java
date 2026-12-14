@@ -22,8 +22,12 @@ package com.viveworks.appbase.ai.cloud;
 import com.viveworks.appbase.ai.ChatErrorCode;
 import com.viveworks.appbase.ai.ChatProviderException;
 import com.viveworks.appbase.ai.RetryDirective;
+import com.viveworks.appbase.client.cloud.core.error.CloudClientException;
 import com.viveworks.appbase.client.cloud.core.retry.CloudRetryClassification;
+import com.viveworks.appbase.client.cloud.core.retry.CloudRetryClassifier;
 import com.viveworks.appbase.core.util.AppbaseUtil;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 /**
  * Translates a Cloud-layer retry classification into the AI-layer's own {@link RetryDirective},
@@ -81,5 +85,62 @@ public final class CloudToAiFailureTranslator {
     {
         AppbaseUtil.notNull(errorCode, "errorCode");
         return new ChatProviderException(provider, errorCode, toRetryDirective(classification));
+    }
+
+    /**
+     * The one canonical, mandatory translation boundary a leaf composes around its call --
+     * covers both halves of the failure surface in one operator, not just the synchronous
+     * client-acquisition throw: a synchronous throw inside the {@code Mono.defer} a leaf wraps
+     * its call in is converted by Reactor into the same {@code onError} channel this operator
+     * already covers, and a Cloud-layer failure the provider's own publisher signals later,
+     * asynchronously or mid-stream, is covered by this operator directly (round-1 review finding
+     * H1: a {@code try/catch} around only the synchronous acquisition call misses exactly this
+     * second case).
+     *
+     * @param mono the leaf's call, wrapped in {@code Mono.defer} by the caller so a synchronous
+     *             client-acquisition throw also reaches this operator's {@code onErrorMap}
+     * @param provider provider identifier (e.g. {@code "bedrock"})
+     * @param errorCode the leaf's own neutral classification of the underlying failure
+     * @param classifier classifies the specific {@link CloudClientException} this call raises
+     *                   (sync or async) for retry purposes
+     * @param <T> the call's result type
+     * @return {@code mono}, with any {@link CloudClientException} translated to a secret-safe
+     *         {@link ChatProviderException}
+     */
+    public static <T> Mono<T> translating(
+            final Mono<T> mono, final String provider, final ChatErrorCode errorCode, final CloudRetryClassifier classifier)
+    {
+        AppbaseUtil.notNull(mono, "mono");
+        AppbaseUtil.notNull(provider, "provider");
+        AppbaseUtil.notNull(errorCode, "errorCode");
+        AppbaseUtil.notNull(classifier, "classifier");
+        return mono.onErrorMap(CloudClientException.class,
+                cause -> toProviderException(provider, errorCode, classifier.classify(cause)));
+    }
+
+    /**
+     * The streaming counterpart of {@link #translating(Mono, String, ChatErrorCode, CloudRetryClassifier)}
+     * -- covers a Cloud-layer failure the provider's own event-stream signals mid-stream, not
+     * just at subscription time.
+     *
+     * @param flux the leaf's call, wrapped in {@code Flux.defer} by the caller so a synchronous
+     *             client-acquisition throw also reaches this operator's {@code onErrorMap}
+     * @param provider provider identifier (e.g. {@code "bedrock"})
+     * @param errorCode the leaf's own neutral classification of the underlying failure
+     * @param classifier classifies the specific {@link CloudClientException} this call raises
+     *                   (sync, async, or mid-stream) for retry purposes
+     * @param <T> the stream's element type
+     * @return {@code flux}, with any {@link CloudClientException} translated to a secret-safe
+     *         {@link ChatProviderException}
+     */
+    public static <T> Flux<T> translating(
+            final Flux<T> flux, final String provider, final ChatErrorCode errorCode, final CloudRetryClassifier classifier)
+    {
+        AppbaseUtil.notNull(flux, "flux");
+        AppbaseUtil.notNull(provider, "provider");
+        AppbaseUtil.notNull(errorCode, "errorCode");
+        AppbaseUtil.notNull(classifier, "classifier");
+        return flux.onErrorMap(CloudClientException.class,
+                cause -> toProviderException(provider, errorCode, classifier.classify(cause)));
     }
 }

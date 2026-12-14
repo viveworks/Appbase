@@ -26,38 +26,45 @@ import com.viveworks.appbase.ai.ChatRole;
 import com.viveworks.appbase.ai.cloud.testkit.AiCloudBoundaryContractTest;
 import com.viveworks.appbase.client.cloud.core.CloudProvider;
 import com.viveworks.appbase.client.cloud.core.credential.CloudCredentialReference;
+import com.viveworks.appbase.client.cloud.core.error.CloudClientException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Proves {@link AiCloudBoundaryContractTest}'s shared assertion is not vacuous: it must actually
  * reject {@link LeakyFixtureChatModel}, the fixture that skips {@link CloudToAiFailureTranslator}
  * entirely, not merely accept {@link CompliantFixtureChatModel} (see
- * {@link CompliantFixtureChatModelContractTest}).
+ * {@link CompliantFixtureChatModelContractTest}). Covers both the synchronous
+ * client-acquisition-failure path and the asynchronous call-failure path (round-1 review finding
+ * H1/H2: a contract assertion that only ever exercised the synchronous path would pass a leak on
+ * the asynchronous one too).
  *
  * <p>Deliberately does NOT extend {@link AiCloudBoundaryContractTest} as a JUnit test class --
  * that would also re-run its base {@code @Test} methods against this leaky setup as separate,
  * genuinely-and-permanently failing tests. Instead, an anonymous probe instance is built purely
- * to reach the exposed {@code protected} assertion and invoke it directly, from one ordinary
- * {@code @Test} that itself asserts the expected failure.
+ * to reach the exposed {@code public final} assertion and invoke it directly, from ordinary
+ * {@code @Test} methods that themselves assert the expected failure.
  *
  * @author Navaneeth Mysore G
  */
 class LeakyFixtureChatModelMutationTest {
 
-    @Test
-    void theSharedAssertionRejectsALeafThatSkipsTranslation() {
-        final AiCloudBoundaryContractTest<String> probe = new AiCloudBoundaryContractTest<>() {
+    private static AiCloudBoundaryContractTest<FixtureProviderClient> newProbe() {
+        return new AiCloudBoundaryContractTest<>() {
             @Override
             protected CloudCredentialReference reference() {
                 return new CloudCredentialReference(CloudProvider.AWS, "tenant-a", "fixture-ref");
             }
 
             @Override
-            protected ChatModel modelFor(final AiCloudClientScope<String> scope) {
+            protected ChatModel modelFor(final AiCloudClientScope<FixtureProviderClient> scope) {
                 return new LeakyFixtureChatModel(scope);
             }
 
@@ -66,11 +73,73 @@ class LeakyFixtureChatModelMutationTest {
                 return new ChatRequest("req-1", "fixture-model",
                         List.of(new ChatMessage(ChatRole.USER, "hello", Map.of())), Map.of());
             }
-        };
 
+            @Override
+            protected AiCloudCallDeadline deadline() {
+                return AiCloudCallDeadline.of(Duration.ofMillis(50));
+            }
+
+            @Override
+            public ChatModel modelOverAnAsynchronouslyFailingCall() {
+                final FixtureProviderClient client = new FixtureProviderClient() {
+                    @Override
+                    public Mono<String> complete() {
+                        return Mono.error(CloudClientException.forOperation(
+                                "complete", reference(), new RuntimeException(PLANTED_SECRET)));
+                    }
+
+                    @Override
+                    public Flux<String> stream() {
+                        return Flux.error(CloudClientException.forOperation(
+                                "stream", reference(), new RuntimeException(PLANTED_SECRET)));
+                    }
+                };
+                return modelFor(new AiCloudClientScope<>(credentialReference -> client, reference()));
+            }
+
+            @Override
+            protected HangingCallProbe hangingCallProbe() {
+                final AtomicBoolean cancelled = new AtomicBoolean();
+                final FixtureProviderClient client = new FixtureProviderClient() {
+                    @Override
+                    public Mono<String> complete() {
+                        return Mono.<String>never().doOnCancel(() -> cancelled.set(true));
+                    }
+
+                    @Override
+                    public Flux<String> stream() {
+                        return Flux.<String>never().doOnCancel(() -> cancelled.set(true));
+                    }
+                };
+                final ChatModel model = modelFor(new AiCloudClientScope<>(credentialReference -> client, reference()));
+                return new HangingCallProbe(model, cancelled);
+            }
+        };
+    }
+
+    @Test
+    void theSharedAssertionRejectsALeafThatSkipsTranslationOnAcquisitionFailure() {
+        final AiCloudBoundaryContractTest<FixtureProviderClient> probe = newProbe();
         Assertions.assertThrows(AssertionError.class,
-                () -> probe.assertClientAcquisitionFailureIsTranslated(probe.buildModelOverAFailingFactory()),
-                "the shared boundary contract must fail against a leaf that never translates a " +
-                        "Cloud-layer failure -- it passing here would mean the contract itself is vacuous");
+                () -> probe.assertFailureTranslated(probe.buildModelOverAFailingFactory().complete(probeSampleRequest())),
+                "the shared boundary contract must fail against a leaf that never translates a "
+                        + "synchronous acquisition failure -- it passing here would mean the "
+                        + "contract itself is vacuous");
+    }
+
+    @Test
+    void theSharedAssertionRejectsALeafThatSkipsTranslationOnAnAsynchronousCallFailure() {
+        final AiCloudBoundaryContractTest<FixtureProviderClient> probe = newProbe();
+        final ChatModel leakyModel = probe.modelOverAnAsynchronouslyFailingCall();
+        Assertions.assertThrows(AssertionError.class,
+                () -> probe.assertFailureTranslated(leakyModel.complete(probeSampleRequest())),
+                "the shared boundary contract must fail against a leaf that never translates an "
+                        + "asynchronous call failure -- it passing here would mean the contract's "
+                        + "H1 fix is itself vacuous");
+    }
+
+    private static ChatRequest probeSampleRequest() {
+        return new ChatRequest("req-1", "fixture-model",
+                List.of(new ChatMessage(ChatRole.USER, "hello", Map.of())), Map.of());
     }
 }

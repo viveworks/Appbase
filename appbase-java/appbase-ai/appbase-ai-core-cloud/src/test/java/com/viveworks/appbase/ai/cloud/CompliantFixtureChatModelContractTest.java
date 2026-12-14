@@ -26,17 +26,26 @@ import com.viveworks.appbase.ai.ChatRole;
 import com.viveworks.appbase.ai.cloud.testkit.AiCloudBoundaryContractTest;
 import com.viveworks.appbase.client.cloud.core.CloudProvider;
 import com.viveworks.appbase.client.cloud.core.credential.CloudCredentialReference;
+import com.viveworks.appbase.client.cloud.core.error.CloudClientException;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * This module's own proof that {@link AiCloudBoundaryContractTest} passes a leaf that genuinely
- * honors the Cloud-to-AI boundary.
+ * honors the Cloud-to-AI boundary: acquires its client only through the injected scope, bounds
+ * every call with a deadline, and translates both a synchronous acquisition failure and an
+ * asynchronous/mid-stream call failure.
  *
  * @author Navaneeth Mysore G
  */
-class CompliantFixtureChatModelContractTest extends AiCloudBoundaryContractTest<String> {
+class CompliantFixtureChatModelContractTest extends AiCloudBoundaryContractTest<FixtureProviderClient> {
+
+    private static final AiCloudCallDeadline DEADLINE = AiCloudCallDeadline.of(Duration.ofMillis(50));
 
     @Override
     protected CloudCredentialReference reference() {
@@ -44,13 +53,54 @@ class CompliantFixtureChatModelContractTest extends AiCloudBoundaryContractTest<
     }
 
     @Override
-    protected ChatModel modelFor(final AiCloudClientScope<String> scope) {
-        return new CompliantFixtureChatModel(scope);
+    protected ChatModel modelFor(final AiCloudClientScope<FixtureProviderClient> scope) {
+        return new CompliantFixtureChatModel(scope, DEADLINE);
     }
 
     @Override
     protected ChatRequest sampleRequest() {
         return new ChatRequest("req-1", "fixture-model",
                 List.of(new ChatMessage(ChatRole.USER, "hello", Map.of())), Map.of());
+    }
+
+    @Override
+    protected AiCloudCallDeadline deadline() {
+        return DEADLINE;
+    }
+
+    @Override
+    public ChatModel modelOverAnAsynchronouslyFailingCall() {
+        final FixtureProviderClient client = new FixtureProviderClient() {
+            @Override
+            public Mono<String> complete() {
+                return Mono.error(CloudClientException.forOperation(
+                        "complete", reference(), new RuntimeException(PLANTED_SECRET)));
+            }
+
+            @Override
+            public Flux<String> stream() {
+                return Flux.error(CloudClientException.forOperation(
+                        "stream", reference(), new RuntimeException(PLANTED_SECRET)));
+            }
+        };
+        return modelFor(new AiCloudClientScope<>(credentialReference -> client, reference()));
+    }
+
+    @Override
+    protected HangingCallProbe hangingCallProbe() {
+        final AtomicBoolean cancelled = new AtomicBoolean();
+        final FixtureProviderClient client = new FixtureProviderClient() {
+            @Override
+            public Mono<String> complete() {
+                return Mono.<String>never().doOnCancel(() -> cancelled.set(true));
+            }
+
+            @Override
+            public Flux<String> stream() {
+                return Flux.<String>never().doOnCancel(() -> cancelled.set(true));
+            }
+        };
+        final ChatModel model = modelFor(new AiCloudClientScope<>(credentialReference -> client, reference()));
+        return new HangingCallProbe(model, cancelled);
     }
 }

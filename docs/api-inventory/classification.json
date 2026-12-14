@@ -664,7 +664,7 @@
     "com.viveworks.appbase:appbase-ai-core-cloud": {
       "family": "ai",
       "support": "supported-public",
-      "evidence": "Release 2.0.0, Phase-01 epic P01-E03 (navaneeth-mysore/Appbase#3071 N01, navaneeth-mysore/Appbase#3348): the Cloud-to-AI boundary a leaf (Bedrock, Vertex AI, Azure OpenAI, N02-N04) must go through to acquire a client, bound a call, and translate a Cloud failure (test: com.viveworks.appbase.ai.cloud.convention.CloudBoundaryDependencyConventionTest#theLiveAppbaseAiReactorHasNoForbiddenImportToday asserts the live appbase-ai reactor carries no forbidden provider-SDK/credential/retry-library import today).",
+      "evidence": "Release 2.0.0, Phase-01 epic P01-E03 (navaneeth-mysore/Appbase#3071 N01, navaneeth-mysore/Appbase#3348): the Cloud-to-AI boundary a leaf (Bedrock, Vertex AI, Azure OpenAI, N02-N04) must go through to acquire a client, bound a call, and translate a Cloud failure (test: com.viveworks.appbase.ai.cloud.convention.CloudBoundaryDependencyConventionTest#theLiveAppbaseAiReactorHasNoForbiddenSourceReferenceToday and #theLiveAppbaseAiReactorHasNoForbiddenDependencyToday assert the live appbase-ai reactor carries no forbidden provider-SDK/credential/retry-library source reference or POM dependency today).",
       "entry_points": [
         "`AiCloudClientScope`, `AiCloudCallDeadline`, `CloudToAiFailureTranslator`, and the `com.viveworks.appbase.ai.cloud.testkit` shared boundary-conformance kit"
       ],

@@ -22,13 +22,19 @@ package com.viveworks.appbase.ai.cloud.testkit;
 import com.viveworks.appbase.ai.ChatModel;
 import com.viveworks.appbase.ai.ChatProviderException;
 import com.viveworks.appbase.ai.ChatRequest;
+import com.viveworks.appbase.ai.cloud.AiCloudCallDeadline;
 import com.viveworks.appbase.ai.cloud.AiCloudClientScope;
 import com.viveworks.appbase.client.cloud.core.client.CloudClientFactory;
 import com.viveworks.appbase.client.cloud.core.credential.CloudCredentialReference;
 import com.viveworks.appbase.client.cloud.core.error.CloudClientException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.reactivestreams.Publisher;
 import reactor.test.StepVerifier;
+
+import java.time.Duration;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Shared, provider-neutral contract every Bedrock/Vertex AI/Azure OpenAI leaf's {@link ChatModel}
@@ -36,11 +42,16 @@ import reactor.test.StepVerifier;
  * this module's {@code tests} classifier jar so no leaf has to copy it -- mirroring
  * {@code appbase-client-cloud-core}'s own {@code CloudClientFactoryContractTest} one layer up.
  *
- * <p>Proves the leaf obtains its client only through the injected {@link AiCloudClientScope}
- * (the subclass builds its model from a scope this class controls, never from raw credentials)
- * and that a Cloud-layer client-acquisition failure surfaces to the caller as a secret-safe
- * {@link ChatProviderException}, never as the raw {@link CloudClientException} or any message
- * carrying the originating cause's text.
+ * <p>Proves, for both {@link ChatModel#complete} and {@link ChatModel#stream}: the leaf actually
+ * obtains its client through the injected {@link AiCloudClientScope}'s factory (observed via an
+ * invocation counter, not just inferred from the outcome -- round-1 review finding H2: without
+ * this, a model that ignores {@code scope} and fabricates its own {@link ChatProviderException}
+ * would otherwise pass); a Cloud-layer failure surfaces as a secret-safe
+ * {@link ChatProviderException}, never the raw {@link CloudClientException} or any message
+ * carrying the originating cause's text, whether that failure happens synchronously during
+ * client acquisition or asynchronously/mid-stream during the call itself; and a call that never
+ * completes is bounded by the leaf's own configured {@link AiCloudCallDeadline} and actually
+ * cancels the upstream call, not merely times out locally.
  *
  * @author Navaneeth Mysore G
  * @param <T> the provider client type the leaf under test acquires
@@ -48,9 +59,11 @@ import reactor.test.StepVerifier;
  */
 public abstract class AiCloudBoundaryContractTest<T> {
 
-    /** Planted in the simulated failure's cause; must never reach the surfaced failure. */
+    /** Planted in a simulated failure's cause; must never reach the surfaced failure. */
     protected static final String PLANTED_SECRET =
             "ai-cloud-boundary-contract-test-planted-secret-4f2b7c";
+
+    private final AtomicInteger failingFactoryInvocations = new AtomicInteger();
 
     /**
      * @return a reference the leaf under test accepts
@@ -71,25 +84,89 @@ public abstract class AiCloudBoundaryContractTest<T> {
      */
     protected abstract ChatRequest sampleRequest();
 
+    /**
+     * @return the {@link AiCloudCallDeadline} the leaf under test applies around its call --
+     *         used to bound how long {@link #hangingCallProbe()}'s virtual-time test waits
+     */
+    protected abstract AiCloudCallDeadline deadline();
+
+    /**
+     * Builds a model whose client acquisition succeeds, but whose subsequent call (not the
+     * acquisition itself) asynchronously signals a {@link CloudClientException} carrying
+     * {@link #PLANTED_SECRET} -- round-1 review finding H1: a leaf that only guards the
+     * synchronous acquisition call misses exactly this failure.
+     *
+     * @return a model guaranteed to fail during the call, not during acquisition
+     */
+    public abstract ChatModel modelOverAnAsynchronouslyFailingCall();
+
+    /**
+     * Builds a probe whose model is wired over a call that never completes, paired with
+     * whether that call was actually cancelled -- round-1 review finding H2: without this, a
+     * leaf that never applies {@link AiCloudCallDeadline} around its real call would otherwise
+     * pass the contract.
+     *
+     * @return a hanging-call probe
+     */
+    protected abstract HangingCallProbe hangingCallProbe();
+
     @Test
-    void aClientAcquisitionFailureSurfacesAsASecretSafeChatProviderException() {
-        assertClientAcquisitionFailureIsTranslated(buildModelOverAFailingFactory());
+    void aClientAcquisitionFailureSurfacesAsASecretSafeChatProviderExceptionAndScopeIsActuallyUsed() {
+        final ChatModel model = buildModelOverAFailingFactory();
+        assertFailureTranslated(model.complete(sampleRequest()));
+        Assertions.assertTrue(failingFactoryInvocations.get() > 0,
+                "the injected factory was never invoked -- the model under test did not actually "
+                        + "use the supplied scope to acquire a client on complete()");
+    }
+
+    @Test
+    void theSameClientAcquisitionFailureSurfacesOnStreamTooAndScopeIsActuallyUsed() {
+        final ChatModel model = buildModelOverAFailingFactory();
+        assertFailureTranslated(model.stream(sampleRequest()));
+        Assertions.assertTrue(failingFactoryInvocations.get() > 0,
+                "the injected factory was never invoked -- the model under test did not actually "
+                        + "use the supplied scope to acquire a client on stream()");
+    }
+
+    @Test
+    void anAsynchronousCallFailureDuringCompleteSurfacesAsASecretSafeChatProviderException() {
+        assertFailureTranslated(modelOverAnAsynchronouslyFailingCall().complete(sampleRequest()));
+    }
+
+    @Test
+    void anAsynchronousCallFailureDuringStreamSurfacesAsASecretSafeChatProviderException() {
+        assertFailureTranslated(modelOverAnAsynchronouslyFailingCall().stream(sampleRequest()));
+    }
+
+    @Test
+    void aCallThatNeverCompletesIsBoundedByTheConfiguredDeadlineAndCancelsUpstream() {
+        final HangingCallProbe probe = hangingCallProbe();
+        StepVerifier.withVirtualTime(() -> probe.model().complete(sampleRequest()))
+                .expectSubscription()
+                .thenAwait(deadline().timeout().plus(Duration.ofSeconds(1)))
+                .expectError()
+                .verify();
+        Assertions.assertTrue(probe.wasCancelled(),
+                "the leaf's underlying call was never cancelled -- its configured "
+                        + "AiCloudCallDeadline was not actually applied around the real call");
     }
 
     /**
-     * Exposed so a mutation test can invoke this exact assertion directly against a
-     * deliberately-leaky fixture's model and observe it fail -- proving the shared assertion
-     * itself rejects the mutation, not merely that this class's own {@code @Test} does.
+     * Asserts {@code publisher} fails with a secret-safe {@link ChatProviderException}, whether
+     * it is a {@code Mono} ({@code complete}) or a {@code Flux} ({@code stream}). Exposed so a
+     * mutation test can invoke this exact assertion directly against a deliberately-leaky
+     * fixture's model and observe it fail -- proving the shared assertion itself rejects the
+     * mutation, not merely that this class's own {@code @Test} methods do.
      *
-     * @param model a model whose {@link ChatModel#complete} is expected to fail from a
-     *              client-acquisition failure
+     * @param publisher a {@code complete}/{@code stream} call expected to fail from a Cloud-layer
+     *                  failure
      */
-    public final void assertClientAcquisitionFailureIsTranslated(final ChatModel model) {
-        StepVerifier.create(model.complete(sampleRequest()))
+    public final void assertFailureTranslated(final Publisher<?> publisher) {
+        StepVerifier.create(publisher)
                 .expectErrorSatisfies(throwable -> {
                     Assertions.assertInstanceOf(ChatProviderException.class, throwable,
-                            "a Cloud client-acquisition failure must surface as a " +
-                                    "ChatProviderException, not the raw Cloud failure: " + throwable);
+                            "a Cloud-layer failure must surface as a ChatProviderException, not "
+                                    + "the raw Cloud failure: " + throwable);
                     final String chain = renderFullCauseChain(throwable);
                     Assertions.assertFalse(chain.contains(PLANTED_SECRET),
                             "the planted secret leaked into the surfaced failure's cause chain: " + chain);
@@ -98,13 +175,16 @@ public abstract class AiCloudBoundaryContractTest<T> {
     }
 
     /**
-     * Builds a model wired to a scope whose {@link CloudClientFactory} always fails, the cause
-     * carrying {@link #PLANTED_SECRET}.
+     * Builds a model wired to a scope whose {@link CloudClientFactory} always fails during
+     * acquisition, the cause carrying {@link #PLANTED_SECRET}. Each invocation of the factory
+     * increments this instance's invocation counter, checked by the two acquisition-failure
+     * tests above.
      *
      * @return a model guaranteed to fail on client acquisition
      */
     public final ChatModel buildModelOverAFailingFactory() {
         final CloudClientFactory<T> failingFactory = credentialReference -> {
+            failingFactoryInvocations.incrementAndGet();
             throw CloudClientException.forOperation(
                     "acquire", credentialReference, new RuntimeException(PLANTED_SECRET));
         };
@@ -126,5 +206,25 @@ public abstract class AiCloudBoundaryContractTest<T> {
             hops++;
         }
         return rendered.toString();
+    }
+
+    /**
+     * A model wired over a call that never completes, paired with whether that call was
+     * actually cancelled -- the subclass's fixture is responsible for flipping
+     * {@code cancelled} to {@code true} from a {@code doOnCancel} on the exact publisher its
+     * model awaits.
+     *
+     * @param model the model under test, wired over a never-completing call
+     * @param cancelled flips to {@code true} the moment the underlying never-completing call is
+     *                  cancelled
+     */
+    public record HangingCallProbe(ChatModel model, AtomicBoolean cancelled) {
+
+        /**
+         * @return whether the underlying never-completing call was cancelled
+         */
+        public boolean wasCancelled() {
+            return cancelled.get();
+        }
     }
 }
