@@ -660,6 +660,28 @@
       "backend": "None of its own; depended on by both appbase-ai-core (reactive) and appbase-ai-core-blocking (synchronous) as their shared, Reactor-free neutral-model layer",
       "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
       "limitations": "Pure model/validation/error-taxonomy layer -- no SPI of its own. The reactive and synchronous SPIs that consume it (ChatModel, BlockingChatModel) live in their own sibling modules, each with its own entry in this file."
+    },
+    "com.viveworks.appbase:appbase-ai-openai": {
+      "family": "ai",
+      "support": "supported-public",
+      "evidence": "Release 2.0.0, Phase-01 epic P01-E01 task N04 (navaneeth-mysore/Appbase#3295), accepted Spec+Plan navaneeth-mysore/Appbase#3079: official OpenAI SDK 5.2.0 provider leaf with injected async transport, neutral wire translation, cancellation, failure/retry mapping, and actual-usage extraction (test: com.viveworks.appbase.ai.openai.OpenAiChatModelTest#passesIdenticalProviderLeafConformance).",
+      "entry_points": [
+        "`OpenAiChatModel`, `OpenAiAsyncTransport`, and `OpenAiSdkAsyncTransport`"
+      ],
+      "backend": "An externally configured official `OpenAIClientAsync`; endpoint and credential resolution remain outside the leaf and credential values never enter neutral models.",
+      "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
+      "limitations": "Reactive OpenAI chat completion/streaming leaf only. Governed budget/redaction composition lands in N05, and the native synchronous sibling remains the owner-approved N06 scope."
+    },
+    "com.viveworks.appbase:appbase-ai-anthropic": {
+      "family": "ai",
+      "support": "supported-public",
+      "evidence": "Release 2.0.0, Phase-01 epic P01-E01 task N04 (navaneeth-mysore/Appbase#3295), accepted Spec+Plan navaneeth-mysore/Appbase#3079: official Anthropic SDK 3.17.0 provider leaf with injected async transport, neutral wire translation, cancellation, failure/retry mapping, and actual-usage extraction (test: com.viveworks.appbase.ai.anthropic.AnthropicChatModelTest#passesIdenticalProviderLeafConformance).",
+      "entry_points": [
+        "`AnthropicChatModel`, `AnthropicAsyncTransport`, and `AnthropicSdkAsyncTransport`"
+      ],
+      "backend": "An externally configured official `AnthropicClientAsync`; endpoint and credential resolution remain outside the leaf and credential values never enter neutral models.",
+      "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
+      "limitations": "Reactive Anthropic Messages completion/streaming leaf only. Governed budget/redaction composition lands in N05, and the native synchronous sibling remains the owner-approved N06 scope."
     }
   },
   "packages": [

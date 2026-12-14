@@ -152,6 +152,8 @@
         <javax-inject.version>1</javax-inject.version>
         <guice.version>4.2.2</guice.version>
         <reactor.version>3.6.8</reactor.version>
+        <openai-java.version>5.2.0</openai-java.version>
+        <anthropic-java.version>3.17.0</anthropic-java.version>
         <reactive-streams.version>1.0.4</reactive-streams.version>
         <protobuf-java.version>3.25.3</protobuf-java.version>
         <error-prone-annotations.version>2.26.1</error-prone-annotations.version>
@@ -569,6 +571,16 @@
                 <groupId>org.reactivestreams</groupId>
                 <artifactId>reactive-streams</artifactId>
                 <version>${reactive-streams.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.openai</groupId>
+                <artifactId>openai-java-core</artifactId>
+                <version>${openai-java.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.anthropic</groupId>
+                <artifactId>anthropic-java-core</artifactId>
+                <version>${anthropic-java.version}</version>
             </dependency>
             <!--
               reactor-netty 1.1.21 is the reactor-bom 2023.0.8 alignment for reactor-core 3.6.8.

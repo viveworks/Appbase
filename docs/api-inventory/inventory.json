@@ -5,14 +5,14 @@
   "package_classification": {
     "explicit": 14,
     "package_rule": "owner-approved rule-based default recorded on 2026-09-27",
-    "rule": 274
+    "rule": 276
   },
   "schema": 1,
   "summary": {
     "deferred-unsupported": 5,
     "generated-only": 1,
     "internal-implementation": 9,
-    "supported-public": 47
+    "supported-public": 49
   },
   "artifacts": [
    {
@@ -55,6 +55,29 @@
     "reactor_profile": null,
     "support": "internal-implementation",
     "type": "maven-pom",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-ai-anthropic",
+    "backend": "An externally configured official `AnthropicClientAsync`; endpoint and credential resolution remain outside the leaf and credential values never enter neutral models.",
+    "doc_issue": 3069,
+    "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
+    "entry_points": ["`AnthropicChatModel`, `AnthropicAsyncTransport`, and `AnthropicSdkAsyncTransport`"],
+    "evidence": "Release 2.0.0, Phase-01 epic P01-E01 task N04 (navaneeth-mysore/Appbase#3295), accepted Spec+Plan navaneeth-mysore/Appbase#3079: official Anthropic SDK 3.17.0 provider leaf with injected async transport, neutral wire translation, cancellation, failure/retry mapping, and actual-usage extraction (test: com.viveworks.appbase.ai.anthropic.AnthropicChatModelTest#passesIdenticalProviderLeafConformance).",
+    "exported_by_bom": true,
+    "family": "ai",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-ai-anthropic",
+    "limitations": "Reactive Anthropic Messages completion/streaming leaf only. Governed budget/redaction composition lands in N05, and the native synchronous sibling remains the owner-approved N06 scope.",
+    "module_group": "ai",
+    "module_path": "appbase-java/appbase-ai/appbase-ai-anthropic",
+    "owning_module": "appbase-java/appbase-ai/appbase-ai-anthropic",
+    "packages": [
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai.anthropic", "public_members": 9, "public_type_count": 3, "public_types": ["AnthropicAsyncTransport", "AnthropicChatModel", "AnthropicSdkAsyncTransport"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "supported-public",
+    "type": "maven-jar",
     "version": "2.0.0-SNAPSHOT"
    },
    {
@@ -120,6 +143,29 @@
     "owning_module": "appbase-java/appbase-ai/appbase-ai-core-common",
     "packages": [
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai", "public_members": 13, "public_type_count": 14, "public_types": ["ChatCapability", "ChatChunk", "ChatErrorCode", "ChatMessage", "ChatModelCapabilities", "ChatProviderException", "ChatRequest", "ChatResponse", "ChatRole", "ChatValidationException", "FinishReason", "RetryDirective", "RetryDisposition", "TokenUsage"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "supported-public",
+    "type": "maven-jar",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-ai-openai",
+    "backend": "An externally configured official `OpenAIClientAsync`; endpoint and credential resolution remain outside the leaf and credential values never enter neutral models.",
+    "doc_issue": 3069,
+    "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
+    "entry_points": ["`OpenAiChatModel`, `OpenAiAsyncTransport`, and `OpenAiSdkAsyncTransport`"],
+    "evidence": "Release 2.0.0, Phase-01 epic P01-E01 task N04 (navaneeth-mysore/Appbase#3295), accepted Spec+Plan navaneeth-mysore/Appbase#3079: official OpenAI SDK 5.2.0 provider leaf with injected async transport, neutral wire translation, cancellation, failure/retry mapping, and actual-usage extraction (test: com.viveworks.appbase.ai.openai.OpenAiChatModelTest#passesIdenticalProviderLeafConformance).",
+    "exported_by_bom": true,
+    "family": "ai",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-ai-openai",
+    "limitations": "Reactive OpenAI chat completion/streaming leaf only. Governed budget/redaction composition lands in N05, and the native synchronous sibling remains the owner-approved N06 scope.",
+    "module_group": "ai",
+    "module_path": "appbase-java/appbase-ai/appbase-ai-openai",
+    "owning_module": "appbase-java/appbase-ai/appbase-ai-openai",
+    "packages": [
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai.openai", "public_members": 9, "public_type_count": 3, "public_types": ["OpenAiAsyncTransport", "OpenAiChatModel", "OpenAiSdkAsyncTransport"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "supported-public",
