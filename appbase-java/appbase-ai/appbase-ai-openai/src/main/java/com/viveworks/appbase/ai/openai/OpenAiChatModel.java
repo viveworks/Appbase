@@ -128,7 +128,7 @@ public final class OpenAiChatModel implements ChatModel {
             requireBoundModel(request);
             final AsyncStreamResponse<ChatCompletionChunk> response =
                     transport.stream(toParams(request, true));
-            return Flux.create(sink -> {
+            return Flux.<ChatChunk>create(sink -> {
                 final AtomicLong sequence = new AtomicLong();
                 final AtomicReference<FinishReason> finish = new AtomicReference<>();
                 final AtomicReference<TokenUsage> usage = new AtomicReference<>();

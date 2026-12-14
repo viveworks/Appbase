@@ -130,7 +130,7 @@ public final class AnthropicChatModel implements ChatModel {
             requireBoundModel(request);
             final AsyncStreamResponse<RawMessageStreamEvent> response =
                     transport.stream(toParams(request));
-            return Flux.create(sink -> {
+            return Flux.<ChatChunk>create(sink -> {
                 final AtomicLong sequence = new AtomicLong();
                 final AtomicReference<Long> inputTokens = new AtomicReference<>();
                 final AtomicReference<Long> outputTokens = new AtomicReference<>();
