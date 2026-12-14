@@ -41,8 +41,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -63,6 +66,8 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
     private final Map<String, StoredObject> objects = new ConcurrentHashMap<>();
     private final Map<String, MultipartSession> multipartSessions = new ConcurrentHashMap<>();
     private final AtomicInteger activePartBuffers = new AtomicInteger();
+    private final AtomicBoolean failNextAbortAfterAdmission = new AtomicBoolean();
+    private final AtomicReference<PartCommitGate> nextPartCommitGate = new AtomicReference<>();
     private final int maxActiveMultipartUploads;
     private final int maxConcurrentPartBuffers;
     private final int maxPartBytes;
@@ -289,8 +294,13 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
                     .collect(
                             () -> new BoundedPartBuffer(op, maxPartBytes),
                             BoundedPartBuffer::append)
-                    .flatMap(buffer -> Mono.justOrEmpty(
-                            session.storePartIfActive(op, partShape.getPartNumber(), buffer)))
+                    .flatMap(buffer -> {
+                        awaitPartCommitGate();
+                        final Optional<MultipartPart> stored =
+                                session.storePartIfActive(op, partShape.getPartNumber(), buffer);
+                        signalPartCommitAttempted();
+                        return Mono.justOrEmpty(stored);
+                    })
                     .onErrorMap(
                             error -> !(error instanceof ObjectStoreException),
                             error -> ObjectStoreException.operationFailed(op, upload.getKey(), error))
@@ -347,8 +357,29 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
             if (!session.getKey().equals(upload.getKey())) {
                 return Mono.error(ObjectStoreException.multipartRejected(op));
             }
+            if (failNextAbortAfterAdmission.compareAndSet(true, false)) {
+                return Mono.error(ObjectStoreException.operationFailed(
+                        op, session.getKey(), new IllegalStateException("injected cleanup failure")));
+            }
             return session.abort().doOnSuccess(ignored -> multipartSessions.remove(upload.getUploadId(), session));
         });
+    }
+
+    void failNextAbortAfterAdmissionForTest() {
+        if (!failNextAbortAfterAdmission.compareAndSet(false, true)) {
+            throw new IllegalStateException("an abort failure is already armed");
+        }
+    }
+
+    void pauseNextPartCommitForTest(
+            final CountDownLatch commitReady,
+            final CountDownLatch releaseCommit,
+            final CountDownLatch commitAttempted)
+    {
+        final PartCommitGate gate = new PartCommitGate(commitReady, releaseCommit, commitAttempted);
+        if (!nextPartCommitGate.compareAndSet(null, gate)) {
+            throw new IllegalStateException("a part commit gate is already armed");
+        }
     }
 
     @Override
@@ -372,6 +403,20 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
         if (active > maxConcurrentPartBuffers) {
             activePartBuffers.decrementAndGet();
             throw ObjectStoreException.multipartLimitExceeded(op);
+        }
+    }
+
+    private void awaitPartCommitGate() {
+        final PartCommitGate gate = nextPartCommitGate.get();
+        if (gate != null) {
+            gate.awaitRelease();
+        }
+    }
+
+    private void signalPartCommitAttempted() {
+        final PartCommitGate gate = nextPartCommitGate.getAndSet(null);
+        if (gate != null) {
+            gate.signalAttempted();
         }
     }
 
@@ -440,6 +485,50 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
 
         Instant getLastModified() {
             return lastModified;
+        }
+    }
+
+    private static final class PartCommitGate {
+
+        private final CountDownLatch commitAttempted;
+        private final CountDownLatch commitReady;
+        private final CountDownLatch releaseCommit;
+
+        PartCommitGate(
+                final CountDownLatch commitReady,
+                final CountDownLatch releaseCommit,
+                final CountDownLatch commitAttempted)
+        {
+            this.commitReady = AppbaseUtil.notNull(commitReady, "commitReady");
+            this.releaseCommit = AppbaseUtil.notNull(releaseCommit, "releaseCommit");
+            this.commitAttempted = AppbaseUtil.notNull(commitAttempted, "commitAttempted");
+        }
+
+        void awaitRelease() {
+            commitReady.countDown();
+            final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            boolean interrupted = false;
+            try {
+                while (releaseCommit.getCount() != 0) {
+                    final long remaining = deadline - System.nanoTime();
+                    if (remaining <= 0) {
+                        throw new IllegalStateException("timed out awaiting part commit release");
+                    }
+                    try {
+                        releaseCommit.await(remaining, TimeUnit.NANOSECONDS);
+                    } catch (final InterruptedException cancellationInterrupt) {
+                        interrupted = true;
+                    }
+                }
+            } finally {
+                if (interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }
+
+        void signalAttempted() {
+            commitAttempted.countDown();
         }
     }
 

@@ -23,7 +23,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
-import reactor.core.publisher.Sinks;
 import reactor.core.scheduler.Schedulers;
 import reactor.test.StepVerifier;
 
@@ -55,6 +54,14 @@ import java.util.stream.Stream;
 public abstract class ObjectStoreAccessorContractTest {
 
     protected abstract ObjectStoreAccessor accessor();
+
+    protected abstract void failNextCleanupAfterAdmission(ObjectStoreAccessor accessor);
+
+    protected abstract void pauseNextPartCommit(
+            ObjectStoreAccessor accessor,
+            CountDownLatch commitReady,
+            CountDownLatch releaseCommit,
+            CountDownLatch commitAttempted);
 
     private static Flux<ByteBuffer> bodyOf(final String text) {
         return Flux.just(ByteBuffer.wrap(text.getBytes(StandardCharsets.UTF_8)));
@@ -443,32 +450,22 @@ public abstract class ObjectStoreAccessorContractTest {
     }
 
     @Test
-    void test_AC4085_cancellation_racing_late_part_success_has_one_terminal_cleanup() {
+    void test_AC4085_cancellation_wins_before_late_part_success_and_rejects_the_commit() {
         final ObjectStoreAccessor accessor = accessor();
         final MultipartUpload upload = accessor.beginMultipartUpload(
                 "begin", "multipart/late-success", PutCondition.always()).block(Duration.ofSeconds(5));
-        final Sinks.Many<ByteBuffer> source = Sinks.many().unicast().onBackpressureBuffer();
-        final Disposable inFlight = accessor.uploadPart("part", upload, 1, source.asFlux())
+        final CountDownLatch commitReady = new CountDownLatch(1);
+        final CountDownLatch releaseCommit = new CountDownLatch(1);
+        final CountDownLatch commitAttempted = new CountDownLatch(1);
+        pauseNextPartCommit(accessor, commitReady, releaseCommit, commitAttempted);
+        final Disposable inFlight = accessor.uploadPart("part", upload, 1, bodyOf("candidate"))
+                .subscribeOn(Schedulers.boundedElastic())
                 .subscribe(ignored -> { }, ignored -> { });
-        source.tryEmitNext(ByteBuffer.wrap("candidate".getBytes(StandardCharsets.UTF_8)));
-        final CountDownLatch ready = new CountDownLatch(2);
-        final CountDownLatch start = new CountDownLatch(1);
 
-        final CompletableFuture<Void> cancellation = CompletableFuture.runAsync(() -> {
-            ready.countDown();
-            awaitRelease(start);
-            inFlight.dispose();
-        });
-        final CompletableFuture<Void> lateSuccess = CompletableFuture.runAsync(() -> {
-            ready.countDown();
-            awaitRelease(start);
-            source.tryEmitComplete();
-        });
-        awaitRelease(ready);
-        start.countDown();
-        cancellation.join();
-        lateSuccess.join();
-        accessor.abortMultipartUpload("abort", upload).block(Duration.ofSeconds(5));
+        awaitRelease(commitReady);
+        inFlight.dispose();
+        releaseCommit.countDown();
+        awaitRelease(commitAttempted);
 
         StepVerifier.create(accessor.get("get", "multipart/late-success"))
                 .expectError(ObjectStoreException.class)
@@ -483,13 +480,17 @@ public abstract class ObjectStoreAccessorContractTest {
         final ObjectStoreAccessor accessor = accessor();
         final MultipartUpload upload = accessor.beginMultipartUpload(
                 "begin", "multipart/retry-abort", PutCondition.always()).block(Duration.ofSeconds(5));
-        final MultipartUpload inconsistent = MultipartUpload.of(upload.getUploadId(), "other-key");
+        accessor.uploadPart("part", upload, 1, bodyOf("billable-part")).block(Duration.ofSeconds(5));
+        failNextCleanupAfterAdmission(accessor);
 
-        StepVerifier.create(accessor.abortMultipartUpload("abort", inconsistent))
+        StepVerifier.create(accessor.abortMultipartUpload("abort", upload))
                 .expectError(ObjectStoreException.class)
                 .verify(Duration.ofSeconds(5));
         StepVerifier.create(accessor.abortMultipartUpload("abort", upload)).verifyComplete();
         StepVerifier.create(accessor.abortMultipartUpload("abort", upload)).verifyComplete();
+        StepVerifier.create(accessor.uploadPart("part", upload, 2, bodyOf("late")))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
     }
 
     @Test

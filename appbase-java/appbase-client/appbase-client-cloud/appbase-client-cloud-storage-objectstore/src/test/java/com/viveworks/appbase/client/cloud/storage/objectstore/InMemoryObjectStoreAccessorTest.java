@@ -29,6 +29,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -44,6 +45,22 @@ class InMemoryObjectStoreAccessorTest extends ObjectStoreAccessorContractTest {
     @Override
     protected ObjectStoreAccessor accessor() {
         return new InMemoryObjectStoreAccessor();
+    }
+
+    @Override
+    protected void failNextCleanupAfterAdmission(final ObjectStoreAccessor accessor) {
+        ((InMemoryObjectStoreAccessor) accessor).failNextAbortAfterAdmissionForTest();
+    }
+
+    @Override
+    protected void pauseNextPartCommit(
+            final ObjectStoreAccessor accessor,
+            final CountDownLatch commitReady,
+            final CountDownLatch releaseCommit,
+            final CountDownLatch commitAttempted)
+    {
+        ((InMemoryObjectStoreAccessor) accessor).pauseNextPartCommitForTest(
+                commitReady, releaseCommit, commitAttempted);
     }
 
     @Test
