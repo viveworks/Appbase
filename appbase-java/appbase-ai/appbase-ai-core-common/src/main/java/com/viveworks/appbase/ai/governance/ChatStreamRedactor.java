@@ -32,12 +32,23 @@ import java.util.List;
  */
 public interface ChatStreamRedactor {
 
-    /** @param chunk next provider chunk @return zero or more caller-safe ordered chunks */
+    /**
+     * Redacts the next provider chunk while retaining any possibly sensitive suffix.
+     *
+     * @param chunk next provider chunk
+     * @return zero or more caller-safe ordered chunks
+     */
     List<ChatChunk> redact(ChatChunk chunk);
 
-    /** @return caller-safe chunks retained when the provider publisher completes */
+    /**
+     * Completes redaction after the provider publisher terminates.
+     *
+     * @return caller-safe chunks retained when the provider publisher completes
+     */
     List<ChatChunk> complete();
 
-    /** Clears retained state when downstream cancels. */
+    /**
+     * Clears retained state when downstream cancels.
+     */
     void cancel();
 }

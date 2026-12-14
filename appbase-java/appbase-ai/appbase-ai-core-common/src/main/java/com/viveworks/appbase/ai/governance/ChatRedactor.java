@@ -31,13 +31,28 @@ import com.viveworks.appbase.ai.ChatResponse;
  */
 public interface ChatRedactor {
 
-    /** @param request caller request @return provider-safe request */
+    /**
+     * Redacts a caller request before it reaches a provider.
+     *
+     * @param request caller request
+     * @return provider-safe request
+     */
     ChatRequest redactRequest(ChatRequest request);
 
-    /** @param response provider response @return caller-safe response */
+    /**
+     * Redacts a provider response before it reaches the caller.
+     *
+     * @param response provider response
+     * @return caller-safe response
+     */
     ChatResponse redactResponse(ChatResponse response);
 
-    /** @param chunk provider stream chunk @return caller-safe chunk */
+    /**
+     * Redacts one provider stream chunk before it reaches the caller.
+     *
+     * @param chunk provider stream chunk
+     * @return caller-safe chunk
+     */
     ChatChunk redactChunk(ChatChunk chunk);
 
     /**
@@ -54,6 +69,7 @@ public interface ChatRedactor {
      * redact across chunk boundaries fail closed by default.
      *
      * @return per-subscription stream redactor
+     * @throws ChatRedactionException when cross-chunk redaction is not supported
      */
     default ChatStreamRedactor newStreamRedactor() {
         throw new ChatRedactionException();

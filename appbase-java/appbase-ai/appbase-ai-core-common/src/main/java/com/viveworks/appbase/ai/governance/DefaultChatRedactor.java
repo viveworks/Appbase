@@ -158,6 +158,62 @@ public final class DefaultChatRedactor implements ChatRedactor {
         return NAMED_SECRET.matcher(safe).replaceAll("$1=[REDACTED_SECRET]");
     }
 
+    private static int possibleSensitiveSuffixStart(final String value) {
+        final List<Integer> starts = new ArrayList<>();
+        starts.add(trailingEmailCandidateStart(value));
+        starts.add(trailingNumericCandidateStart(value));
+        starts.add(openSecretStart(value));
+        starts.add(openPemStart(value));
+        return starts.stream().filter(index -> index >= 0).min(Integer::compareTo)
+                .orElse(value.length());
+    }
+
+    private static int trailingEmailCandidateStart(final String value) {
+        int index = value.length();
+        while (index > 0 && isEmailCandidateCharacter(value.charAt(index - 1))) {
+            index--;
+        }
+        return index == value.length() ? -1 : index;
+    }
+
+    private static boolean isEmailCandidateCharacter(final char value) {
+        return Character.isLetterOrDigit(value) || ".!#$%&'*+/=?^_`{|}~@-".indexOf(value) >= 0;
+    }
+
+    private static int trailingNumericCandidateStart(final String value) {
+        int index = value.length();
+        boolean digit = false;
+        while (index > 0) {
+            final char current = value.charAt(index - 1);
+            if (Character.isDigit(current)) {
+                digit = true;
+                index--;
+            } else if ("+(). -".indexOf(current) >= 0) {
+                index--;
+            } else {
+                break;
+            }
+        }
+        return digit ? index : -1;
+    }
+
+    private static int openSecretStart(final String value) {
+        final java.util.regex.Matcher matcher = OPEN_SECRET.matcher(value);
+        return matcher.find() ? matcher.start() : -1;
+    }
+
+    private static int openPemStart(final String value) {
+        final int start = value.lastIndexOf("-----BEGIN ");
+        if (start < 0) {
+            return -1;
+        }
+        final java.util.regex.Matcher complete = PEM.matcher(value.substring(start));
+        if (!complete.find() || complete.end() == value.length() - start) {
+            return start;
+        }
+        return -1;
+    }
+
     private final class StatefulStreamRedactor implements ChatStreamRedactor {
         private String retained = "";
         private String requestId;
@@ -226,61 +282,5 @@ public final class DefaultChatRedactor implements ChatRedactor {
             retained = "";
             terminated = true;
         }
-    }
-
-    private static int possibleSensitiveSuffixStart(final String value) {
-        final List<Integer> starts = new ArrayList<>();
-        starts.add(trailingEmailCandidateStart(value));
-        starts.add(trailingNumericCandidateStart(value));
-        starts.add(openSecretStart(value));
-        starts.add(openPemStart(value));
-        return starts.stream().filter(index -> index >= 0).min(Integer::compareTo)
-                .orElse(value.length());
-    }
-
-    private static int trailingEmailCandidateStart(final String value) {
-        int index = value.length();
-        while (index > 0 && isEmailCandidateCharacter(value.charAt(index - 1))) {
-            index--;
-        }
-        return index == value.length() ? -1 : index;
-    }
-
-    private static boolean isEmailCandidateCharacter(final char value) {
-        return Character.isLetterOrDigit(value) || ".!#$%&'*+/=?^_`{|}~@-".indexOf(value) >= 0;
-    }
-
-    private static int trailingNumericCandidateStart(final String value) {
-        int index = value.length();
-        boolean digit = false;
-        while (index > 0) {
-            final char current = value.charAt(index - 1);
-            if (Character.isDigit(current)) {
-                digit = true;
-                index--;
-            } else if ("+(). -".indexOf(current) >= 0) {
-                index--;
-            } else {
-                break;
-            }
-        }
-        return digit ? index : -1;
-    }
-
-    private static int openSecretStart(final String value) {
-        final java.util.regex.Matcher matcher = OPEN_SECRET.matcher(value);
-        return matcher.find() ? matcher.start() : -1;
-    }
-
-    private static int openPemStart(final String value) {
-        final int start = value.lastIndexOf("-----BEGIN ");
-        if (start < 0) {
-            return -1;
-        }
-        final java.util.regex.Matcher complete = PEM.matcher(value.substring(start));
-        if (!complete.find() || complete.end() == value.length() - start) {
-            return start;
-        }
-        return -1;
     }
 }
