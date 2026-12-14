@@ -39,6 +39,7 @@ public final class MultipartPart {
      *
      * @param partNumber part number, 1 to {@link ObjectStoreAccessor#MAX_MULTIPART_PARTS}
      * @param etag opaque provider etag
+     * @throws IllegalArgumentException when either argument is outside its supported bounds
      */
     public MultipartPart(final int partNumber, final String etag) {
         if (partNumber < 1 || partNumber > ObjectStoreAccessor.MAX_MULTIPART_PARTS) {
@@ -54,6 +55,8 @@ public final class MultipartPart {
     }
 
     /**
+     * Returns this receipt's part number.
+     *
      * @return the part number
      */
     public int getPartNumber() {
@@ -61,6 +64,8 @@ public final class MultipartPart {
     }
 
     /**
+     * Returns the provider etag needed to complete the upload.
+     *
      * @return the opaque provider etag required for completion
      */
     public String getEtag() {

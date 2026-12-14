@@ -104,6 +104,7 @@ public interface ObjectStoreAccessor {
      * @param content the upload body
      * @param condition the precondition the write must satisfy
      * @return completes once the write is durable
+     * @throws IllegalArgumentException when {@code condition} is {@code null}
      * @throws UnsupportedOperationException when a legacy implementation has not added
      *         conditional-write support and {@code condition} is not {@link PutCondition#always()}
      */

@@ -45,6 +45,7 @@ public final class MultipartUpload {
      * @param uploadId opaque provider upload identifier
      * @param key destination object key
      * @return a multipart upload handle
+     * @throws IllegalArgumentException when either argument is invalid
      */
     public static MultipartUpload of(final String uploadId, final String key) {
         if (uploadId == null || uploadId.isBlank() || uploadId.length() > MAX_UPLOAD_ID_LENGTH ||
@@ -57,6 +58,8 @@ public final class MultipartUpload {
     }
 
     /**
+     * Returns the provider-issued upload identifier.
+     *
      * @return the opaque provider upload identifier
      */
     public String getUploadId() {
@@ -64,6 +67,8 @@ public final class MultipartUpload {
     }
 
     /**
+     * Returns the upload's destination object key.
+     *
      * @return the upload's destination object key
      */
     public String getKey() {

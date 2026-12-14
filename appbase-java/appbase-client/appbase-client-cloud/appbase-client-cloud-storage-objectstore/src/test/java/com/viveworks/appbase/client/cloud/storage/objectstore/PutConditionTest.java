@@ -60,7 +60,8 @@ class PutConditionTest {
         Assertions.assertThrows(IllegalArgumentException.class,
                 () -> PutCondition.ifMatch("x".repeat(PutCondition.MAX_ETAG_LENGTH + 1)));
         Assertions.assertThrows(IllegalArgumentException.class, () -> PutCondition.ifMatch("etag\nvalue"));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> PutCondition.ifMatch("etag\u202Evalue"));
+        final String bidiEtag = "etag" + Character.toString(0x202E) + "value";
+        Assertions.assertThrows(IllegalArgumentException.class, () -> PutCondition.ifMatch(bidiEtag));
     }
 
     @Test

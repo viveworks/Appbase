@@ -45,7 +45,8 @@ class ListCursorTest {
         Assertions.assertThrows(IllegalArgumentException.class,
                 () -> ListCursor.of("x".repeat(ListCursor.MAX_TOKEN_LENGTH + 1)));
         Assertions.assertThrows(IllegalArgumentException.class, () -> ListCursor.of("token\nvalue"));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> ListCursor.of("token\u202Evalue"));
+        final String bidiToken = "token" + Character.toString(0x202E) + "value";
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ListCursor.of(bidiToken));
     }
 
     @Test
