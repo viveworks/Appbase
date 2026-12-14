@@ -51,6 +51,11 @@
             <artifactId>appbase-core</artifactId>
             <version>${appbase.version}</version>
         </dependency>
+        <dependency>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-ai-core-common</artifactId>
+            <version>${appbase.version}</version>
+        </dependency>
         <!-- Client sub-modules -->
         <dependency>
             <groupId>com.viveworks.appbase</groupId>
@@ -241,7 +246,7 @@
                         </manifest>
                     </archive>
                     <instructions>
-                        <Export-Package>com.viveworks.appbase.bootstrap</Export-Package>
+                        <Export-Package>com.viveworks.appbase.bootstrap,com.viveworks.appbase.bootstrap.core.ai</Export-Package>
                         <!-- Exclude the default (unnamed) package from Import-Package to avoid
                              OSGi manifest errors when Eclipse incremental compiler writes class
                              files with MissingTypes referencing unresolved types. -->
