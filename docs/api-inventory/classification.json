@@ -660,6 +660,17 @@
       "backend": "None of its own; depended on by both appbase-ai-core (reactive) and appbase-ai-core-blocking (synchronous) as their shared, Reactor-free neutral-model layer",
       "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
       "limitations": "Pure model/validation/error-taxonomy layer -- no SPI of its own. The reactive and synchronous SPIs that consume it (ChatModel, BlockingChatModel) live in their own sibling modules, each with its own entry in this file."
+    },
+    "com.viveworks.appbase:appbase-ai-core-cloud": {
+      "family": "ai",
+      "support": "supported-public",
+      "evidence": "Release 2.0.0, Phase-01 epic P01-E03 (navaneeth-mysore/Appbase#3071 N01, navaneeth-mysore/Appbase#3348): the Cloud-to-AI boundary a leaf (Bedrock, Vertex AI, Azure OpenAI, N02-N04) must go through to acquire a client, bound a call, and translate a Cloud failure (test: com.viveworks.appbase.ai.cloud.convention.CloudBoundaryDependencyConventionTest#theLiveAppbaseAiReactorHasNoForbiddenSourceReferenceToday and #theLiveAppbaseAiReactorHasNoForbiddenDependencyToday assert the live appbase-ai reactor carries no forbidden provider-SDK/credential/retry-library source reference or POM dependency today).",
+      "entry_points": [
+        "`AiCloudClientScope`, `AiCloudCallDeadline`, `CloudToAiFailureTranslator`, and the `com.viveworks.appbase.ai.cloud.testkit` shared boundary-conformance kit"
+      ],
+      "backend": "None of its own; composes appbase-client-cloud-core's CloudClientFactory/CloudCredentialReference (the Cloud-side client) with appbase-ai-core's ChatModel/ChatProviderException (the AI-side contract)",
+      "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
+      "limitations": "This task (N01) ships only the boundary adapters, dependency-enforcement tests, and shared contract test kit -- no provider leaf exists yet. N02 (Bedrock), N03 (Vertex AI), and N04 (Azure OpenAI) are the leaves that consume this module; this artifact alone is not yet a usable end-to-end chat client."
     }
   },
   "packages": [
