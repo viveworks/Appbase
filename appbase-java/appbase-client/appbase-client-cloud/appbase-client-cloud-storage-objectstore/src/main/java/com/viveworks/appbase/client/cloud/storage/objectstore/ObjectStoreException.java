@@ -89,4 +89,15 @@ public class ObjectStoreException extends CloudClientException {
         return new ObjectStoreException(
                 "Object store operation '" + op + "': put precondition not satisfied for key: " + key);
     }
+
+    /**
+     * A multipart handle or receipt set is unknown, stale, or inconsistent. The opaque upload
+     * identifier and provider etags are deliberately absent from the failure text.
+     *
+     * @param op operation name
+     * @return a new {@link ObjectStoreException}
+     */
+    public static ObjectStoreException multipartRejected(final String op) {
+        return new ObjectStoreException("Object store operation '" + op + "': multipart upload rejected");
+    }
 }

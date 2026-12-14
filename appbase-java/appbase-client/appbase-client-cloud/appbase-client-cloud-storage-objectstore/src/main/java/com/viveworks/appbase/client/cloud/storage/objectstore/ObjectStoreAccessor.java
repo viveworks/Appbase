@@ -24,6 +24,7 @@ import reactor.core.publisher.Mono;
 
 import java.io.InputStream;
 import java.nio.ByteBuffer;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -41,9 +42,9 @@ import java.util.Optional;
  * obtained, same as any other JDK stream, but obtaining it (opening the connection, resolving
  * ranges/conditions) is the part this SPI makes reactive.
  *
- * <p>Known gap, tracked as navaneeth-mysore/Appbase#4085: multipart upload is named in T02's
- * scope but not yet part of this interface. Conditional/versioned put and pagination (below)
- * close the first two of #4085's items.
+ * <p>Conditional/versioned put, cursor pagination, and multipart begin/part/complete/abort are
+ * provider-neutral contracts. Multipart content stays invisible until atomic completion;
+ * cancelling a part subscription aborts its upload so provider-side parts are not orphaned.
  *
  * <p>Every {@code op} argument below is held to
  * {@link com.viveworks.appbase.client.cloud.core.SafeIdentifiers#SAFE_IDENTIFIER} (round-3
@@ -71,6 +72,9 @@ public interface ObjectStoreAccessor {
      * letting leaves silently diverge on how large a page can get.
      */
     int MAX_PAGE_SIZE = 1000;
+
+    /** Provider-neutral upper bound shared by S3, GCS, and Azure multipart leaves. */
+    int MAX_MULTIPART_PARTS = 10000;
 
     /**
      * Streams {@code content} to {@code key}, overwriting whatever was there, unconditionally
@@ -168,4 +172,44 @@ public interface ObjectStoreAccessor {
      * @return completes once the delete is durable
      */
     Mono<Void> delete(String op, String key);
+
+    /**
+     * Begins an upload whose object remains invisible until {@link #completeMultipartUpload}.
+     *
+     * @param op operation name
+     * @param key destination object key
+     * @param condition condition evaluated atomically when the upload completes
+     * @return the opaque upload handle
+     */
+    Mono<MultipartUpload> beginMultipartUpload(String op, String key, PutCondition condition);
+
+    /**
+     * Streams one numbered part. Cancelling the subscription aborts the whole upload.
+     *
+     * @param op operation name
+     * @param upload upload handle
+     * @param partNumber part number, 1 to {@link #MAX_MULTIPART_PARTS}
+     * @param content backpressure-aware part content
+     * @return the provider receipt required for completion
+     */
+    Mono<MultipartPart> uploadPart(String op, MultipartUpload upload, int partNumber, Flux<ByteBuffer> content);
+
+    /**
+     * Atomically publishes uploaded parts in strictly increasing part-number order.
+     *
+     * @param op operation name
+     * @param upload upload handle
+     * @param parts non-empty provider receipts in strictly increasing order
+     * @return completes once the assembled object is durable
+     */
+    Mono<Void> completeMultipartUpload(String op, MultipartUpload upload, List<MultipartPart> parts);
+
+    /**
+     * Idempotently aborts an upload and releases its uploaded parts.
+     *
+     * @param op operation name
+     * @param upload upload handle
+     * @return completes when the session is absent
+     */
+    Mono<Void> abortMultipartUpload(String op, MultipartUpload upload);
 }
