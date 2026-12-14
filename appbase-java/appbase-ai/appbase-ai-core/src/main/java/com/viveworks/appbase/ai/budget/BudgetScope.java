@@ -19,8 +19,6 @@
 
 package com.viveworks.appbase.ai.budget;
 
-import com.viveworks.appbase.ai.ChatValidationException;
-
 /**
  * Identifies one independent budget bucket: a tenant/principal pair operating under a named
  * scope (for example, a product area or cost center). {@link BudgetLedger} tracks and enforces
@@ -34,17 +32,10 @@ import com.viveworks.appbase.ai.ChatValidationException;
  */
 public record BudgetScope(String tenantId, String principalId, String scope) {
 
-    /** Validates that every component is present and non-blank. */
+    /** Validates that every component is a bounded, non-blank identifier. */
     public BudgetScope {
-        tenantId = requireNonBlank(tenantId, "tenantId");
-        principalId = requireNonBlank(principalId, "principalId");
-        scope = requireNonBlank(scope, "scope");
-    }
-
-    private static String requireNonBlank(final String value, final String field) {
-        if (value == null || value.isBlank()) {
-            throw new ChatValidationException(field + " must not be null or blank");
-        }
-        return value;
+        tenantId = BudgetIdentifiers.requireIdentifier(tenantId, "tenantId");
+        principalId = BudgetIdentifiers.requireIdentifier(principalId, "principalId");
+        scope = BudgetIdentifiers.requireIdentifier(scope, "scope");
     }
 }

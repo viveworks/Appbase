@@ -41,9 +41,7 @@ public record BudgetReservation(BudgetKey key, String reservationId, long estima
         if (key == null) {
             throw new ChatValidationException("key must not be null");
         }
-        if (reservationId == null || reservationId.isBlank()) {
-            throw new ChatValidationException("reservationId must not be null or blank");
-        }
+        reservationId = BudgetIdentifiers.requireIdentifier(reservationId, "reservationId");
         if (estimatedUnits < 0) {
             throw new ChatValidationException("estimatedUnits must not be negative");
         }

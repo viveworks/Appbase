@@ -23,7 +23,9 @@ import com.viveworks.appbase.ai.ChatValidationException;
 import com.viveworks.appbase.ai.TokenUsage;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class BudgetModelsTest {
@@ -94,5 +96,62 @@ class BudgetModelsTest {
         assertEquals(KEY, overrun.key());
         assertEquals(50, overrun.estimatedUnits());
         assertEquals(10, overrun.availableUnits());
+    }
+
+    @Test
+    void budgetScopeRejectsOverLongOrControlCharacterComponents() {
+        final String maxLength = "a".repeat(128);
+        assertDoesNotThrow(() -> new BudgetScope(maxLength, "p", "s"));
+
+        final String overLength = "a".repeat(129);
+        assertThrows(ChatValidationException.class, () -> new BudgetScope(overLength, "p", "s"));
+        assertThrows(ChatValidationException.class, () -> new BudgetScope("t", overLength, "s"));
+        assertThrows(ChatValidationException.class, () -> new BudgetScope("t", "p", overLength));
+
+        assertThrows(ChatValidationException.class, () -> new BudgetScope("t" + (char) 7, "p", "s"),
+                "a control character must be refused even though the field is not blank");
+        assertThrows(ChatValidationException.class, () -> new BudgetScope("t\nwith-newline", "p", "s"));
+    }
+
+    @Test
+    void budgetKeyRejectsOverLongOrControlCharacterRequestId() {
+        final String maxLength = "r".repeat(128);
+        assertDoesNotThrow(() -> new BudgetKey(SCOPE, maxLength));
+
+        final String overLength = "r".repeat(129);
+        assertThrows(ChatValidationException.class, () -> new BudgetKey(SCOPE, overLength));
+        assertThrows(ChatValidationException.class, () -> new BudgetKey(SCOPE, "req" + (char) 0 + "-1"),
+                "an embedded NUL byte must be refused even though the field is not blank");
+    }
+
+    @Test
+    void budgetReservationRejectsOverLongOrControlCharacterReservationId() {
+        final String maxLength = "i".repeat(128);
+        assertDoesNotThrow(() -> new BudgetReservation(KEY, maxLength, 1, 1));
+
+        final String overLength = "i".repeat(129);
+        assertThrows(ChatValidationException.class,
+                () -> new BudgetReservation(KEY, overLength, 1, 1));
+        assertThrows(ChatValidationException.class,
+                () -> new BudgetReservation(KEY, "id\twith-tab", 1, 1),
+                "an embedded tab must be refused even though the field is not blank -- a caller " +
+                        "could otherwise hand-construct a reservation with a malformed id");
+    }
+
+    @Test
+    void budgetIdentifiersAllowEmbeddedWhitespaceAndNeverTrimOrCaseFold() {
+        final BudgetKey spaced = new BudgetKey(SCOPE, "req with spaces");
+        assertEquals("req with spaces", spaced.requestId(),
+                "an embedded, non-control space character is a valid identifier character");
+
+        final BudgetKey padded = new BudgetKey(SCOPE, " req-1 ");
+        final BudgetKey trimmed = new BudgetKey(SCOPE, "req-1");
+        assertEquals(" req-1 ", padded.requestId());
+        assertNotEquals(padded, trimmed,
+                "surrounding whitespace must not be trimmed away into the same identity");
+
+        final BudgetKey upper = new BudgetKey(SCOPE, "REQ-1");
+        final BudgetKey lower = new BudgetKey(SCOPE, "req-1");
+        assertNotEquals(upper, lower, "case must not be folded into the same identity");
     }
 }

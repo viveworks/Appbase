@@ -37,8 +37,6 @@ public record BudgetKey(BudgetScope scope, String requestId) {
         if (scope == null) {
             throw new ChatValidationException("scope must not be null");
         }
-        if (requestId == null || requestId.isBlank()) {
-            throw new ChatValidationException("requestId must not be null or blank");
-        }
+        requestId = BudgetIdentifiers.requireIdentifier(requestId, "requestId");
     }
 }
