@@ -86,13 +86,14 @@
     "com.viveworks.appbase:appbase-bootstrap-core": {
       "family": "bootstrap",
       "support": "supported-public",
-      "evidence": "§5.7 bootstrap/runtime implementations; §5.3 representative bootstrap paths — Release 1.0 Lean Requirements baseline (reconciled 2026-08-28)",
+      "evidence": "§5.7 bootstrap/runtime implementations; §5.3 representative bootstrap paths — Release 1.0 Lean Requirements baseline (reconciled 2026-08-28). The N03 AI telemetry bridge is Phase-01 epic P01-E01 (navaneeth-mysore/Appbase#3069), planning task #3294, under the accepted Spec+Plan navaneeth-mysore/Appbase#3079.",
       "entry_points": [
-        "`AppbaseCoreServiceFactory`, `AppbaseClientCoreFactory`, `AppbaseClientServiceFactory`, `AppbaseServiceFactory`, `AppbaseWebServer`, `AppbaseCoreServicesConfiguration`"
+        "`AppbaseCoreServiceFactory`, `AppbaseClientCoreFactory`, `AppbaseClientServiceFactory`, `AppbaseServiceFactory`, `AppbaseWebServer`, `AppbaseCoreServicesConfiguration`",
+        "`com.viveworks.appbase.bootstrap.core.ai.AppbaseChatTelemetry` bridges content-free `ChatTelemetryEvent` observations into bootstrap-managed metrics, tracing, and logging"
       ],
-      "backend": "YAML bootstrap configuration; the backends are whatever clients the configuration enables",
+      "backend": "YAML bootstrap configuration; the backends are whatever clients the configuration enables. `AppbaseChatTelemetry` uses the existing `MetricService` Micrometer registry, `TracerService` OpenTracing tracer, and `LogService` SLF4J logger.",
       "docs_destination": "stack-test configuration `appbase-stacktest/src/main/resources/appbase-stacktest-bootstrap.yaml`; Javadoc is not published yet (internal work item 1400)",
-      "limitations": "Pulls in several client modules transitively (Aerospike, AWS, Cassandra, and others). Release coordinate: `1.0.0`."
+      "limitations": "Pulls in several client modules transitively (Aerospike, AWS, Cassandra, and others). N03 telemetry is deliberately low-cardinality: provider/model values require finite allowlists and otherwise become `other`; prompts, completions, errors, metadata, headers, credentials, and request identifiers are not telemetry fields. Tracing is the repository's existing OpenTracing integration, not OpenTelemetry. Release coordinate: `1.0.0`."
     },
     "com.viveworks.appbase:appbase-bootstrap-reactor-netty": {
       "family": "bootstrap",
@@ -631,13 +632,14 @@
     "com.viveworks.appbase:appbase-ai-core": {
       "family": "ai",
       "support": "supported-public",
-      "evidence": "Release 2.0.0, Phase-01 epic P01-E01 (navaneeth-mysore/Appbase#3069), accepted Spec+Plan navaneeth-mysore/Appbase#3079: the provider-neutral ChatModel SPI is the published contract later AI epics and provider leaves build against (test: com.viveworks.appbase.ai.ChatModelApiTest#publicApiUsesOnlyReactiveReturnTypes asserts the public surface is reactive-only and reflectively enumerated).",
+      "evidence": "Release 2.0.0, Phase-01 epic P01-E01 (navaneeth-mysore/Appbase#3069), accepted Spec+Plan navaneeth-mysore/Appbase#3079: the provider-neutral ChatModel SPI is the published contract later AI epics and provider leaves build against (test: com.viveworks.appbase.ai.ChatModelApiTest#publicApiUsesOnlyReactiveReturnTypes asserts the public surface is reactive-only and reflectively enumerated). N03 governance and safe telemetry are planning task #3294 under the same accepted Spec+Plan.",
       "entry_points": [
-        "`ChatModel`, `ChatRequest`, `ChatResponse`, `ChatChunk`, `ChatMessage`, `ChatRole`, `TokenUsage`, `FinishReason`, `ChatModelCapabilities`, `ChatCapability`, `ChatLimits`, `ChatValidationException`, `ChatProviderException`, `ChatErrorCode`, `RetryDirective`, `RetryDisposition`, and the `com.viveworks.appbase.ai.testing` shared provider-conformance kit"
+        "`ChatModel`, `ChatRequest`, `ChatResponse`, `ChatChunk`, `ChatMessage`, `ChatRole`, `TokenUsage`, `FinishReason`, `ChatModelCapabilities`, `ChatCapability`, `ChatLimits`, `ChatValidationException`, `ChatProviderException`, `ChatErrorCode`, `RetryDirective`, `RetryDisposition`, and the `com.viveworks.appbase.ai.testing` shared provider-conformance kit",
+        "`com.viveworks.appbase.ai.governance.GovernedChatModel` is the reactive request/response/stream redaction and content-free telemetry enforcement boundary"
       ],
       "backend": "None of its own; a reactive contract provider leaves (`appbase-ai-openai`, `appbase-ai-anthropic`, N04) implement against",
       "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
-      "limitations": "This task (N01) ships only the neutral models, SPI, and module-boundary tests. Budget authorization (N02), redaction/telemetry (N03), and the provider leaves themselves (N04) land in later tasks of the same epic -- this artifact alone is not yet a usable end-to-end chat client."
+      "limitations": "N03's streaming boundary uses bounded per-subscription state: it may delay a possible sensitive suffix and reshape provider chunk boundaries/timing until content is provably safe, while preserving content order, backpressure, and cancellation. Candidate overflow, redactor failure, and a stream ending without a terminal chunk fail closed. Provider leaves themselves (N04) remain separate, so this artifact alone is not a usable end-to-end chat client."
     },
     "com.viveworks.appbase:appbase-ai-core-blocking": {
       "family": "ai",
@@ -653,13 +655,14 @@
     "com.viveworks.appbase:appbase-ai-core-common": {
       "family": "ai",
       "support": "supported-public",
-      "evidence": "Release 2.0.0, Phase-01 epic P01-E01 (navaneeth-mysore/Appbase#3069), split out of appbase-ai-core during PR#52's round-2 H1 review fix (PR#52, not yet merged as of this entry): the neutral request/response/error-taxonomy models both appbase-ai-core and appbase-ai-core-blocking publish as part of their own contracts now ship from this module, so a blocking-only consumer never pulls in Reactor transitively (test: com.viveworks.appbase.ai.blocking.BlockingChatModelApiTest#resolvedRuntimeClasspathNeverContainsReactor proves the resolved classpath, not just the literal pom, is Reactor-free).",
+      "evidence": "Release 2.0.0, Phase-01 epic P01-E01 (navaneeth-mysore/Appbase#3069), split out of appbase-ai-core during PR#52's round-2 H1 review fix (PR#52, not yet merged as of this entry): the neutral request/response/error-taxonomy models both appbase-ai-core and appbase-ai-core-blocking publish as part of their own contracts now ship from this module, so a blocking-only consumer never pulls in Reactor transitively (test: com.viveworks.appbase.ai.blocking.BlockingChatModelApiTest#resolvedRuntimeClasspathNeverContainsReactor proves the resolved classpath, not just the literal pom, is Reactor-free). N03 governance and safe telemetry are planning task #3294 under accepted Spec+Plan navaneeth-mysore/Appbase#3079.",
       "entry_points": [
-        "`ChatRequest`, `ChatResponse`, `ChatChunk`, `ChatMessage`, `ChatRole`, `TokenUsage`, `FinishReason`, `ChatModelCapabilities`, `ChatCapability`, `ChatLimits`, `ChatValidationException`, `ChatProviderException`, `ChatErrorCode`, `RetryDirective`, `RetryDisposition` -- the same package (`com.viveworks.appbase.ai`) as appbase-ai-core, a deliberate split-package-across-jars so no consumer import changes"
+        "`ChatRequest`, `ChatResponse`, `ChatChunk`, `ChatMessage`, `ChatRole`, `TokenUsage`, `FinishReason`, `ChatModelCapabilities`, `ChatCapability`, `ChatLimits`, `ChatValidationException`, `ChatProviderException`, `ChatErrorCode`, `RetryDirective`, `RetryDisposition` -- the same package (`com.viveworks.appbase.ai`) as appbase-ai-core, a deliberate split-package-across-jars so no consumer import changes",
+        "`com.viveworks.appbase.ai.governance.ChatRedactor`, `ChatStreamRedactor`, `DefaultChatRedactor`, `ChatRedactionException`, `ChatTelemetry`, and `ChatTelemetryEvent` provide the Reactor-free governance and observation contracts"
       ],
       "backend": "None of its own; depended on by both appbase-ai-core (reactive) and appbase-ai-core-blocking (synchronous) as their shared, Reactor-free neutral-model layer",
       "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
-      "limitations": "Pure model/validation/error-taxonomy layer -- no SPI of its own. The reactive and synchronous SPIs that consume it (ChatModel, BlockingChatModel) live in their own sibling modules, each with its own entry in this file."
+      "limitations": "The default N03 detector selectively redacts caller-facing PII and credential forms while retaining non-sensitive content. `ChatStreamRedactor` is explicitly per-subscription and stateful so sensitive values split across arbitrary chunk boundaries are not released as fragments; bounded candidate overflow fails closed. Telemetry contracts expose only closed structural dimensions, latency, and optional token usage, never raw prompts, completions, errors, secrets, headers, metadata, or request identifiers. Reactive and synchronous model SPIs remain in sibling modules."
     },
     "com.viveworks.appbase:appbase-ai-openai": {
       "family": "ai",
