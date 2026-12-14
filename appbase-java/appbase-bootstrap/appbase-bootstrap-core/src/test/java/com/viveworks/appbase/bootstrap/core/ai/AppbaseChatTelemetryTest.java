@@ -205,7 +205,8 @@ class AppbaseChatTelemetryTest {
 
     private static String capturedSinks(final SimpleMeterRegistry registry,
                                         final List<JaegerSpan> spans,
-                                        final List<ILoggingEvent> events) {
+                                        final List<ILoggingEvent> events)
+    {
         final StringBuilder captured = new StringBuilder();
         for (Meter meter : registry.getMeters()) {
             captured.append(meter.getId().getName()).append(meter.getId().getTags());
@@ -232,7 +233,8 @@ class AppbaseChatTelemetryTest {
     }
 
     private static void appendThrowable(final StringBuilder captured,
-                                        final IThrowableProxy throwable) {
+                                        final IThrowableProxy throwable)
+    {
         if (throwable == null) {
             return;
         }
@@ -269,7 +271,8 @@ class AppbaseChatTelemetryTest {
         }
 
         private AppbaseChatTelemetry telemetry(final Set<String> providers,
-                                               final Set<String> models) {
+                                               final Set<String> models)
+        {
             final MetricService metricService = mock(MetricService.class);
             final TracerService tracerService = mock(TracerService.class);
             final LogService logService = mock(LogService.class);
