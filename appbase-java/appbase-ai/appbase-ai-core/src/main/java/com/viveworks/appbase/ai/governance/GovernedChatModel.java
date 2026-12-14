@@ -33,6 +33,7 @@ import reactor.core.publisher.SignalType;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.LongSupplier;
 import java.util.regex.Pattern;
@@ -49,8 +50,11 @@ import java.util.regex.Pattern;
 public final class GovernedChatModel implements ChatModel {
 
     private static final int MAX_TELEMETRY_ALLOWLIST_SIZE = 32;
+    private static final String OTHER_TELEMETRY_DIMENSION = "other";
     private static final Pattern TELEMETRY_DIMENSION =
             Pattern.compile("[A-Za-z0-9._-]{1,64}");
+    private static final Pattern SECRET_LIKE_TELEMETRY_DIMENSION = Pattern.compile(
+            "(?i)(secret|token|password|passwd|credential|bearer|api[-_.]?key|^sk[-_.])");
 
     private final ChatModel delegate;
     private final ChatRedactor redactor;
@@ -141,16 +145,21 @@ public final class GovernedChatModel implements ChatModel {
         return Flux.defer(() -> {
             final Observation observation = new Observation(ChatTelemetryEvent.Operation.STREAM);
             return Mono.fromCallable(this::safeStreamRedactor)
-                    .flatMapMany(streamRedactor ->
-                            Flux.defer(() -> delegate.stream(safeRequest(request)))
+                    .flatMapMany(streamRedactor -> {
+                        final AtomicBoolean disposed = new AtomicBoolean();
+                        return Flux.defer(() -> {
+                            final ChatRequest safeRequest = safeRequest(request);
+                            return delegate.stream(safeRequest)
+                                    .map(chunk -> requireMatchingRequest(safeRequest, chunk))
                                     .takeUntil(chunk -> chunk.finishReason().isPresent())
                                     .concatMapIterable(chunk ->
                                             safeChunks(streamRedactor.redact(chunk)), 1)
                                     .concatWith(Flux.defer(() -> Flux.fromIterable(
                                             safeChunks(streamRedactor.complete()))))
                                     .doOnNext(chunk -> chunk.usage().ifPresent(usage ->
-                                            observation.usage.set(Optional.of(usage))))
-                                    .doOnCancel(streamRedactor::cancel))
+                                            observation.usage.set(Optional.of(usage))));
+                        }).doFinally(signal -> dispose(streamRedactor, disposed));
+                    })
                     .onErrorResume(this::safeFluxFailure)
                     .doOnError(ignored -> observation.outcome.set(ChatTelemetryEvent.Outcome.ERROR))
                     .doFinally(observation::finish);
@@ -188,6 +197,25 @@ public final class GovernedChatModel implements ChatModel {
         return List.copyOf(chunks);
     }
 
+    private static ChatChunk requireMatchingRequest(final ChatRequest request,
+                                                    final ChatChunk chunk)
+    {
+        if (chunk == null || !request.requestId().equals(chunk.requestId())) {
+            throw new ChatRedactionException();
+        }
+        return chunk;
+    }
+
+    private static void dispose(final ChatStreamRedactor streamRedactor,
+                                final AtomicBoolean disposed)
+    {
+        if (disposed.compareAndSet(false, true)) {
+            Mono.fromRunnable(streamRedactor::cancel)
+                    .onErrorComplete()
+                    .subscribe();
+        }
+    }
+
     private <T> Mono<T> safeMonoFailure(final Throwable failure) {
         return safeFailure(failure).flatMap(safe -> Mono.error(safe));
     }
@@ -213,13 +241,18 @@ public final class GovernedChatModel implements ChatModel {
 
     private static boolean validAllowList(final Set<String> values) {
         return values != null && values.size() <= MAX_TELEMETRY_ALLOWLIST_SIZE &&
-                values.stream().allMatch(value -> value != null &&
-                        TELEMETRY_DIMENSION.matcher(value).matches());
+                values.stream().allMatch(GovernedChatModel::validTelemetryDimension);
     }
 
     private static String safeDimension(final String value, final Set<String> allowed) {
+        return validTelemetryDimension(value) && allowed.contains(value) ?
+                value : OTHER_TELEMETRY_DIMENSION;
+    }
+
+    private static boolean validTelemetryDimension(final String value) {
         return value != null && TELEMETRY_DIMENSION.matcher(value).matches() &&
-                allowed.contains(value) ? value : "other";
+                !OTHER_TELEMETRY_DIMENSION.equals(value) &&
+                !SECRET_LIKE_TELEMETRY_DIMENSION.matcher(value).find();
     }
 
     private final class Observation {
