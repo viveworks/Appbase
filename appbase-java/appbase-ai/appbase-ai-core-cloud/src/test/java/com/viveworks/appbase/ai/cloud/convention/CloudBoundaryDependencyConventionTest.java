@@ -61,7 +61,7 @@ import java.util.stream.Stream;
  * import-line scan with a fully qualified call (round-1 review finding H3) -- the convention
  * test's own file is excluded from that scan since it legitimately documents the forbidden
  * prefixes as literal strings (verified not to be the only thing excluded:
- * {@link #onlyThisConventionPackageIsExcludedFromTheLiveScan()}).
+ * {@link #onlyThisDetectorFileIsExcludedFromTheLiveScanNotTheWholePackage()}).
  *
  * <p>No N02-N04 leaf exists yet, so today's real scan is honestly expected to find zero matches
  * -- {@link #theLiveAppbaseAiReactorHasNoForbiddenSourceReferenceToday()} and
@@ -159,16 +159,19 @@ class CloudBoundaryDependencyConventionTest {
 
     /**
      * The only reason the live source scan can find zero matches today while this very file
-     * legitimately contains every forbidden prefix as documentation text is the explicit
-     * {@code convention} package exclusion in {@link #scanForForbiddenSourceReferences}. Proves
-     * that exclusion is exactly this file (and not, say, the whole module), by scanning this
-     * file's own real on-disk content directly.
+     * legitimately contains every forbidden prefix as documentation text is the explicit,
+     * single-file exclusion in {@link #scanForForbiddenSourceReferences}. Proves that exclusion
+     * is exactly this one file, not the whole {@code convention} package (round-2 review finding
+     * H2: a package-wide exclusion would silently pass a real forbidden reference planted in any
+     * sibling file of this package), by scanning this file's own real on-disk content directly
+     * and by checking a hypothetical sibling file's path is not excluded.
      */
     @Test
-    void onlyThisConventionPackageIsExcludedFromTheLiveScan() {
-        final Path thisFile = aiReactorRoot()
-                .resolve("appbase-ai-core-cloud/src/test/java/com/viveworks/appbase/ai/cloud/convention")
-                .resolve(CloudBoundaryDependencyConventionTest.class.getSimpleName() + ".java");
+    void onlyThisDetectorFileIsExcludedFromTheLiveScanNotTheWholePackage() {
+        final Path conventionPackage = aiReactorRoot()
+                .resolve("appbase-ai-core-cloud/src/test/java/com/viveworks/appbase/ai/cloud/convention");
+        final Path thisFile =
+                conventionPackage.resolve(CloudBoundaryDependencyConventionTest.class.getSimpleName() + ".java");
         Assertions.assertTrue(Files.isRegularFile(thisFile), "could not locate this test's own source file at " + thisFile);
         final String ownSource = readFile(thisFile);
         Assertions.assertTrue(forbiddenReferenceIn(ownSource).isPresent(),
@@ -176,6 +179,10 @@ class CloudBoundaryDependencyConventionTest {
                         "the self-exclusion this test exists to prove is now untestable, update the fixture");
         Assertions.assertTrue(isExcludedFromLiveScan(thisFile),
                 "this file is not excluded from the live scan despite legitimately documenting forbidden prefixes");
+        final Path hypotheticalSiblingFile = conventionPackage.resolve("SomeOtherConventionFixture.java");
+        Assertions.assertFalse(isExcludedFromLiveScan(hypotheticalSiblingFile),
+                "a sibling file in this same package is excluded from the live scan too -- " +
+                        "the exclusion is package-wide, not scoped to this one detector file");
     }
 
     @Test
@@ -224,6 +231,25 @@ class CloudBoundaryDependencyConventionTest {
                 "the POM detector flagged a compliant dependency as a false positive");
     }
 
+    /**
+     * Round-2 review finding H2: a property-indirected {@code groupId} element, with a value
+     * such as {@code ${aws.sdk.groupId}}, does not textually equal or start with any entry in
+     * {@link #FORBIDDEN_DEPENDENCY_GROUP_IDS}, so the plain equality/prefix check used to flag
+     * it unconditionally, regardless of what the property would resolve to.
+     */
+    @Test
+    void thePomScannerRejectsAPropertyIndirectedGroupIdFixture() {
+        final String propertyIndirectedPom = "<project>" +
+                "<dependencies>" +
+                "<dependency><groupId>${aws.sdk.groupId}</groupId>" +
+                "<artifactId>bedrockruntime</artifactId></dependency>" +
+                "</dependencies>" +
+                "</project>";
+        Assertions.assertFalse(forbiddenDependenciesIn(parseXmlString(propertyIndirectedPom)).isEmpty(),
+                "the POM detector let a property-indirected groupId through unflagged -- it would " +
+                        "be bypassed by exactly this coordinate even when it resolves to a forbidden one");
+    }
+
     // --- helpers -------------------------------------------------------------------------------------
 
     /** Locates {@code appbase-java/appbase-ai} by walking up from the working directory. */
@@ -259,16 +285,16 @@ class CloudBoundaryDependencyConventionTest {
     }
 
     /**
-     * Excludes this test's own {@code convention} package from the live scan: it legitimately
+     * Excludes exactly this detector's own source file from the live scan: it legitimately
      * documents every forbidden prefix as literal text (in this class's own Javadoc and the
      * {@code FORBIDDEN_*} maps), which would otherwise self-flag the moment the scan stopped
-     * being import-line-restricted. No other file in {@code appbase-ai} references these
-     * prefixes at all (verified by hand when this exclusion was introduced); a future file
-     * outside this package that legitimately needs to mention a forbidden prefix as prose, not
-     * code, is not this test's problem to anticipate.
+     * being import-line-restricted. Scoped to this one file, not the whole {@code convention}
+     * package (round-2 review finding H2: the earlier, package-wide exclusion would silently
+     * pass a real forbidden reference planted in any sibling file of this package, such as a
+     * future convention test fixture).
      */
     private static boolean isExcludedFromLiveScan(final Path path) {
-        return path.toString().replace('\\', '/').contains("/ai/cloud/convention/");
+        return path.getFileName().toString().equals(CloudBoundaryDependencyConventionTest.class.getSimpleName() + ".java");
     }
 
     private static List<String> scanForForbiddenSourceReferences(final List<Path> sources) {
@@ -322,6 +348,14 @@ class CloudBoundaryDependencyConventionTest {
             final Element dep = (Element) deps.item(i);
             final String groupId = directChildText(dep, "groupId");
             if (groupId == null) {
+                continue;
+            }
+            if (groupId.contains("${")) {
+                final String artifactId = directChildText(dep, "artifactId");
+                hits.add(groupId + ":" + artifactId + " (property-indirected groupId -- this " +
+                        "reactor requires a literal groupId so this scan can check it; a " +
+                        "property reference bypasses the forbidden-groupId check even when it " +
+                        "would resolve to a forbidden coordinate, round-2 review finding H2)");
                 continue;
             }
             for (Map.Entry<String, String> forbidden : FORBIDDEN_DEPENDENCY_GROUP_IDS.entrySet()) {

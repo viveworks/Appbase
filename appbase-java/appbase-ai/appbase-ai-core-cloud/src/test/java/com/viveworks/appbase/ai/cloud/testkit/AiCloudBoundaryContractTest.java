@@ -35,6 +35,7 @@ import reactor.test.StepVerifier;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 /**
  * Shared, provider-neutral contract every Bedrock/Vertex AI/Azure OpenAI leaf's {@link ChatModel}
@@ -101,10 +102,12 @@ public abstract class AiCloudBoundaryContractTest<T> {
     public abstract ChatModel modelOverAnAsynchronouslyFailingCall();
 
     /**
-     * Builds a probe whose model is wired over a call that never completes, paired with
-     * whether that call was actually cancelled -- round-1 review finding H2: without this, a
-     * leaf that never applies {@link AiCloudCallDeadline} around its real call would otherwise
-     * pass the contract.
+     * Builds a probe whose model is wired over BOTH {@code complete()} and {@code stream()}
+     * never completing, paired with whether either call was actually cancelled -- round-1
+     * review finding H2: without this, a leaf that never applies {@link AiCloudCallDeadline}
+     * around its real call would otherwise pass the contract. The two call styles are asserted
+     * separately below (round-2 review finding H1): a leaf that applies the deadline to
+     * {@code complete()} but omits it from {@code stream()} must still fail.
      *
      * @return a hanging-call probe
      */
@@ -141,14 +144,45 @@ public abstract class AiCloudBoundaryContractTest<T> {
     @Test
     void aCallThatNeverCompletesIsBoundedByTheConfiguredDeadlineAndCancelsUpstream() {
         final HangingCallProbe probe = hangingCallProbe();
-        StepVerifier.withVirtualTime(() -> probe.model().complete(sampleRequest()))
+        assertHangingPublisherIsBoundedAndCancelled(
+                () -> probe.model().complete(sampleRequest()), probe.cancelled(), "complete()");
+    }
+
+    @Test
+    void aStreamThatNeverCompletesIsBoundedByTheConfiguredDeadlineAndCancelsUpstream() {
+        final HangingCallProbe probe = hangingCallProbe();
+        assertHangingPublisherIsBoundedAndCancelled(
+                () -> probe.model().stream(sampleRequest()), probe.cancelled(), "stream()");
+    }
+
+    /**
+     * Asserts a never-completing {@code publisherSupplier} is bounded by {@link #deadline()} and
+     * actually cancels {@code cancelled}'s underlying source. Exposed so a mutation test can
+     * invoke this directly against a leaf that bounds one call style but not the other --
+     * round-2 review finding H1: the two call styles must be asserted independently, since a
+     * leaf can apply {@link AiCloudCallDeadline} to {@code complete()} and omit it from
+     * {@code stream()} (or vice versa) and still pass a test that only ever exercised one.
+     *
+     * @param publisherSupplier builds a fresh never-completing {@code complete()}/{@code stream()}
+     *                          call each time it is subscribed
+     * @param cancelled flips to {@code true} when the underlying never-completing call is
+     *                  cancelled
+     * @param callStyleForMessage {@code "complete()"} or {@code "stream()"}, for the failure
+     *                            message only
+     */
+    public final void assertHangingPublisherIsBoundedAndCancelled(
+            final Supplier<? extends Publisher<?>> publisherSupplier,
+            final AtomicBoolean cancelled,
+            final String callStyleForMessage)
+    {
+        StepVerifier.withVirtualTime(publisherSupplier)
                 .expectSubscription()
                 .thenAwait(deadline().timeout().plus(Duration.ofSeconds(1)))
                 .expectError()
-                .verify();
-        Assertions.assertTrue(probe.wasCancelled(),
-                "the leaf's underlying call was never cancelled -- its configured " +
-                        "AiCloudCallDeadline was not actually applied around the real call");
+                .verify(Duration.ofSeconds(5));
+        Assertions.assertTrue(cancelled.get(),
+                "the leaf's underlying " + callStyleForMessage + " call was never cancelled -- " +
+                        "its configured AiCloudCallDeadline was not actually applied around it");
     }
 
     /**

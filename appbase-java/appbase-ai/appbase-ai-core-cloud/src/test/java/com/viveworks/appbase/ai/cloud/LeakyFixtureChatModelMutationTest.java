@@ -19,9 +19,12 @@
 
 package com.viveworks.appbase.ai.cloud;
 
+import com.viveworks.appbase.ai.ChatChunk;
 import com.viveworks.appbase.ai.ChatMessage;
 import com.viveworks.appbase.ai.ChatModel;
+import com.viveworks.appbase.ai.ChatModelCapabilities;
 import com.viveworks.appbase.ai.ChatRequest;
+import com.viveworks.appbase.ai.ChatResponse;
 import com.viveworks.appbase.ai.ChatRole;
 import com.viveworks.appbase.ai.cloud.testkit.AiCloudBoundaryContractTest;
 import com.viveworks.appbase.client.cloud.core.CloudProvider;
@@ -136,6 +139,44 @@ class LeakyFixtureChatModelMutationTest {
                 "the shared boundary contract must fail against a leaf that never translates an " +
                         "asynchronous call failure -- it passing here would mean the contract's " +
                         "H1 fix is itself vacuous");
+    }
+
+    /**
+     * Round-2 review finding H1: a leaf can bound {@code complete()} with
+     * {@link AiCloudCallDeadline} and simply omit it from {@code stream()} (a very plausible
+     * leaf bug, since the two call styles are implemented separately); the shared
+     * deadline/cancellation assertion must catch that omission when exercised against
+     * {@code stream()} specifically, not only against {@code complete()}. {@code complete()} is
+     * irrelevant to this mutation and is never invoked.
+     */
+    @Test
+    void theSharedStreamingDeadlineAssertionRejectsALeafThatOmitsTheDeadlineOnlyFromStream() {
+        final ChatModel unboundedStreamModel = new ChatModel() {
+            @Override
+            public ChatModelCapabilities capabilities() {
+                throw new UnsupportedOperationException("not exercised by this mutation");
+            }
+
+            @Override
+            public Mono<ChatResponse> complete(final ChatRequest request) {
+                throw new UnsupportedOperationException("not exercised by this mutation");
+            }
+
+            @Override
+            public Flux<ChatChunk> stream(final ChatRequest request) {
+                // Deliberately NOT bounded by any AiCloudCallDeadline -- the mutation under test.
+                return Flux.never();
+            }
+        };
+
+        final AiCloudBoundaryContractTest<FixtureProviderClient> probe = newProbe();
+        final AtomicBoolean neverCancelled = new AtomicBoolean();
+        Assertions.assertThrows(AssertionError.class,
+                () -> probe.assertHangingPublisherIsBoundedAndCancelled(
+                        () -> unboundedStreamModel.stream(probeSampleRequest()), neverCancelled, "stream()"),
+                "the shared streaming deadline/cancellation assertion must fail against a leaf " +
+                        "that never bounds stream() with a deadline -- it passing here would mean " +
+                        "the round-2 H1 fix is itself vacuous");
     }
 
     private static ChatRequest probeSampleRequest() {

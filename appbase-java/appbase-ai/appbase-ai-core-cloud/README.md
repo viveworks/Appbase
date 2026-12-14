@@ -13,8 +13,12 @@ deadline, and translates a raw `CloudClientException` into a secret-safe `ChatPr
 > builders, raw service-client namespaces, and the two retry libraries this codebase has never
 > used) -- anywhere in the file, not just on an import line, since a fully qualified call with no
 > import bypasses an import-line-only scan -- and every `pom.xml` under `appbase-ai` for a
-> forbidden dependency `groupId`, so a leaf can bypass neither the source scan nor the dependency
-> scan to construct a raw SDK/HTTP client directly instead of going through the types below.
+> forbidden dependency `groupId`, rejecting a property-indirected `groupId` outright since this
+> reactor requires literal coordinates so the scan can actually check them, so a leaf can bypass
+> neither the source scan nor the dependency scan to construct a raw SDK/HTTP client directly
+> instead of going through the types below. The self-exclusion the detector file needs to
+> legitimately document these prefixes as text is scoped to exactly that one file, not its whole
+> package.
 
 ## The boundary
 
@@ -96,16 +100,19 @@ class MyProviderChatModelContractTest extends AiCloudBoundaryContractTest<MyProv
 }
 ```
 
-For both `complete()` and `stream()`, it asserts: a client-acquisition failure surfaces as a
-`ChatProviderException` with no planted secret anywhere in the cause chain, AND the injected
-factory was actually invoked (an observable counter, not just the outcome -- a leaf that ignores
-`scope` and fabricates its own exception cannot pass by accident); an asynchronous/mid-stream
-call failure is translated the same way; and a call that never completes is bounded by the
-leaf's own `AiCloudCallDeadline` and actually cancels the underlying call.
-`LeakyFixtureChatModelMutationTest` proves these assertions actually fail against a deliberately
-non-compliant model (one that lets the raw `CloudClientException` propagate uncaught, on both
-the synchronous-acquisition and the asynchronous-call path) -- not just that they pass against a
-correct one.
+For both `complete()` and `stream()`, asserted independently (a leaf implements the two call
+styles separately, so a leaf can bound or translate one and not the other and must still fail
+if so), it asserts: a client-acquisition failure surfaces as a `ChatProviderException` with no
+planted secret anywhere in the cause chain, AND the injected factory was actually invoked (an
+observable counter, not just the outcome -- a leaf that ignores `scope` and fabricates its own
+exception cannot pass by accident); an asynchronous/mid-stream call failure is translated the
+same way; and the call never completes is bounded by the leaf's own `AiCloudCallDeadline` and
+actually cancels the underlying call -- `complete()` and `stream()` each get their own
+hanging-probe assertion, so a leaf that deadlines one and forgets the other still fails.
+`LeakyFixtureChatModelMutationTest` proves these assertions actually fail against deliberately
+non-compliant models (one that lets the raw `CloudClientException` propagate uncaught on both
+the synchronous-acquisition and the asynchronous-call path; another that deadlines `complete()`
+but omits the deadline from `stream()`) -- not just that they pass against a correct one.
 
 ## Configuration
 
