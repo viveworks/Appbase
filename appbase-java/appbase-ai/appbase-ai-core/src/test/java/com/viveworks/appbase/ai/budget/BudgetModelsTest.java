@@ -154,4 +154,20 @@ class BudgetModelsTest {
         final BudgetKey lower = new BudgetKey(SCOPE, "req-1");
         assertNotEquals(upper, lower, "case must not be folded into the same identity");
     }
+
+    @Test
+    void budgetIdentifiersRejectUnicodeFormatAndBidiOverrideCharacters() {
+        assertThrows(ChatValidationException.class,
+                () -> new BudgetKey(SCOPE, "req-1​"),
+                "a zero-width space (Unicode format character) must be refused even though the " +
+                        "field is not blank and contains no ISO control character");
+        assertThrows(ChatValidationException.class,
+                () -> new BudgetKey(SCOPE, "req-1‮-reversed"),
+                "a right-to-left override must be refused -- it could make a displayed or " +
+                        "logged identifier render as something other than what it actually is");
+        assertThrows(ChatValidationException.class,
+                () -> new BudgetScope("t‎", "p", "s"),
+                "a left-to-right mark must be refused the same way as any other Unicode format " +
+                        "character, not just explicit bidi overrides");
+    }
 }

@@ -64,12 +64,24 @@ public final class BudgetingChatModel implements ChatModel {
 
     private static final String DECORATOR_PROVIDER_ID = "budgeting-chat-model";
 
+    /**
+     * In-flight single-flight tracking shared by every {@link BudgetingChatModel} instance wrapping
+     * the same {@link BudgetLedger}, keyed by ledger identity so two decorators wrapping different
+     * ledgers never contend on each other's keys. Instance-local tracking would miss a concurrent
+     * duplicate call made through a second decorator instance wrapping the same ledger -- both
+     * would authorize independently, since the ledger's own {@code reserve()} is deliberately
+     * idempotent for a still-ACTIVE key (to tolerate a caller's own retried call), not a guard
+     * against two genuinely distinct delegate invocations racing each other.
+     */
+    private static final ConcurrentMap<BudgetLedger, ConcurrentMap<BudgetKey, Boolean>> IN_FLIGHT_KEYS_BY_LEDGER =
+            new ConcurrentHashMap<>();
+
     private final ChatModel delegate;
     private final BudgetLedger ledger;
     private final BudgetScope scope;
     private final BudgetEstimator estimator;
     private final BudgetOutcomeClassifier classifier;
-    private final ConcurrentMap<BudgetKey, Boolean> inFlightKeys = new ConcurrentHashMap<>();
+    private final ConcurrentMap<BudgetKey, Boolean> inFlightKeys;
 
     /**
      * Creates a budget-authorizing decorator bound to one budget scope.
@@ -104,6 +116,7 @@ public final class BudgetingChatModel implements ChatModel {
         this.scope = scope;
         this.estimator = estimator;
         this.classifier = classifier;
+        this.inFlightKeys = IN_FLIGHT_KEYS_BY_LEDGER.computeIfAbsent(ledger, ignored -> new ConcurrentHashMap<>());
     }
 
     @Override

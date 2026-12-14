@@ -107,7 +107,7 @@ public final class InMemoryBudgetLedger implements BudgetLedger {
             if (estimatedUnits > available) {
                 throw new BudgetOverrunException(key, estimatedUnits, available);
             }
-            scopeLedger.charged = saturatingAdd(scopeLedger.charged, estimatedUnits);
+            accumulate(scopeLedger, estimatedUnits);
             final Entry entry = new Entry(UUID.randomUUID().toString(), estimatedUnits, 1L,
                     EntryState.ACTIVE);
             entries.put(key, entry);
@@ -141,7 +141,7 @@ public final class InMemoryBudgetLedger implements BudgetLedger {
             }
             final long chargedUnits = outcome.chargedUnits(current.estimatedUnits);
             final long delta = saturatingSubtract(chargedUnits, current.estimatedUnits);
-            scopeLedger.charged = saturatingAdd(scopeLedger.charged, delta);
+            accumulate(scopeLedger, delta);
             current.version = current.version + 1;
             current.state = EntryState.RECONCILED;
         } finally {
@@ -163,6 +163,51 @@ public final class InMemoryBudgetLedger implements BudgetLedger {
             return clampNonNegative(saturatingSubtract(scopeLedger.limit, scopeLedger.charged));
         } finally {
             scopeLedger.lock.unlock();
+        }
+    }
+
+    /**
+     * Applies {@code delta} to a scope's running charge, tracking any amount plain saturation
+     * would otherwise silently discard as sticky {@link ScopeLedger#excessDebt}, so a later
+     * reduction (a release, or an actual lower than its estimate) can never expose capacity that
+     * was never truly available. Saturating {@code charged} alone at {@link Long#MAX_VALUE} loses
+     * the magnitude of how far over that true total really was; without tracking the discarded
+     * remainder, an unrelated later reduction would subtract from the saturated value as if it
+     * were exact, surfacing availability that the real, unclamped total never had.
+     *
+     * <p>A non-negative {@code delta} (a reservation, or a reconciliation that raises the charge)
+     * that would overflow records its overflow as debt instead of discarding it. A negative
+     * {@code delta} is absorbed by any outstanding debt first, and only reduces the visible charge
+     * once that debt reaches zero.
+     *
+     * @param scopeLedger scope whose charge is being adjusted
+     * @param delta signed amount to apply
+     */
+    private static void accumulate(final ScopeLedger scopeLedger, final long delta) {
+        if (delta >= 0) {
+            try {
+                scopeLedger.charged = Math.addExact(scopeLedger.charged, delta);
+            } catch (final ArithmeticException overflow) {
+                final long room = saturatingSubtract(Long.MAX_VALUE, scopeLedger.charged);
+                final long discarded = saturatingSubtract(delta, room);
+                scopeLedger.excessDebt = saturatingAdd(scopeLedger.excessDebt, discarded);
+                scopeLedger.charged = Long.MAX_VALUE;
+            }
+            return;
+        }
+        long reduction;
+        try {
+            reduction = Math.negateExact(delta);
+        } catch (final ArithmeticException overflow) {
+            reduction = Long.MAX_VALUE;
+        }
+        if (scopeLedger.excessDebt > 0) {
+            final long absorbed = Math.min(reduction, scopeLedger.excessDebt);
+            scopeLedger.excessDebt -= absorbed;
+            reduction = saturatingSubtract(reduction, absorbed);
+        }
+        if (reduction > 0) {
+            scopeLedger.charged = saturatingSubtract(scopeLedger.charged, reduction);
         }
     }
 
@@ -222,6 +267,7 @@ public final class InMemoryBudgetLedger implements BudgetLedger {
         private final ReentrantLock lock = new ReentrantLock();
         private final long limit;
         private long charged;
+        private long excessDebt;
 
         private ScopeLedger(final long limit) {
             this.limit = limit;

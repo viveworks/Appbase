@@ -144,4 +144,20 @@ class InMemoryBudgetLedgerTest {
                 "actual usage of 50 against a 20-unit limit must clamp the public availability " +
                         "at zero, never report a negative amount");
     }
+
+    @Test
+    void releaseAfterASeparateOverflowedReconciliationNeverExposesTheDiscardedDebtAsCapacity() {
+        final InMemoryBudgetLedger ledger = InMemoryBudgetLedger.withLimit(SCOPE, Long.MAX_VALUE);
+        final BudgetReservation first = ledger.reserve(new BudgetKey(SCOPE, "req-1"), 1);
+        final BudgetReservation second = ledger.reserve(new BudgetKey(SCOPE, "req-2"), 1);
+
+        ledger.reconcile(first, new BudgetOutcome.Actual(new TokenUsage(Long.MAX_VALUE, 0)));
+        ledger.reconcile(second, BudgetOutcome.RELEASED);
+
+        assertEquals(0, ledger.availableUnits(SCOPE),
+                "releasing an unrelated 1-unit reservation must never recover capacity that an " +
+                        "earlier reconciliation's own saturation discarded as real, unrecoverable " +
+                        "debt -- the true combined charge here exceeds Long.MAX_VALUE regardless " +
+                        "of the later release");
+    }
 }

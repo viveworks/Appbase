@@ -409,6 +409,76 @@ class BudgetingChatModelTest {
     }
 
     @Test
+    void concurrentDuplicateCallsAcrossTwoDecoratorInstancesSharingOneLedgerRefuseTheSecond()
+            throws Exception
+    {
+        final BudgetScope scope = scope("concurrent-duplicate-cross-decorator");
+        final InMemoryBudgetLedger ledger = InMemoryBudgetLedger.withLimit(scope, 100);
+        final BudgetEstimator contentLengthEstimator = request ->
+                request.messages().get(0).content().length();
+        final CountDownLatch delegateEntered = new CountDownLatch(1);
+        final CountDownLatch releaseDelegate = new CountDownLatch(1);
+        final AtomicInteger invocations = new AtomicInteger();
+        final ChatResponse response = responseWithUsage("req-shared", new TokenUsage(1, 1));
+        final ChatModel blockingOnceDelegate = new ChatModel() {
+            @Override
+            public ChatModelCapabilities capabilities() {
+                return new ChatModelCapabilities("blocking", "model-1",
+                        Set.of(ChatCapability.COMPLETION, ChatCapability.STREAMING));
+            }
+
+            @Override
+            public Mono<ChatResponse> complete(final ChatRequest request) {
+                invocations.incrementAndGet();
+                return Mono.fromCallable(() -> {
+                    delegateEntered.countDown();
+                    releaseDelegate.await(10, TimeUnit.SECONDS);
+                    return response;
+                }).subscribeOn(Schedulers.boundedElastic());
+            }
+
+            @Override
+            public Flux<ChatChunk> stream(final ChatRequest request) {
+                return Flux.never();
+            }
+        };
+        // Two independent decorator instances, deliberately not sharing any object other than the
+        // ledger and the scope -- instance-local single-flight tracking would miss this race.
+        final BudgetingChatModel firstDecorator = new BudgetingChatModel(blockingOnceDelegate, ledger,
+                scope, contentLengthEstimator, BudgetOutcomeClassifier.conservativeDefault());
+        final BudgetingChatModel secondDecorator = new BudgetingChatModel(blockingOnceDelegate, ledger,
+                scope, contentLengthEstimator, BudgetOutcomeClassifier.conservativeDefault());
+
+        final ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            final Future<ChatResponse> first = executor.submit(() ->
+                    firstDecorator.complete(request("req-shared", "short")).block(Duration.ofSeconds(10)));
+            assertTrue(delegateEntered.await(10, TimeUnit.SECONDS),
+                    "the first call must have reached the delegate before the second races it");
+
+            final Future<RuntimeException> second = executor.submit(() -> attemptCompleteExpectingFailure(
+                    secondDecorator, request("req-shared", "a much longer mismatched request body")));
+            final RuntimeException secondOutcome = second.get(10, TimeUnit.SECONDS);
+            releaseDelegate.countDown();
+            final ChatResponse firstOutcome = first.get(10, TimeUnit.SECONDS);
+
+            assertEquals(response, firstOutcome);
+            assertTrue(secondOutcome instanceof ConcurrentDuplicateCallException,
+                    "a second decorator instance wrapping the same ledger must refuse the same " +
+                            "in-flight key just as a second call on the same instance would -- " +
+                            "single-flight tracking must be shared by ledger, not per instance");
+            assertEquals(1, invocations.get(),
+                    "exactly one provider invocation must happen per key, even split across two " +
+                            "decorator instances wrapping the same ledger");
+            assertEquals(98, ledger.availableUnits(scope),
+                    "exactly one reconciliation -- the winner's real usage -- must apply to the " +
+                            "shared key");
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
     void capabilitiesDelegatesToTheWrappedModel() {
         final BudgetScope scope = scope("capabilities");
         final InMemoryBudgetLedger ledger = InMemoryBudgetLedger.withLimit(scope, 100);
