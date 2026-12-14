@@ -5,14 +5,14 @@
   "package_classification": {
     "explicit": 14,
     "package_rule": "owner-approved rule-based default recorded on 2026-09-27",
-    "rule": 274
+    "rule": 275
   },
   "schema": 1,
   "summary": {
     "deferred-unsupported": 5,
     "generated-only": 1,
     "internal-implementation": 9,
-    "supported-public": 47
+    "supported-public": 48
   },
   "artifacts": [
    {
@@ -97,6 +97,29 @@
     "owning_module": "appbase-java/appbase-ai/appbase-ai-core-blocking",
     "packages": [
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai.blocking", "public_members": 3, "public_type_count": 1, "public_types": ["BlockingChatModel"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "supported-public",
+    "type": "maven-jar",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-ai-core-cloud",
+    "backend": "None of its own; composes appbase-client-cloud-core's CloudClientFactory/CloudCredentialReference (the Cloud-side client) with appbase-ai-core's ChatModel/ChatProviderException (the AI-side contract)",
+    "doc_issue": 3069,
+    "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
+    "entry_points": ["`AiCloudClientScope`, `AiCloudCallDeadline`, `CloudToAiFailureTranslator`, and the `com.viveworks.appbase.ai.cloud.testkit` shared boundary-conformance kit"],
+    "evidence": "Release 2.0.0, Phase-01 epic P01-E03 (navaneeth-mysore/Appbase#3071 N01, navaneeth-mysore/Appbase#3348): the Cloud-to-AI boundary a leaf (Bedrock, Vertex AI, Azure OpenAI, N02-N04) must go through to acquire a client, bound a call, and translate a Cloud failure (test: com.viveworks.appbase.ai.cloud.convention.CloudBoundaryDependencyConventionTest#theLiveAppbaseAiReactorHasNoForbiddenImportToday asserts the live appbase-ai reactor carries no forbidden provider-SDK/credential/retry-library import today).",
+    "exported_by_bom": true,
+    "family": "ai",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-ai-core-cloud",
+    "limitations": "This task (N01) ships only the boundary adapters, dependency-enforcement tests, and shared contract test kit -- no provider leaf exists yet. N02 (Bedrock), N03 (Vertex AI), and N04 (Azure OpenAI) are the leaves that consume this module; this artifact alone is not yet a usable end-to-end chat client.",
+    "module_group": "ai",
+    "module_path": "appbase-java/appbase-ai/appbase-ai-core-cloud",
+    "owning_module": "appbase-java/appbase-ai/appbase-ai-core-cloud",
+    "packages": [
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai.cloud", "public_members": 10, "public_type_count": 3, "public_types": ["AiCloudCallDeadline", "AiCloudClientScope", "CloudToAiFailureTranslator"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 1, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "supported-public",
