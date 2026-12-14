@@ -109,11 +109,18 @@ class GovernedChatModelTest {
                 throw new IllegalStateException("failed with jane@example.com");
             }
 
-            @Override public ChatResponse redactResponse(final ChatResponse response) {
+            @Override
+            public ChatResponse redactResponse(final ChatResponse response) {
                 return response;
             }
-            @Override public ChatChunk redactChunk(final ChatChunk chunk) { return chunk; }
-            @Override public RuntimeException redactFailure(final Throwable failure) {
+
+            @Override
+            public ChatChunk redactChunk(final ChatChunk chunk) {
+                return chunk;
+            }
+
+            @Override
+            public RuntimeException redactFailure(final Throwable failure) {
                 return new IllegalStateException("jane@example.com");
             }
         };
@@ -152,27 +159,46 @@ class GovernedChatModelTest {
                 return selective.redactChunk(chunk);
             }
 
-            @Override public RuntimeException redactFailure(final Throwable failure) {
+            @Override
+            public RuntimeException redactFailure(final Throwable failure) {
                 return selective.redactFailure(failure);
             }
-            @Override public ChatStreamRedactor newStreamRedactor() {
+
+            @Override
+            public ChatStreamRedactor newStreamRedactor() {
                 final ChatStreamRedactor stream = selective.newStreamRedactor();
                 return new ChatStreamRedactor() {
-                    @Override public List<ChatChunk> redact(final ChatChunk chunk) {
+                    @Override
+                    public List<ChatChunk> redact(final ChatChunk chunk) {
                         order.add("redact-chunk");
                         return stream.redact(chunk);
                     }
-                    @Override public List<ChatChunk> complete() { return stream.complete(); }
-                    @Override public void cancel() { stream.cancel(); }
+
+                    @Override
+                    public List<ChatChunk> complete() {
+                        return stream.complete();
+                    }
+
+                    @Override
+                    public void cancel() {
+                        stream.cancel();
+                    }
                 };
             }
         };
         final ChatModel delegate = new ChatModel() {
-            @Override public ChatModelCapabilities capabilities() { return CAPABILITIES; }
-            @Override public Mono<ChatResponse> complete(final ChatRequest request) {
+            @Override
+            public ChatModelCapabilities capabilities() {
+                return CAPABILITIES;
+            }
+
+            @Override
+            public Mono<ChatResponse> complete(final ChatRequest request) {
                 return Mono.never();
             }
-            @Override public Flux<ChatChunk> stream(final ChatRequest request) {
+
+            @Override
+            public Flux<ChatChunk> stream(final ChatRequest request) {
                 order.add("provider");
                 assertSafe(request.messages().get(0).content());
                 return Flux.concat(Flux.just(chunk(0, PII, false)), Flux.never());
@@ -299,11 +325,18 @@ class GovernedChatModelTest {
                 .verify();
 
         final ChatModel throwing = new ChatModel() {
-            @Override public ChatModelCapabilities capabilities() { return CAPABILITIES; }
-            @Override public Mono<ChatResponse> complete(final ChatRequest request) {
+            @Override
+            public ChatModelCapabilities capabilities() {
+                return CAPABILITIES;
+            }
+
+            @Override
+            public Mono<ChatResponse> complete(final ChatRequest request) {
                 throw new IllegalStateException("jane@example.com");
             }
-            @Override public Flux<ChatChunk> stream(final ChatRequest request) {
+
+            @Override
+            public Flux<ChatChunk> stream(final ChatRequest request) {
                 throw new IllegalStateException("jane@example.com");
             }
         };
@@ -464,12 +497,21 @@ class GovernedChatModelTest {
 
         final List<String> syncOrder = new ArrayList<>();
         final ChatModel syncDelegate = new ChatModel() {
-            @Override public ChatModelCapabilities capabilities() { return CAPABILITIES; }
-            @Override public Mono<ChatResponse> complete(final ChatRequest request) {
+            @Override
+            public ChatModelCapabilities capabilities() {
+                return CAPABILITIES;
+            }
+
+            @Override
+            public Mono<ChatResponse> complete(final ChatRequest request) {
                 syncOrder.add("provider");
                 throw new IllegalStateException("raw-secret");
             }
-            @Override public Flux<ChatChunk> stream(final ChatRequest request) { return Flux.never(); }
+
+            @Override
+            public Flux<ChatChunk> stream(final ChatRequest request) {
+                return Flux.never();
+            }
         };
         final GovernedChatModel sync = new GovernedChatModel(syncDelegate,
                 orderedRedactor(syncOrder), ChatTelemetry.NOOP);
@@ -478,31 +520,48 @@ class GovernedChatModelTest {
 
         final List<String> terminalOrder = new ArrayList<>();
         final ChatRedactor terminalRedactor = new ForwardingRedactor() {
-            @Override public ChatRequest redactRequest(final ChatRequest request) {
+            @Override
+            public ChatRequest redactRequest(final ChatRequest request) {
                 terminalOrder.add("request");
                 return super.redactRequest(request);
             }
-            @Override public ChatStreamRedactor newStreamRedactor() {
+
+            @Override
+            public ChatStreamRedactor newStreamRedactor() {
                 final ChatStreamRedactor stream = super.newStreamRedactor();
                 return new ChatStreamRedactor() {
-                    @Override public List<ChatChunk> redact(final ChatChunk chunk) {
+                    @Override
+                    public List<ChatChunk> redact(final ChatChunk chunk) {
                         terminalOrder.add("terminal-redact");
                         return stream.redact(chunk);
                     }
-                    @Override public List<ChatChunk> complete() {
+
+                    @Override
+                    public List<ChatChunk> complete() {
                         terminalOrder.add("terminal-flush");
                         return stream.complete();
                     }
-                    @Override public void cancel() { stream.cancel(); }
+
+                    @Override
+                    public void cancel() {
+                        stream.cancel();
+                    }
                 };
             }
         };
         final ChatModel terminalDelegate = new ChatModel() {
-            @Override public ChatModelCapabilities capabilities() { return CAPABILITIES; }
-            @Override public Mono<ChatResponse> complete(final ChatRequest request) {
+            @Override
+            public ChatModelCapabilities capabilities() {
+                return CAPABILITIES;
+            }
+
+            @Override
+            public Mono<ChatResponse> complete(final ChatRequest request) {
                 return Mono.never();
             }
-            @Override public Flux<ChatChunk> stream(final ChatRequest request) {
+
+            @Override
+            public Flux<ChatChunk> stream(final ChatRequest request) {
                 terminalOrder.add("provider");
                 return Flux.just(chunk(0, "safe terminal", true));
             }
