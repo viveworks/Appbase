@@ -21,7 +21,7 @@ This raw file count is an upper bound on the surface, not the work list: it coun
 
 ## Work list
 
-**Package split:** the owner-approved package rule classified 275 packages; explicit rules classified 14.
+**Package split:** the owner-approved package rule classified 274 packages; explicit rules classified 14.
 
 Counts cover **supported-public Java artifacts**, and within them only packages classified
 `supported-public`. Packages still `unclassified` are counted separately — they are an upper
