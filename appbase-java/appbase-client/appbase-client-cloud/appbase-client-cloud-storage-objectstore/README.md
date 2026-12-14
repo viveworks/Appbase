@@ -12,6 +12,7 @@ object-store leaf is a dependency/config change, never a caller-code change.
 | An inclusive byte range for a ranged `get` | `ByteRange` |
 | Conditional/versioned writes | `PutCondition` |
 | Cursor-based listing | `ListCursor`, `ListPage` |
+| Multipart upload handle and part receipt | `MultipartUpload`, `MultipartPart` |
 | The accessor contract every leaf implements | `ObjectStoreAccessor` |
 | Sanitized failure type | `ObjectStoreException` (extends `appbase-client-cloud-core`'s `CloudClientException`) |
 | The neutral fake every leaf's own test also runs against | `InMemoryObjectStoreAccessor` |
@@ -22,9 +23,9 @@ object-store leaf is a dependency/config change, never a caller-code change.
 - **Not a provider SDK dependency.** This module has zero AWS/GCP/Azure SDK classes on its
   classpath -- `appbase-client-cloud-aws-s3` (an existing module) and the GCS/Azure leaves this
   epic still owes depend on this module and on `appbase-client-cloud-core`, never the reverse.
-- **Not a provider leaf.** This authorized increment covers conditional/versioned writes and
-  cursor pagination. Multipart/cancellation, AWS/GCP/Azure adapters, shared provider conformance,
-  and migration proof remain named successor work tracked by navaneeth-mysore/Appbase#4085.
+- **Not a provider leaf.** The neutral contract now covers conditional/versioned writes, cursor
+  pagination, and multipart begin/part/complete/abort. AWS/GCP/Azure adapters and their shared
+  provider conformance remain tracked by navaneeth-mysore/Appbase#4085.
 - **Not a health checker.** `appbase-service-core`'s existing `S3HealthChecker` (and its GCS/Azure
   counterparts, once they exist) stay exactly where they are -- they already do active,
   provider-specific probes and depend on the relevant client module; this module, one layer
@@ -41,6 +42,22 @@ exactly. This is the same "reactive handle onto a blocking resource" pattern
 `AbstractReactiveAccessor.monoFromBlocking` already documents elsewhere in Appbase: obtaining the
 stream (resolving the range/condition, opening the connection) is the part made reactive; the
 `InputStream` itself, once obtained, is read synchronously like any other JDK stream.
+
+Multipart uploads are explicit sessions. Parts are numbered and streamed with bounded demand;
+the object is not visible until `completeMultipartUpload` atomically publishes a strictly ordered
+receipt list. Each receipt holds a redacted opaque completion coordinate rather than an S3-only
+etag: S3 uses its part etag, Azure uses its block id, and GCS uses its committed-offset token.
+Cancelling or failing an in-flight part starts abort; `abortMultipartUpload` is idempotent and
+does not complete until in-flight parts are cancelled/drained, so late provider success cannot
+resurrect an aborted session. Closing an accessor applies the same abort-and-drain protocol to
+every active session. The write condition is re-evaluated at completion, preventing a long-running
+upload from overwriting a newer object after its version changed.
+
+The contract is intentionally finite: 8 MiB per part, 64 MiB per multipart object, and at most
+16 concurrently buffering part publishers per accessor. The neutral fake additionally admits at
+most 128 active sessions with a 15-minute TTL. It retains bounded chunks instead of an unbounded
+`ByteArrayOutputStream`; exceeding a byte bound aborts the session and fails closed. Real provider
+leaves stream directly into their SDK while enforcing the same portable boundary.
 
 ```java
 ObjectStoreAccessor accessor = objectStoreClientFactory.createClient(credentialReference);
@@ -84,16 +101,18 @@ bean using this module's types plus `appbase-client-cloud-core`'s `CloudClientFa
 ## Tests
 
 - `BlobTest`, `ByteRangeTest` -- model-type validation and equality.
-- `PutConditionTest`, `ListCursorTest`, `ListPageTest` -- conditional and pagination value
-  contracts.
+- `PutConditionTest`, `ListCursorTest`, `ListPageTest`, `MultipartUploadTest`,
+  `MultipartPartTest` -- conditional, pagination, and multipart value contracts.
 - `ObjectStoreExceptionTest` -- hierarchy and message-content checks.
 - `ObjectStoreAccessorContractTest` -- the shared behavioral suite (round-trip, ranged read,
-  conditional write, paginated list, concurrent conditional-write races, idempotent delete,
-  missing-key failure, and overwrite).
+  conditional write, paginated list, multipart completion/abort/cancellation/backpressure,
+  provider-failure cleanup, abort drain, late-success and completion races, part bounds,
+  concurrent conditional-write races, idempotent delete, missing-key failure, and overwrite).
 - `ObjectStoreAccessorCompatibilityTest` -- compile-time control proving a legacy implementor
-  remains source-compatible, plus the conditional-put and pagination compatibility adapters.
-- `InMemoryObjectStoreAccessorTest` -- extends the contract suite, plus state-isolation and
-  out-of-range checks specific to the fake.
+  remains source-compatible, plus the conditional-put, pagination, and multipart compatibility
+  adapters.
+- `InMemoryObjectStoreAccessorTest` -- extends the contract suite, plus state-isolation,
+  out-of-range, active-session/expiry, part-byte, and session-byte bounds specific to the fake.
 
 ## See also
 
