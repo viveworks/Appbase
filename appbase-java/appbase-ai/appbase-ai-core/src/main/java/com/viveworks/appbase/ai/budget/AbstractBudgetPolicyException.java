@@ -32,7 +32,8 @@ import java.io.Serial;
  * @since 2.0.0
  */
 public abstract sealed class AbstractBudgetPolicyException extends RuntimeException
-        permits BudgetOverrunException, DuplicateReservationException, StaleBudgetVersionException
+        permits BudgetOverrunException, ConcurrentDuplicateCallException, DuplicateReservationException,
+                StaleBudgetVersionException
 {
 
     @Serial

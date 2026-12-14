@@ -36,16 +36,24 @@ import com.viveworks.appbase.ai.TokenUsage;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 import reactor.test.StepVerifier;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BudgetingChatModelTest {
 
@@ -142,7 +150,7 @@ class BudgetingChatModelTest {
     }
 
     @Test
-    void completionCancellationReleasesReservation() {
+    void completionCancellationAfterSubscriptionReconcilesAmbiguousNotReleased() {
         final BudgetScope scope = scope("complete-cancel");
         final InMemoryBudgetLedger ledger = InMemoryBudgetLedger.withLimit(scope, 100);
         final BudgetingChatModel model = new BudgetingChatModel(model(Mono.never(), Flux.never()),
@@ -150,13 +158,28 @@ class BudgetingChatModelTest {
 
         StepVerifier.create(model.complete(request("req-1"))).thenCancel().verify();
 
-        assertEquals(100, ledger.availableUnits(scope),
-                "a cancelled call must release its reservation, not leave it dangling");
+        assertEquals(90, ledger.availableUnits(scope),
+                "a cancellation after subscription is not proof the provider did zero billable " +
+                        "work, so the estimate must stay charged as ambiguous, not be released");
     }
 
     @Test
-    void streamCancellationMidwayReleasesReservation() {
-        final BudgetScope scope = scope("stream-cancel");
+    void streamCancellationBeforeAnyChunkReconcilesAmbiguousNotReleased() {
+        final BudgetScope scope = scope("stream-cancel-before-chunk");
+        final InMemoryBudgetLedger ledger = InMemoryBudgetLedger.withLimit(scope, 100);
+        final BudgetingChatModel model = new BudgetingChatModel(model(Mono.never(), Flux.never()),
+                ledger, scope, FIXED_ESTIMATE_10, BudgetOutcomeClassifier.conservativeDefault());
+
+        StepVerifier.create(model.stream(request("req-1")), 0).thenCancel().verify();
+
+        assertEquals(90, ledger.availableUnits(scope),
+                "a stream cancelled before any chunk is observed must stay ambiguous, not be " +
+                        "optimistically released");
+    }
+
+    @Test
+    void streamCancellationAfterNonTerminalChunkReconcilesAmbiguousNotReleased() {
+        final BudgetScope scope = scope("stream-cancel-midway");
         final InMemoryBudgetLedger ledger = InMemoryBudgetLedger.withLimit(scope, 100);
         final ChatChunk first = new ChatChunk("req-1", 0, "part", Optional.empty(), Optional.empty(),
                 Map.of());
@@ -166,8 +189,27 @@ class BudgetingChatModelTest {
 
         StepVerifier.create(model.stream(request("req-1")), 1).expectNextCount(1).thenCancel().verify();
 
-        assertEquals(100, ledger.availableUnits(scope),
-                "a stream cancelled mid-flight must release its reservation, not leave it dangling");
+        assertEquals(90, ledger.availableUnits(scope),
+                "a stream cancelled after a chunk with no reported usage must stay ambiguous -- " +
+                        "the provider may already have performed billable work the chunk never " +
+                        "disclosed -- rather than being released as free");
+    }
+
+    @Test
+    void streamCancellationAfterTerminalUsageChunkChargesActualUsageInstead() {
+        final BudgetScope scope = scope("stream-cancel-after-terminal-usage");
+        final InMemoryBudgetLedger ledger = InMemoryBudgetLedger.withLimit(scope, 100);
+        final ChatChunk terminalWithUsage = new ChatChunk("req-1", 0, "", Optional.of(FinishReason.STOP),
+                Optional.of(new TokenUsage(2, 4)), Map.of());
+        final Flux<ChatChunk> endless = Flux.concat(Flux.just(terminalWithUsage), Flux.never());
+        final BudgetingChatModel model = new BudgetingChatModel(model(Mono.never(), endless), ledger,
+                scope, FIXED_ESTIMATE_10, BudgetOutcomeClassifier.conservativeDefault());
+
+        StepVerifier.create(model.stream(request("req-1")), 1).expectNextCount(1).thenCancel().verify();
+
+        assertEquals(94, ledger.availableUnits(scope),
+                "a stream cancelled after it already captured a terminal usage-bearing chunk must " +
+                        "charge that real usage instead of falling back to ambiguous");
     }
 
     @Test
@@ -219,6 +261,151 @@ class BudgetingChatModelTest {
 
         assertEquals(90, ledger.availableUnits(scope),
                 "an unmapped non-provider failure must default to ambiguous, not be released");
+    }
+
+    @Test
+    void completeSynchronousThrowFromDelegateStillReconcilesAndPropagatesTheFailure() {
+        final BudgetScope scope = scope("complete-sync-throw");
+        final InMemoryBudgetLedger ledger = InMemoryBudgetLedger.withLimit(scope, 100);
+        final RuntimeException failure = new IllegalStateException("provider exploded synchronously");
+        final BudgetingChatModel model = new BudgetingChatModel(throwingModel(failure), ledger, scope,
+                FIXED_ESTIMATE_10, BudgetOutcomeClassifier.conservativeDefault());
+
+        StepVerifier.create(model.complete(request("req-1")))
+                .expectErrorMatches(actual -> actual == failure)
+                .verify();
+
+        assertEquals(90, ledger.availableUnits(scope),
+                "a synchronous throw from the delegate must still reconcile the reservation " +
+                        "conservatively instead of stranding it ACTIVE");
+    }
+
+    @Test
+    void completeNullPublisherFromDelegateStillReconcilesAndFailsTheCaller() {
+        final BudgetScope scope = scope("complete-null-publisher");
+        final InMemoryBudgetLedger ledger = InMemoryBudgetLedger.withLimit(scope, 100);
+        final BudgetingChatModel model = new BudgetingChatModel(model(null, Flux.never()), ledger,
+                scope, FIXED_ESTIMATE_10, BudgetOutcomeClassifier.conservativeDefault());
+
+        StepVerifier.create(model.complete(request("req-1")))
+                .expectError(ChatProviderException.class)
+                .verify();
+
+        assertEquals(90, ledger.availableUnits(scope),
+                "a null publisher from the delegate must still reconcile the reservation " +
+                        "conservatively rather than NPE out with the reservation left ACTIVE");
+    }
+
+    @Test
+    void streamSynchronousThrowFromDelegateStillReconcilesAndPropagatesTheFailure() {
+        final BudgetScope scope = scope("stream-sync-throw");
+        final InMemoryBudgetLedger ledger = InMemoryBudgetLedger.withLimit(scope, 100);
+        final RuntimeException failure = new IllegalStateException("provider exploded synchronously");
+        final BudgetingChatModel model = new BudgetingChatModel(throwingModel(failure), ledger, scope,
+                FIXED_ESTIMATE_10, BudgetOutcomeClassifier.conservativeDefault());
+
+        StepVerifier.create(model.stream(request("req-1")))
+                .expectErrorMatches(actual -> actual == failure)
+                .verify();
+
+        assertEquals(90, ledger.availableUnits(scope),
+                "a synchronous throw from the delegate's stream must still reconcile the " +
+                        "reservation conservatively instead of stranding it ACTIVE");
+    }
+
+    @Test
+    void streamNullPublisherFromDelegateStillReconcilesAndFailsTheCaller() {
+        final BudgetScope scope = scope("stream-null-publisher");
+        final InMemoryBudgetLedger ledger = InMemoryBudgetLedger.withLimit(scope, 100);
+        final BudgetingChatModel model = new BudgetingChatModel(model(Mono.never(), null), ledger,
+                scope, FIXED_ESTIMATE_10, BudgetOutcomeClassifier.conservativeDefault());
+
+        StepVerifier.create(model.stream(request("req-1")))
+                .expectError(ChatProviderException.class)
+                .verify();
+
+        assertEquals(90, ledger.availableUnits(scope),
+                "a null publisher from the delegate's stream must still reconcile the " +
+                        "reservation conservatively rather than NPE out with the reservation left " +
+                        "ACTIVE");
+    }
+
+    @Test
+    void emptyCompletionReconcilesAsInvalidOutcomeRatherThanLeavingReservationActive() {
+        final BudgetScope scope = scope("complete-empty");
+        final InMemoryBudgetLedger ledger = InMemoryBudgetLedger.withLimit(scope, 100);
+        final BudgetingChatModel model = new BudgetingChatModel(model(Mono.empty(), Flux.never()),
+                ledger, scope, FIXED_ESTIMATE_10, BudgetOutcomeClassifier.conservativeDefault());
+
+        StepVerifier.create(model.complete(request("req-1")))
+                .expectError(ChatProviderException.class)
+                .verify();
+
+        assertEquals(90, ledger.availableUnits(scope),
+                "an empty completion publisher must still reconcile -- conservatively -- rather " +
+                        "than leave the reservation ACTIVE indefinitely");
+    }
+
+    @Test
+    void concurrentDuplicateCallsAtTheDecoratorRefuseTheSecondAndChargeExactlyOnce() throws Exception {
+        final BudgetScope scope = scope("concurrent-duplicate-decorator");
+        final InMemoryBudgetLedger ledger = InMemoryBudgetLedger.withLimit(scope, 100);
+        final BudgetEstimator contentLengthEstimator = request ->
+                request.messages().get(0).content().length();
+        final CountDownLatch delegateEntered = new CountDownLatch(1);
+        final CountDownLatch releaseDelegate = new CountDownLatch(1);
+        final AtomicInteger invocations = new AtomicInteger();
+        final ChatResponse response = responseWithUsage("req-shared", new TokenUsage(1, 1));
+        final ChatModel blockingOnceDelegate = new ChatModel() {
+            @Override
+            public ChatModelCapabilities capabilities() {
+                return new ChatModelCapabilities("blocking", "model-1",
+                        Set.of(ChatCapability.COMPLETION, ChatCapability.STREAMING));
+            }
+
+            @Override
+            public Mono<ChatResponse> complete(final ChatRequest request) {
+                invocations.incrementAndGet();
+                return Mono.fromCallable(() -> {
+                    delegateEntered.countDown();
+                    releaseDelegate.await(10, TimeUnit.SECONDS);
+                    return response;
+                }).subscribeOn(Schedulers.boundedElastic());
+            }
+
+            @Override
+            public Flux<ChatChunk> stream(final ChatRequest request) {
+                return Flux.never();
+            }
+        };
+        final BudgetingChatModel model = new BudgetingChatModel(blockingOnceDelegate, ledger, scope,
+                contentLengthEstimator, BudgetOutcomeClassifier.conservativeDefault());
+
+        final ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            final Future<ChatResponse> first = executor.submit(() ->
+                    model.complete(request("req-shared", "short")).block(Duration.ofSeconds(10)));
+            assertTrue(delegateEntered.await(10, TimeUnit.SECONDS),
+                    "the first call must have reached the delegate before the second races it");
+
+            final Future<RuntimeException> second = executor.submit(() -> attemptCompleteExpectingFailure(
+                    model, request("req-shared", "a much longer mismatched request body")));
+            final RuntimeException secondOutcome = second.get(10, TimeUnit.SECONDS);
+            releaseDelegate.countDown();
+            final ChatResponse firstOutcome = first.get(10, TimeUnit.SECONDS);
+
+            assertEquals(response, firstOutcome);
+            assertTrue(secondOutcome instanceof ConcurrentDuplicateCallException,
+                    "the concurrently duplicated call must be refused before reaching the provider");
+            assertEquals(1, invocations.get(),
+                    "exactly one provider invocation must happen per key while a reservation is " +
+                            "in flight");
+            assertEquals(98, ledger.availableUnits(scope),
+                    "exactly one reconciliation -- the winner's real usage -- must apply to the " +
+                            "shared key");
+        } finally {
+            executor.shutdownNow();
+        }
     }
 
     @Test
@@ -277,9 +464,31 @@ class BudgetingChatModelTest {
         return new BudgetScope("tenant-1", "principal-1", name);
     }
 
+    /**
+     * Blocks on {@code model.complete(request)}, returning the {@link RuntimeException} it
+     * fails with instead of letting it propagate, or {@code null} if it succeeds. Used to race a
+     * concurrently duplicated call from a background thread without that thread's failure being
+     * swallowed by the executor.
+     */
+    @SuppressWarnings("checkstyle:IllegalCatch")
+    private static RuntimeException attemptCompleteExpectingFailure(final BudgetingChatModel model,
+                                                                     final ChatRequest request)
+    {
+        try {
+            model.complete(request).block(Duration.ofSeconds(10));
+            return null;
+        } catch (final RuntimeException failure) {
+            return failure;
+        }
+    }
+
     private static ChatRequest request(final String requestId) {
+        return request(requestId, "hello");
+    }
+
+    private static ChatRequest request(final String requestId, final String content) {
         return new ChatRequest(requestId, "model-1",
-                List.of(new ChatMessage(ChatRole.USER, "hello", Map.of())), Map.of());
+                List.of(new ChatMessage(ChatRole.USER, content, Map.of())), Map.of());
     }
 
     private static ChatResponse responseWithUsage(final String requestId, final TokenUsage usage) {
@@ -308,6 +517,31 @@ class BudgetingChatModelTest {
             @Override
             public Flux<ChatChunk> stream(final ChatRequest request) {
                 return stream;
+            }
+        };
+    }
+
+    /**
+     * A provider whose {@code complete}/{@code stream} methods throw {@code failure} directly,
+     * synchronously, rather than returning an error publisher -- modelling a provider adapter bug
+     * that escapes before any publisher is ever assembled.
+     */
+    private static ChatModel throwingModel(final RuntimeException failure) {
+        return new ChatModel() {
+            @Override
+            public ChatModelCapabilities capabilities() {
+                return new ChatModelCapabilities("throwing", "model-1",
+                        Set.of(ChatCapability.COMPLETION, ChatCapability.STREAMING));
+            }
+
+            @Override
+            public Mono<ChatResponse> complete(final ChatRequest request) {
+                throw failure;
+            }
+
+            @Override
+            public Flux<ChatChunk> stream(final ChatRequest request) {
+                throw failure;
             }
         };
     }
