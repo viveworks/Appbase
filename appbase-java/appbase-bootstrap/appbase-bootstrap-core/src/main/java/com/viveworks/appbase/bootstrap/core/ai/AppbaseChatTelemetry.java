@@ -52,16 +52,16 @@ public final class AppbaseChatTelemetry implements ChatTelemetry {
     /** Maximum number of explicitly permitted values in each public dimension allowlist. */
     public static final int MAX_ALLOWLIST_SIZE = 32;
 
-    private static final Pattern DIMENSION = Pattern.compile("[A-Za-z0-9._-]{1,64}");
-    private static final Pattern SECRET_LIKE = Pattern.compile(
-            "(?i)(secret|token|password|passwd|credential|bearer|api[-_.]?key|^sk[-_.])");
-
     static final String REQUESTS_METRIC = "appbase.ai.chat.requests";
     static final String LATENCY_METRIC = "appbase.ai.chat.latency";
     static final String TOKENS_METRIC = "appbase.ai.chat.tokens";
     static final String SPAN_NAME = "appbase.ai.chat";
     static final String LOG_MESSAGE = "Appbase AI chat observation recorded";
     static final String OTHER_DIMENSION = "other";
+
+    private static final Pattern DIMENSION = Pattern.compile("[A-Za-z0-9._-]{1,64}");
+    private static final Pattern SECRET_LIKE = Pattern.compile(
+            "(?i)(secret|token|password|passwd|credential|bearer|api[-_.]?key|^sk[-_.])");
 
     private final MeterRegistry meterRegistry;
     private final Tracer tracer;
@@ -83,7 +83,8 @@ public final class AppbaseChatTelemetry implements ChatTelemetry {
                                 final TracerService tracerService,
                                 final LogService logService,
                                 final Set<String> allowedProviders,
-                                final Set<String> allowedModels) {
+                                final Set<String> allowedModels)
+    {
         meterRegistry = Objects.requireNonNull(metricService, "metricService")
                 .getCompositeMeterRegistry();
         tracer = Objects.requireNonNull(tracerService, "tracerService").getTracer();
