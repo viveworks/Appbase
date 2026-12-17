@@ -10,6 +10,8 @@ object-store leaf is a dependency/config change, never a caller-code change.
 |---|---|
 | Object metadata (as returned by `list`) | `Blob` |
 | An inclusive byte range for a ranged `get` | `ByteRange` |
+| Conditional/versioned writes | `PutCondition` |
+| Cursor-based listing | `ListCursor`, `ListPage` |
 | The accessor contract every leaf implements | `ObjectStoreAccessor` |
 | Sanitized failure type | `ObjectStoreException` (extends `appbase-client-cloud-core`'s `CloudClientException`) |
 | The neutral fake every leaf's own test also runs against | `InMemoryObjectStoreAccessor` |
@@ -20,12 +22,9 @@ object-store leaf is a dependency/config change, never a caller-code change.
 - **Not a provider SDK dependency.** This module has zero AWS/GCP/Azure SDK classes on its
   classpath -- `appbase-client-cloud-aws-s3` (an existing module) and the GCS/Azure leaves this
   epic still owes depend on this module and on `appbase-client-cloud-core`, never the reverse.
-- **Not the whole of T02's scope.** Conditional/versioned put, pagination cursors, multipart
-  upload, and the AWS/GCP/Azure leaf adaptations are named in T02's scope but not part of this
-  module -- this increment's five operations (`put`, `get`, ranged `get`, `list`, `delete`) are
-  each fully specified and fully tested, rather than a larger, half-finished surface rushed to
-  completion. Per the PR #56 cap adjudication, this remaining scope is tracked as its own issue
-  (navaneeth-mysore/Appbase#4085, a sub-issue of #3361) rather than owed on this PR.
+- **Not a provider leaf.** This authorized increment covers conditional/versioned writes and
+  cursor pagination. Multipart/cancellation, AWS/GCP/Azure adapters, shared provider conformance,
+  and migration proof remain named successor work tracked by navaneeth-mysore/Appbase#4085.
 - **Not a health checker.** `appbase-service-core`'s existing `S3HealthChecker` (and its GCS/Azure
   counterparts, once they exist) stay exactly where they are -- they already do active,
   provider-specific probes and depend on the relevant client module; this module, one layer
@@ -85,9 +84,14 @@ bean using this module's types plus `appbase-client-cloud-core`'s `CloudClientFa
 ## Tests
 
 - `BlobTest`, `ByteRangeTest` -- model-type validation and equality.
+- `PutConditionTest`, `ListCursorTest`, `ListPageTest` -- conditional and pagination value
+  contracts.
 - `ObjectStoreExceptionTest` -- hierarchy and message-content checks.
 - `ObjectStoreAccessorContractTest` -- the shared behavioral suite (round-trip, ranged read,
-  prefix list, idempotent delete, missing-key failure, overwrite).
+  conditional write, paginated list, concurrent conditional-write races, idempotent delete,
+  missing-key failure, and overwrite).
+- `ObjectStoreAccessorCompatibilityTest` -- compile-time control proving a legacy implementor
+  remains source-compatible, plus the conditional-put and pagination compatibility adapters.
 - `InMemoryObjectStoreAccessorTest` -- extends the contract suite, plus state-isolation and
   out-of-range checks specific to the fake.
 

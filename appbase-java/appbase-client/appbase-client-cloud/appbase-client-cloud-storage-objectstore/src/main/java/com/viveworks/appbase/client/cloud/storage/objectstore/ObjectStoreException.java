@@ -75,4 +75,19 @@ public class ObjectStoreException extends CloudClientException {
                 "Object store operation '" + op + "': requested range start " + requestedStart +
                         " is beyond object length " + objectLength + " for key: " + key);
     }
+
+    /**
+     * {@code op} and {@code key} only -- never the expected/actual etag, which this type's own
+     * precondition contract treats the same as any other caller-supplied value worth not
+     * repeating in a message.
+     *
+     * @param op operation name, a call-site literal, never caller-supplied data
+     * @param key the object key the conditional put was rejected for
+     * @return a new {@link ObjectStoreException}
+     */
+    public static ObjectStoreException preconditionFailed(final String op, final String key) {
+        return new ObjectStoreException(
+                "Object store operation '" + op + "': put precondition not satisfied for key: " + key);
+    }
+
 }
