@@ -153,6 +153,7 @@ class OpenAiSdkHttpStubTest {
                         .verify();
                 Assertions.assertTrue(transport.streamClosed(),
                         "neutral cancellation must close the official SDK stream resource");
+                stream.awaitConnectionClosed();
                 Assertions.assertEquals(1, stub.requests().size());
             } finally {
                 client.close();

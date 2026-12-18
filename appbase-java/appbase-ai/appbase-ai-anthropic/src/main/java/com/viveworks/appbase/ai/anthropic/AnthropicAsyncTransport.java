@@ -40,6 +40,10 @@ public interface AnthropicAsyncTransport {
     /**
      * Starts one non-streaming message request.
      *
+     * <p>With the pinned official SDK, cancelling the returned future is the supported
+     * cancellation boundary and does not guarantee that the upstream HTTP exchange is
+     * aborted.</p>
+     *
      * @param params official SDK request
      * @return cancellable SDK completion future
      */
