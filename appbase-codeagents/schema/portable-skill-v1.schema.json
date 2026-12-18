@@ -13,8 +13,10 @@
     "description",
     "entrypoint",
     "references",
+    "placeholders",
     "interaction",
     "dispatch",
+    "workflow",
     "capabilities"
   ],
   "properties": {
@@ -46,6 +48,13 @@
         "$ref": "#/$defs/reference"
       }
     },
+    "placeholders": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/placeholder"
+      }
+    },
     "interaction": {
       "$ref": "#/$defs/interaction"
     },
@@ -55,6 +64,9 @@
       "items": {
         "$ref": "#/$defs/route"
       }
+    },
+    "workflow": {
+      "$ref": "#/$defs/workflow"
     },
     "capabilities": {
       "type": "array",
@@ -83,7 +95,7 @@
     "reference": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "path", "status"],
+      "required": ["id", "path", "status", "placeholders"],
       "properties": {
         "id": {
           "type": "string",
@@ -94,6 +106,33 @@
         },
         "status": {
           "enum": ["tested", "partially-tested", "experimental"]
+        },
+        "placeholders": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+          }
+        }
+      }
+    },
+    "placeholder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "token", "description"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        },
+        "token": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
         }
       }
     },
@@ -180,6 +219,46 @@
         "reference": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        }
+      }
+    },
+    "workflowStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "next"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        },
+        "kind": {
+          "enum": ["elicit", "confirm", "dispatch", "execute", "terminal"]
+        },
+        "next": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+          }
+        }
+      }
+    },
+    "workflow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entryStep", "steps"],
+      "properties": {
+        "entryStep": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/workflowStep"
+          }
         }
       }
     }

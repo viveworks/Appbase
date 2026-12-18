@@ -9,33 +9,51 @@
     {
       "id": "client",
       "path": "client-service.md",
-      "status": "tested"
+      "status": "tested",
+      "placeholders": ["service-name-pascal", "service-name-lower", "client-type", "key-value-type"]
     },
     {
       "id": "service",
       "path": "service-layer.md",
-      "status": "partially-tested"
+      "status": "partially-tested",
+      "placeholders": ["service-name-pascal", "service-name-lower", "operation-name-pascal", "operation-name-lower", "technology-name-lower"]
     },
     {
       "id": "service-core",
       "path": "service-core-extension.md",
-      "status": "tested"
+      "status": "tested",
+      "placeholders": ["service-name-pascal", "service-name-lower"]
     },
     {
       "id": "core",
       "path": "core-service.md",
-      "status": "experimental"
+      "status": "experimental",
+      "placeholders": ["service-name-pascal", "service-name-lower"]
     },
     {
       "id": "client-core",
       "path": "client-core-extension.md",
-      "status": "experimental"
+      "status": "experimental",
+      "placeholders": ["service-name-pascal", "service-name-lower"]
     },
     {
       "id": "container",
       "path": "add-appbase-servlet-container.md",
-      "status": "tested"
+      "status": "tested",
+      "placeholders": ["container-name-lower", "container-name-pascal", "container-name-upper"]
     }
+  ],
+  "placeholders": [
+    {"id": "service-name-pascal", "token": "Xxx", "description": "PascalCase service name"},
+    {"id": "service-name-lower", "token": "xxx", "description": "lowercase service or package name"},
+    {"id": "client-type", "token": "T", "description": "raw SDK client type"},
+    {"id": "key-value-type", "token": "V", "description": "client key value type"},
+    {"id": "operation-name-pascal", "token": "Op", "description": "PascalCase service operation name"},
+    {"id": "operation-name-lower", "token": "op", "description": "lowercase service operation name"},
+    {"id": "technology-name-lower", "token": "<tech>", "description": "lowercase technology-specific module suffix"},
+    {"id": "container-name-lower", "token": "<container>", "description": "lowercase servlet-container name"},
+    {"id": "container-name-pascal", "token": "<Container>", "description": "PascalCase servlet-container name"},
+    {"id": "container-name-upper", "token": "<CONTAINER>", "description": "uppercase servlet-container name"}
   ],
   "interaction": {
     "mode": "ordered",
@@ -110,6 +128,16 @@
     {"selector": "layer", "equals": "Client-core", "reference": "client-core"},
     {"selector": "layer", "equals": "Container", "reference": "container"}
   ],
+  "workflow": {
+    "entryStep": "elicit",
+    "steps": [
+      {"id": "elicit", "kind": "elicit", "next": ["confirm"]},
+      {"id": "confirm", "kind": "confirm", "next": ["dispatch"]},
+      {"id": "dispatch", "kind": "dispatch", "next": ["execute"]},
+      {"id": "execute", "kind": "execute", "next": ["complete"]},
+      {"id": "complete", "kind": "terminal", "next": []}
+    ]
+  },
   "capabilities": [
     "filesystem-read",
     "filesystem-write",

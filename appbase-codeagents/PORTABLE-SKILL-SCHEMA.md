@@ -38,8 +38,16 @@ content migration, generated discovery targets, and additional skills belong to 
 - Entrypoint and reference paths are package-relative POSIX paths. Absolute paths, backslashes, and
   parent traversal are invalid.
 - Reference IDs, input IDs, and dispatch references are stable machine-readable keys.
+- Workflow step IDs form one acyclic graph in which every step is reachable from `entryStep` and
+  every edge names a declared step.
+- Recipe placeholder IDs must resolve to declarations in the manifest; duplicate IDs and tokens are
+  invalid.
 - A manifest must require an explicit confirmation gate before mutations.
 - Consumers must reject unsupported major schema versions instead of guessing.
 
 The schema deliberately contains no runtime or vendor discovery keys. A runtime adapter may consume a
 validated manifest, but its install location and enablement rules are outside this contract.
+
+Run `python3 scripts/test/portable_skill_schema_test.py` for draft-2020-12 engine validation,
+cross-field/filesystem validation, and the deterministic negative mutation set. The check fails closed
+when the Python `jsonschema` package is unavailable; JSON parsing alone is not schema validation.
