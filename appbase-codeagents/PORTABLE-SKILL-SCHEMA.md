@@ -9,7 +9,9 @@ where any particular agent runtime discovers, installs, or enables that content.
 At the `7a0b2ba5bb85191c819ab94017564fcfa917a2fc` baseline,
 `claude/skills/add-appbase-service/` contains one 90-line entrypoint and six recipe references (3,141
 lines total). The entrypoint asks eight ordered questions, requires a confirmation before writing, and
-dispatches by layer. Three recipes are marked tested, one partially tested, and two experimental.
+dispatches by layer. Three recipes are marked tested, one partially tested, and two experimental. All
+six as-is recipes have the explicit `retained` migration disposition; every inventoried recipe must be
+classified as `retained`, `replaced`, or `owner-approved-retired`.
 
 The package declares repository reads and writes, read-only network lookup for library candidates, and
 process execution. These are declarations for a runtime or reviewer; the v1 schema grants no
@@ -38,6 +40,8 @@ content migration, generated discovery targets, and additional skills belong to 
 - Entrypoint and reference paths are package-relative POSIX paths. Absolute paths, backslashes, and
   parent traversal are invalid.
 - Reference IDs, input IDs, and dispatch references are stable machine-readable keys.
+- Every reference inventory row has a closed migration disposition. Missing or unclassified
+  dispositions are invalid.
 - Workflow step IDs form one acyclic graph in which every step is reachable from `entryStep` and
   every edge names a declared step.
 - Recipe placeholder IDs must resolve to declarations in the manifest; duplicate IDs and tokens are

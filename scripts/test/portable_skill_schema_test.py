@@ -227,6 +227,8 @@ def main() -> int:
         ("unreachable steps", lambda item: item["workflow"]["steps"].append({"id": "orphan", "kind": "terminal", "next": []}), "unreachable-step"),
         ("missing targets", lambda item: item["references"][0].update({"path": "missing-recipe.md"}), "missing-target"),
         ("undeclared placeholders", lambda item: item["references"][0]["placeholders"].append("not-declared"), "undeclared-placeholder"),
+        ("missing dispositions", lambda item: item["references"][0].pop("disposition"), "schema:required"),
+        ("unclassified dispositions", lambda item: item["references"][0].update({"disposition": "unclassified"}), "schema:enum"),
         ("incompatible versions", lambda item: item.update({"schemaVersion": "2.0"}), "schema:const"),
         ("unsafe paths", lambda item: item.update({"entrypoint": "../SKILL.md"}), "schema:pattern"),
     ]

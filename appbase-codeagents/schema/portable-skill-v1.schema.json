@@ -95,7 +95,7 @@
     "reference": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "path", "status", "placeholders"],
+      "required": ["id", "path", "status", "disposition", "placeholders"],
       "properties": {
         "id": {
           "type": "string",
@@ -106,6 +106,9 @@
         },
         "status": {
           "enum": ["tested", "partially-tested", "experimental"]
+        },
+        "disposition": {
+          "enum": ["retained", "replaced", "owner-approved-retired"]
         },
         "placeholders": {
           "type": "array",

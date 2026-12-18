@@ -10,36 +10,42 @@
       "id": "client",
       "path": "client-service.md",
       "status": "tested",
+      "disposition": "retained",
       "placeholders": ["service-name-pascal", "service-name-lower", "client-type", "key-value-type"]
     },
     {
       "id": "service",
       "path": "service-layer.md",
       "status": "partially-tested",
+      "disposition": "retained",
       "placeholders": ["service-name-pascal", "service-name-lower", "operation-name-pascal", "operation-name-lower", "technology-name-lower"]
     },
     {
       "id": "service-core",
       "path": "service-core-extension.md",
       "status": "tested",
+      "disposition": "retained",
       "placeholders": ["service-name-pascal", "service-name-lower"]
     },
     {
       "id": "core",
       "path": "core-service.md",
       "status": "experimental",
+      "disposition": "retained",
       "placeholders": ["service-name-pascal", "service-name-lower"]
     },
     {
       "id": "client-core",
       "path": "client-core-extension.md",
       "status": "experimental",
+      "disposition": "retained",
       "placeholders": ["service-name-pascal", "service-name-lower"]
     },
     {
       "id": "container",
       "path": "add-appbase-servlet-container.md",
       "status": "tested",
+      "disposition": "retained",
       "placeholders": ["container-name-lower", "container-name-pascal", "container-name-upper"]
     }
   ],
