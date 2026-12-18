@@ -1,0 +1,119 @@
+{
+  "$schema": "../../../schema/portable-skill-v1.schema.json",
+  "schemaVersion": "1.0",
+  "name": "add-appbase-service",
+  "version": "1.0.0",
+  "description": "Elicit, confirm, and dispatch the checked-in recipes for adding an Appbase service or servlet container.",
+  "entrypoint": "SKILL.md",
+  "references": [
+    {
+      "id": "client",
+      "path": "client-service.md",
+      "status": "tested"
+    },
+    {
+      "id": "service",
+      "path": "service-layer.md",
+      "status": "partially-tested"
+    },
+    {
+      "id": "service-core",
+      "path": "service-core-extension.md",
+      "status": "tested"
+    },
+    {
+      "id": "core",
+      "path": "core-service.md",
+      "status": "experimental"
+    },
+    {
+      "id": "client-core",
+      "path": "client-core-extension.md",
+      "status": "experimental"
+    },
+    {
+      "id": "container",
+      "path": "add-appbase-servlet-container.md",
+      "status": "tested"
+    }
+  ],
+  "interaction": {
+    "mode": "ordered",
+    "inputs": [
+      {
+        "id": "service-name",
+        "prompt": "What is the PascalCase name for this service?",
+        "required": true
+      },
+      {
+        "id": "package-suffix",
+        "prompt": "What lowercase package suffix should be used?",
+        "required": true
+      },
+      {
+        "id": "layer",
+        "prompt": "Which layer? (Core / Client / Service / Service-core / Client-core)",
+        "required": true
+      },
+      {
+        "id": "library",
+        "prompt": "Which library should be used?",
+        "required": true
+      },
+      {
+        "id": "client-type",
+        "prompt": "What is the fully-qualified or simple class name of the raw SDK client type?",
+        "required": true,
+        "when": {
+          "input": "layer",
+          "equals": "Client"
+        }
+      },
+      {
+        "id": "key-value-type",
+        "prompt": "Key value type?",
+        "required": true,
+        "when": {
+          "input": "layer",
+          "equals": "Client"
+        }
+      },
+      {
+        "id": "modularization",
+        "prompt": "Does this service need technology-specific sub-modules?",
+        "required": true,
+        "when": {
+          "input": "layer",
+          "equals": "Service"
+        }
+      },
+      {
+        "id": "http-endpoints",
+        "prompt": "Does this service need HTTP endpoints?",
+        "required": true,
+        "when": {
+          "input": "layer",
+          "equals": "Service"
+        }
+      }
+    ],
+    "confirmation": {
+      "required": true,
+      "prompt": "Proceed with these parameters?"
+    }
+  },
+  "dispatch": [
+    {"selector": "layer", "equals": "Client", "reference": "client"},
+    {"selector": "layer", "equals": "Service", "reference": "service"},
+    {"selector": "layer", "equals": "Service-core", "reference": "service-core"},
+    {"selector": "layer", "equals": "Core", "reference": "core"},
+    {"selector": "layer", "equals": "Client-core", "reference": "client-core"},
+    {"selector": "layer", "equals": "Container", "reference": "container"}
+  ],
+  "capabilities": [
+    "filesystem-read",
+    "filesystem-write",
+    "network-read",
+    "process-execution"
+  ]
+}
