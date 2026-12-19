@@ -13,6 +13,11 @@ writing it.
 |---|---|---|
 | `appbase-codeagents/claude/skills/add-appbase-service/` | scaffolds a new Appbase module (a recipe plus six layer recipes) | **Yes**: this is the integration surface |
 
+The package also includes `portable-skill.json`, a runtime-neutral v1 inventory of its entrypoint,
+references, ordered interaction, confirmation gate, dispatch rules and required capabilities. Its
+schema is `appbase-codeagents/schema/portable-skill-v1.schema.json`. The manifest does not install or
+enable the package in any agent runtime.
+
 ### Scaffolding a new module: `add-appbase-service`
 
 `appbase-codeagents/claude/skills/add-appbase-service/SKILL.md` makes the assistant interview you, one
@@ -46,16 +51,13 @@ Cautions found in the recipes:
 
 ## How the packages are switched on
 
-Inside this repository, `.claude/skills/` contains six symbolic links. The `add-appbase-service` link
-points into the exported `appbase-codeagents/` tree and resolves here. The other five links point into
-an `internal-agents-docs` tree that is absent from this export, so they do not make those packages
-available in this checkout.
+The exported tree has no tracked `.claude/skills/` directory or symbolic link, so the package is not
+enabled through an in-repository discovery target at this revision. `.gitignore` reserves an
+`add-appbase-service` entry under that location, but an ignore exception is not an installation.
 
-For **your own project**, the same mechanism is to copy or link the package directory into that
-project's `.claude/skills/`. **The tree does not document an install procedure** beyond this
-repository's own links, so that step is an inference from how the repository does it and is not
-verified here. Because the recipes assume the layout of the Appbase repository, `add-appbase-service`
-is only useful inside a checkout of Appbase.
+The tree does not document or implement a runtime installation procedure. Because the recipes assume
+the layout of the Appbase repository, `add-appbase-service` is only useful inside a checkout of
+Appbase. The portable manifest describes the package without guessing an installation target.
 
 ## What is not covered
 
