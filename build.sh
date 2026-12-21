@@ -20,7 +20,17 @@ cd "$SCRIPT_DIR"
 EXCLUDED_TREES=(
   "appbase-codeagents"  # agent configuration only — no build surface
   "examples"  # standalone external-consumer examples, each resolves 1.0.0 from Central, not the reactor
-  "spikes/P053-E3078/fixtures"  # P053-E3078 Kotlin spike (Appbase#3078) fixtures, never a reactor module
+  # P053-E3078 Kotlin spike (Appbase#3078) fixtures, never reactor modules. Listed as exact
+  # per-pom directories, not the shared parent "spikes/P053-E3078/fixtures": is_excluded_tree()
+  # only matches a FULL directory or a single top-level path segment, so a mid-depth parent like
+  # that shared prefix matches neither branch and silently fails this gate (caught directly from
+  # a real CI run — see spikes/P053-E3078/ISOLATION.md section 5). Add one line per new pom.xml
+  # this spike introduces; do not widen this to a bare "spikes" entry without a separate ruling,
+  # since that would also exclude any other epic's future spikes/ tree, not just this one's.
+  "spikes/P053-E3078/fixtures/maven-baseline"
+  "spikes/P053-E3078/fixtures/n02-coroutine-probes"
+  "spikes/P053-E3078/fixtures/n03-compat-matrix/maven-min"
+  "spikes/P053-E3078/fixtures/n03-compat-matrix/maven-current"
 )
 
 MODE="quick"

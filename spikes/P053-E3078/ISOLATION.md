@@ -90,3 +90,22 @@ epic-level hosted CI dispatch must not be requested while this drift is knowingl
 
 Separately, a 4th automatic-CI failure on the same head (`config-wizard-console`) is unrelated
 Maven Central rate-limiting (HTTP 429 retries in its log), not caused by this epic's changes.
+
+**Correction (head `0f64f96` → fixed at a later head):** the `build.sh` `EXCLUDED_TREES` fix
+above closed `scripts/api-inventory.py check`'s own exclusion (confirmed: that job kept passing,
+`api-inventory: check passed — 64 artifacts, 0 problem(s)`, through every push since), but
+`build.sh`'s own SEPARATE `maven-compile` gate (`assert_gate_covers_repo`'s `is_excluded_tree`)
+has different matching rules and was NOT actually fixed by that single parent-tree entry — a
+real CI run on head `0f64f96` caught this directly (`maven-compile` red: "GATE COVERAGE
+FAILURE" naming all 4 Maven `pom.xml` dirs under this tree). `is_excluded_tree()` only matches
+an exact full directory or a single top-level path segment (`${1%%/*}`); a mid-depth parent like
+`spikes/P053-E3078/fixtures` matches neither branch for a pom two levels below it. The two
+mechanisms differ: `api-inventory.py`'s `os.walk` pruning stops descending the instant a parent
+directory matches its `excluded_trees` set (so a parent-level entry is correct there), while
+`build.sh`'s gate walks every manifest first and only afterward checks each discovered pom's
+own directory against `EXCLUDED_TREES` (so it needs one entry per exact pom directory, or the
+single top-level segment `spikes`). Re-fixed by listing each of the 4 pom directories exactly in
+`build.sh`'s `EXCLUDED_TREES` (not widening to a bare `"spikes"` entry, which would also exclude
+any other epic's future `spikes/` tree — out of scope for this ruling). `classification.json`
+needed no change. Verified by replaying `is_excluded_tree()`'s exact bash logic against all 4
+paths locally (pure string matching, not a build step) before committing.
