@@ -14,20 +14,32 @@ Real, non-published probes using only `kotlinx-coroutines-reactor`'s own `awaitS
 APIs" license, these exercise the bridge's own semantics in isolation, not a live DB/Redis/
 ZooKeeper backend (out of scope on this no-local-builds host).
 
-**Currently covered** (see `CoroutineBridgeProbes.kt`, one JUnit5 test per trace):
-value/empty-`Mono` distinction between `awaitSingle` (throws `NoSuchElementException` on empty)
-and `awaitSingleOrNull` (returns `null`); upstream error identity preserved exactly (`assertSame`,
-not just type/message equality) through `awaitSingle`; mid-flight coroutine cancellation
-propagating to the upstream Reactor `Subscription#cancel()` (via `TestPublisher.wasCancelled()`);
-cancel-before-subscribe never reaching `onSubscribe` at all (via `CoroutineStart.LAZY` +
-`TestPublisher.wasSubscribed()`); basic ordered `asFlow` collection over a bounded `Flux`.
+**Currently covered:**
+
+`CoroutineBridgeProbes.kt` — value/empty-`Mono` distinction between `awaitSingle` (throws
+`NoSuchElementException` on empty) and `awaitSingleOrNull` (returns `null`); upstream error
+identity preserved exactly (`assertSame`, not just type/message equality) through `awaitSingle`;
+mid-flight coroutine cancellation propagating to the upstream Reactor `Subscription#cancel()`
+(via `TestPublisher.wasCancelled()`); cancel-before-subscribe never reaching `onSubscribe` at all
+(via `CoroutineStart.LAZY` + `TestPublisher.wasSubscribed()`); basic ordered `asFlow` collection
+over a bounded `Flux`.
+
+`ResourceCleanupProbes.kt` — mirrors the EXACT real `Mono.usingWhen(resourceSupplier,
+resourceClosure, asyncCleanup)` 3-arg shape used by `ReactiveRedisAccessor.command`/`commandMany`
+and `ReactiveZooKeeperAccessor.command` (confirmed by direct source read, not guessed), with a
+synthetic resource + `AtomicInteger` cleanup counter standing in for the real pooled service's
+`finalizeOperation`. Asserts cleanup runs **exactly once** on success, on upstream error, and on
+mid-flight coroutine cancellation (the real thing `N02-PREP.md` point 2 names as worth probing:
+that `awaitSingle`'s cancellation actually reaches `usingWhen`'s cancel path through the bridge,
+not just that the Java-level contract exists) — plus a fourth case confirming the resource is
+never even borrowed when cancelled before subscribe.
 
 **Not yet covered** (real, disclosed gaps, not silently assumed done — Plan's remaining expected
 traces for N02): `asFlow`'s exact request windows at buffer sizes 0/rendezvous/1/16/64; slow-
 collector in-flight discard; cold-repeated-subscription versus hot-publisher subscription/value
-loss; Reactor `Context` and coroutine `ReactorContext` visible in both directions; resource
-cleanup closing exactly once tied to the real 4 named APIs' `Mono.usingWhen` pattern (`N02-PREP.md`
-point 2) rather than a synthetic source; the real `CompletionStage`-shaped `ReactiveZooKeeperAccessor.command`
+loss; Reactor `Context` and coroutine `ReactorContext` visible in both directions; the resource-
+cleanup probes above use a synthetic resource, not yet the real 4 named APIs themselves (would
+need a live backend); the real `CompletionStage`-shaped `ReactiveZooKeeperAccessor.command`
 bridge decision (F003) is not yet exercised at all.
 
 ## Toolchain
