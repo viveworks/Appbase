@@ -1179,8 +1179,61 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+  n04-coroutine-showcase-evidence:
+    needs: changed-modules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out the exact head (§5.2)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ env.VERIFY_REF }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify checked-out SHA
+        env:
+          EXPECTED_SHA: ${{ needs.changed-modules.outputs.head_sha }}
+        run: .github/scripts/verify-head.sh
+      - name: Scope gate — only run for the N04 example or its own workflow/verifier files
+        id: scope
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.event_name }}" != pull_request ]]; then
+            echo relevant=true >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          base="${{ github.event.pull_request.base.sha }}"
+          if git diff --name-only "$base...$VERIFY_REF" -- examples/tasks-quickstart-reactor-netty .github/workflows/ci-verify.yml .github/scripts/n04-coroutine-showcase-run.sh .github/scripts/n04-coroutine-showcase-verify.sh | grep -q .; then
+            echo relevant=true >> "$GITHUB_OUTPUT"
+          else
+            echo relevant=false >> "$GITHUB_OUTPUT"
+          fi
+      - name: Set up Temurin JDK 25 (matches the real Appbase <release>)
+        if: steps.scope.outputs.relevant == 'true'
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Run the real coroutine-showcase test suite
+        if: steps.scope.outputs.relevant == 'true'
+        run: bash .github/scripts/n04-coroutine-showcase-run.sh "$RUNNER_TEMP/n04-evidence"
+      - name: Fail closed if any expected result or artifact is missing, empty, or failing
+        # always(): the run step's own partial evidence (and this check's own listing of what's
+        # missing) must still surface when the run step itself fails, not only when it succeeds.
+        if: always() && steps.scope.outputs.relevant == 'true'
+        run: bash .github/scripts/n04-coroutine-showcase-verify.sh "$RUNNER_TEMP/n04-evidence"
+      - name: Upload raw evidence
+        if: always() && steps.scope.outputs.relevant == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: n04-coroutine-showcase-evidence-${{ needs.changed-modules.outputs.head_sha }}
+          path: ${{ runner.temp }}/n04-evidence
+          if-no-files-found: warn
+          retention-days: 30
+
   summary:
-    needs: [changed-modules, maven-compile, api-inventory, maven-unit-tests, offline-shell-suites, config-wizard-console, emulator, stacktest, live-l04-kafka-zookeeper, release-profile-rehearsal, live-l10-config-wizard-playwright, n03-compat-matrix-evidence, n01-n02-real-hosted-evidence]
+    needs: [changed-modules, maven-compile, api-inventory, maven-unit-tests, offline-shell-suites, config-wizard-console, emulator, stacktest, live-l04-kafka-zookeeper, release-profile-rehearsal, live-l10-config-wizard-playwright, n03-compat-matrix-evidence, n01-n02-real-hosted-evidence, n04-coroutine-showcase-evidence]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -1213,6 +1266,7 @@ jobs:
               'live-l10-config-wizard-playwright': os.environ['RUN_L10'] == 'true',
               'n03-compat-matrix-evidence': True,
               'n01-n02-real-hosted-evidence': True,
+              'n04-coroutine-showcase-evidence': True,
           }
           failed = {name: data['result'] for name, data in needs.items()
                     if data['result'] != ('success' if selected[name] else 'skipped')}

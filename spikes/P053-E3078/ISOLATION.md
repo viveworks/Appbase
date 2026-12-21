@@ -424,3 +424,39 @@ runs for real, now applied to a real example instead of a probe fixture.
 
 **"Example, not a supported adapter API":** stated explicitly in `CoroutineShowcaseTest.kt`'s own
 class-level comment and in this module's new `README.md`, per the AC4 wording.
+
+## 8. N04 hosted execution job (authorized by EA-EAP-Appbase, 2026-12-21T21:41:00Z)
+
+Source/manual reproduction commands alone are not sufficient N04 evidence -- host builds are
+prohibited and AC4 promises a *runnable, deterministic* example, the same reasoning that
+produced `n01-n02-real-hosted-evidence` for N01/N02. Adds `n04-coroutine-showcase-evidence` to
+the existing public `ci-verify.yml` (no new workflow, no `workflow_dispatch`): checks out the
+exact head, verifies it, scope-gates on `git diff` against
+`examples/tasks-quickstart-reactor-netty`, `.github/workflows/ci-verify.yml`, and this job's own
+two scripts (so an unrelated PR's run pays only for the lightweight checkout+scope-gate steps,
+same pattern as N01-N03's jobs — a job whose real steps are all skipped via the scope gate still
+reports overall job success, not failure or hang, which is why `summary`'s own `selected` dict
+lists this job `True` unconditionally, matching N01-N03's entries there), provisions the same
+checksum-verified Maven 3.9.11 pin N01-N03 already use, and runs a real
+`mvn -f examples/tasks-quickstart-reactor-netty/pom.xml test` from a clean checkout -- no local
+Appbase install needed first, since this example resolves the real *published* `1.0.0`
+coordinates from Maven Central, not the in-repo `2.0.0-SNAPSHOT` reactor.
+
+`n04-coroutine-showcase-verify.sh` fails closed on a missing/empty result file, a missing
+surefire XML, either required real test class
+(`TasksQuickstartSmokeTest`/`CoroutineShowcaseTest`) not reporting a result, a total test count
+other than exactly 5 (1 + 4), or any non-zero failures/errors/skips. Parses each `<testsuite ...>`
+attribute (`tests`, `failures`, `errors`, `skipped`, `name`) independently rather than matching
+one fixed-order combined pattern -- the exact defect class `n01-n02-real-evidence-verify.sh` had
+until its own 2026-12-21 fix, not repeated here. Verified locally (pure text processing against
+real downloaded N02 surefire XML repurposed as fixture data, not a build step) against both a
+synthetic wrong-class/wrong-count case (correctly fails closed, naming both missing required
+classes and the wrong total) and a synthetic matching case (correctly reports
+`tests=5 failures=0 errors=0 skipped=0` and exits 0) before committing.
+
+**First-run-pending at commit time:** this job has never executed on real hosted infrastructure
+yet -- this commit adds it; the fresh automatic run after the next sanctioned push is this job's
+first real execution. No showcase behavior (`CoroutineShowcaseTest.kt`,
+`TasksEndpoint.java`/`Task.java`/`TasksQuickstartSmokeTest.java`) is touched in this commit;
+per EA-EAP-Appbase's instruction, it stays untouched unless that first real run reveals an actual
+defect, not adjusted preemptively against a guess.
