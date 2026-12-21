@@ -20,6 +20,7 @@ cd "$SCRIPT_DIR"
 EXCLUDED_TREES=(
   "appbase-codeagents"  # agent configuration only — no build surface
   "examples"  # standalone external-consumer examples, each resolves 1.0.0 from Central, not the reactor
+  "spikes/P053-E3078/fixtures"  # P053-E3078 Kotlin spike (Appbase#3078) fixtures, never a reactor module
 )
 
 MODE="quick"
