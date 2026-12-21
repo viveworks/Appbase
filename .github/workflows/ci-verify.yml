@@ -1113,15 +1113,17 @@ jobs:
         if: steps.scope.outputs.relevant == 'true'
         run: bash .github/scripts/n03-compat-matrix-run.sh "$RUNNER_TEMP/n03-evidence"
       - name: Fail closed if any expected row or artifact is missing or empty
-        if: steps.scope.outputs.relevant == 'true'
+        # always(): the run step's own partial evidence (and this check's own listing of what's
+        # missing) must still surface when the run step itself fails, not only when it succeeds.
+        if: always() && steps.scope.outputs.relevant == 'true'
         run: bash .github/scripts/n03-compat-matrix-verify.sh "$RUNNER_TEMP/n03-evidence"
       - name: Upload raw evidence
-        if: steps.scope.outputs.relevant == 'true'
+        if: always() && steps.scope.outputs.relevant == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: n03-compat-matrix-evidence-${{ needs.changed-modules.outputs.head_sha }}
           path: ${{ runner.temp }}/n03-evidence
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30
 
   summary:

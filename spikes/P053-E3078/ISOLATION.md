@@ -171,3 +171,17 @@ coroutine bridge behaviorally (no stub implementations of the 3 real accessor
 interfaces/classes exist here). Behavioral execution of the bridge is N02's already-completed
 scope, not N03's; `jdeps`'s symbol-resolution check is the empirical "run" evidence N03 itself
 needs, not a substitute for N02's probes.
+
+**First real hosted run (head `d0daa74`, run `50847283143`) found a real bug, not caught here
+because the fixtures were never actually run on this host:** the job's own `maven-min` row
+failed inside `run_maven_row`'s `dependency:tree` invocation, but every per-row command redirected
+its output only into the evidence file with `>>`, never also to stdout -- and because the later
+`if:` conditions on the verify/upload steps didn't include `always()`, both were skipped the
+instant the run step failed, so the one file that would have shown the real error was never
+uploaded anywhere and the console showed nothing past the step header. A genuine logging defect,
+not a build/network one -- fixed by piping every per-row command through `tee`/`tee -a` (so the
+real output reaches the job's own console log, not just a file) and adding `always()` to the
+verify and upload steps' `if:` (so partial evidence and the verify script's own "what's missing"
+listing both surface even when the run step fails). The actual root cause of the `maven-min`
+failure itself is still unknown pending the next real run with this fix in place -- not guessed
+at or worked around blind.

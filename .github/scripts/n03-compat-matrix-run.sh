@@ -76,18 +76,18 @@ run_maven_row() { # <row-name> <dir>
   local row="$1" dir="$2" row_out="$out/$1"
   mkdir -p "$row_out"
   echo "=== maven $row: dependency:tree ===" | tee "$row_out/dependency-tree.txt"
-  "$MVN" -B -ntp -f "$dir/pom.xml" dependency:tree -Dverbose >> "$row_out/dependency-tree.txt" 2>&1
+  "$MVN" -B -ntp -f "$dir/pom.xml" dependency:tree -Dverbose 2>&1 | tee -a "$row_out/dependency-tree.txt"
   echo "=== maven $row: clean compile ===" | tee "$row_out/compile-result.txt"
-  if "$MVN" -B -ntp -f "$dir/pom.xml" clean compile >> "$row_out/compile-result.txt" 2>&1; then
-    echo PASS >> "$row_out/compile-result.txt"
+  if "$MVN" -B -ntp -f "$dir/pom.xml" clean compile 2>&1 | tee -a "$row_out/compile-result.txt"; then
+    echo PASS | tee -a "$row_out/compile-result.txt"
   else
-    echo FAIL >> "$row_out/compile-result.txt"
+    echo FAIL | tee -a "$row_out/compile-result.txt"
     exit 1
   fi
   local cls="$dir/target/classes/com/viveworks/appbase/spike/kotlin/n03/CompatConsumer.class"
   test -s "$cls" || { echo "FATAL: $row produced no CompatConsumer.class" >&2; exit 1; }
   cp "$cls" "$row_out/CompatConsumer.class"
-  "$JAVA_HOME/bin/javap" -p -s "$cls" > "$row_out/abi-dump.txt"
+  "$JAVA_HOME/bin/javap" -p -s "$cls" | tee "$row_out/abi-dump.txt"
   mkdir -p "$row_out/deps"
   "$MVN" -B -ntp -f "$dir/pom.xml" dependency:copy-dependencies -DoutputDirectory="$row_out/deps" -q
 }
@@ -96,19 +96,19 @@ run_gradle_row() { # <row-name> <dir>
   local row="$1" dir="$2" row_out="$out/$1"
   mkdir -p "$row_out"
   echo "=== gradle $row: dependencies (compileClasspath) ===" | tee "$row_out/dependency-tree.txt"
-  "$GRADLE" --project-dir "$dir" --console=plain dependencies --configuration compileClasspath >> "$row_out/dependency-tree.txt" 2>&1
+  "$GRADLE" --project-dir "$dir" --console=plain dependencies --configuration compileClasspath 2>&1 | tee -a "$row_out/dependency-tree.txt"
   echo "=== gradle $row: compileKotlin ===" | tee "$row_out/compile-result.txt"
-  if "$GRADLE" --project-dir "$dir" --console=plain compileKotlin >> "$row_out/compile-result.txt" 2>&1; then
-    echo PASS >> "$row_out/compile-result.txt"
+  if "$GRADLE" --project-dir "$dir" --console=plain compileKotlin 2>&1 | tee -a "$row_out/compile-result.txt"; then
+    echo PASS | tee -a "$row_out/compile-result.txt"
   else
-    echo FAIL >> "$row_out/compile-result.txt"
+    echo FAIL | tee -a "$row_out/compile-result.txt"
     exit 1
   fi
   local cls
   cls="$(find "$dir/build/classes" -name CompatConsumer.class | head -1)"
   test -n "$cls" && test -s "$cls" || { echo "FATAL: $row produced no CompatConsumer.class" >&2; exit 1; }
   cp "$cls" "$row_out/CompatConsumer.class"
-  "$JAVA_HOME/bin/javap" -p -s "$cls" > "$row_out/abi-dump.txt"
+  "$JAVA_HOME/bin/javap" -p -s "$cls" | tee "$row_out/abi-dump.txt"
 }
 
 run_maven_row  maven-min      "$fixtures/maven-min"
