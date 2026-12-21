@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   P053-E3078 N02 coroutine-bridge probes (Maven). Standalone: not a module of the root Appbase
-  reactor (no <module> entry anywhere references this file -- see ../../ISOLATION.md), not
+  reactor (no <module> entry anywhere references this file — see ../../ISOLATION.md), not
   installed, not deployed, not published. groupId is com.viveworks.appbase.spike, same
   non-colliding convention as the N01 fixtures.
 
@@ -9,7 +9,7 @@
   toolchain for friction-finding only), this fixture pins PROTOCOL.md section 6's FROZEN
   toolchain Current row exactly: Kotlin 2.5.0, kotlinx-coroutines-reactor 1.11.0, reactor-core
   3.6.8, JDK 25. Per the Plan's N02 deliverable: "non-published probes using awaitSingle,
-  awaitSingleOrNull, and asFlow; no hand-rolled bridge" -- uses only the real
+  awaitSingleOrNull, and asFlow; no hand-rolled bridge" — uses only the real
   kotlinx-coroutines-reactor bridge functions, never a custom reimplementation.
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
@@ -55,7 +55,7 @@
             <version>${reactor.version}</version>
         </dependency>
 
-        <!-- Reactor's own TestPublisher/StepVerifier -- controlled publishers for the Plan's
+        <!-- Reactor's own TestPublisher/StepVerifier — controlled publishers for the Plan's
              "bounded/unbounded and hot/cold Flux... without replacing the real APIs" traces,
              not a hand-rolled substitute for them. -->
         <dependency>
@@ -100,7 +100,7 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
-                    <!-- Not run on this host -- no-local-builds ruling. Config recorded for the
+                    <!-- Not run on this host — no-local-builds ruling. Config recorded for the
                          hosted CI run that will actually execute these. -->
                     <skipTests>true</skipTests>
                 </configuration>

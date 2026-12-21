@@ -5,7 +5,7 @@
   not deployed, not published. groupId is intentionally com.viveworks.appbase.spike, never
   com.viveworks.appbase, so it can never collide with or be mistaken for a real release
   coordinate. This fixture answers N01's question only (does a representative Kotlin consumer
-  compile against the real Java API, and what friction shows up) -- it is NOT the N03
+  compile against the real Java API, and what friction shows up) — it is NOT the N03
   min/current compatibility matrix fixture, which pins the frozen toolchain rows from
   PROTOCOL.md §6 once those close.
 -->

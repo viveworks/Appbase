@@ -126,11 +126,17 @@ diff -u "$out/gradle-min/abi-dump.txt" "$out/gradle-current/abi-dump.txt" > "$ou
 # references against the CURRENT row's resolved runtime classpath, and vice versa? (PROTOCOL.md
 # section 6: "N03 must verify it empirically ... not assume it from this note.") jdeps is the
 # JDK's own bundled dependency/compatibility analyzer -- no new tool introduced for this.
+#
+# Fail-closed (corrected 2026-12-21, EA-EAP-Appbase authorization): the first real run's `|| true`
+# let a jdeps invocation error (missing --multi-release against a multi-release JAR on the
+# classpath) read as a non-empty "evidence" file instead of a job failure -- a false green for
+# this exact check. --multi-release 25 matches this job's own pinned JDK row; the pipe to `tee`
+# (console + file, same discipline as every other command here) is left un-suppressed so
+# `pipefail` (set at the top of this script) propagates a real jdeps failure into script failure.
 jdeps_cross() { # <label> <class-file> <deps-dir>
   local label="$1" cls="$2" deps_dir="$3" cp
   cp="$(find "$deps_dir" -name '*.jar' | paste -sd: -)"
-  "$JAVA_HOME/bin/jdeps" -verbose:class -cp "$cp" "$cls" > "$out/$label.txt" 2>&1 || true
-  [[ -s "$out/$label.txt" ]] || echo "(jdeps produced no output)" > "$out/$label.txt"
+  "$JAVA_HOME/bin/jdeps" --multi-release 25 -verbose:class -cp "$cp" "$cls" 2>&1 | tee "$out/$label.txt"
 }
 jdeps_cross jdeps-maven-min-classes-on-current-classpath "$out/maven-min/CompatConsumer.class" "$out/maven-current/deps"
 jdeps_cross jdeps-maven-current-classes-on-min-classpath "$out/maven-current/CompatConsumer.class" "$out/maven-min/deps"

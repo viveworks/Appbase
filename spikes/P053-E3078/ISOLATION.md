@@ -199,10 +199,36 @@ files' comments (em dash in place of the double-hyphen separator; no other conte
 verified locally with `xmllint --noout` (read-only static validation, not a build) before
 committing.
 
-**Scope note, not fixed here:** the identical double-hyphen-in-comment pattern also exists in
+**Scope note, superseded below:** the identical double-hyphen-in-comment pattern also exists in
 `../maven-baseline/pom.xml` (N01) and `../n02-coroutine-probes/pom.xml` (N02) -- confirmed with
-the same `xmllint --noout` check, not guessed from the N03 pattern alone. Both are outside this
-job's authorized scope (`spikes/P053-E3078/fixtures/n03-compat-matrix/**` only), so neither was
-touched here; flagging for EA-EAP-Appbase, since either fixture would hit the identical parse
-failure the moment anything ever points Maven directly at it as a primary POM, same as N03 just
-did.
+the same `xmllint --noout` check, not guessed from the N03 pattern alone.
+
+**Third real hosted run (head `0b3b836`, run `50851268519`) was a FALSE GREEN for cross-row
+binary compatibility, now superseded:** `n03-compat-matrix-evidence` reported SUCCESS, but both
+`jdeps-maven-min-classes-on-current-classpath.txt` and
+`jdeps-maven-current-classes-on-min-classpath.txt` contained only `Error: logback-core-1.5.6.jar
+is a multi-release jar file but --multi-release option is not set` -- `jdeps` refused to run at
+all, and the verify script's own completeness check only required non-emptiness, so an error
+string satisfied it. **Do not cite that run's N03 result as complete evidence of cross-row
+binary compatibility; it answered nothing on that question.** The rest of that run's evidence
+(toolchain versions, all 4 rows' real compile PASS, source-identity, and the Minimum-vs-Current
+ABI diff being identical for both build tools) stands on its own and is not affected by this.
+
+**Fourth, corrected successor (this commit, EA-EAP-Appbase authorization 2026-12-21T17:23:08Z):**
+fixed the jdeps invocation itself in `.github/scripts/n03-compat-matrix-run.sh` -- added
+`--multi-release 25` (this job's own pinned JDK row), piped through `tee` instead of redirecting
+silently, and removed the `|| true` that had suppressed a real jdeps failure from propagating.
+Fixed `.github/scripts/n03-compat-matrix-verify.sh` to reject either jdeps file if it contains
+failed-analysis text (`Error:`, `not found`, etc.) and to require at least one real
+class-dependency line (`jdeps -verbose:class`'s own `->` arrow notation), not mere
+non-emptiness -- both cross-row directions checked and required separately.
+
+Also replaced all five now-confirmed illegal double-hyphen tokens with an em dash (the one
+already named in `maven-baseline/pom.xml:8`, plus `n02-coroutine-probes/pom.xml` lines 4, 12,
+58, and 103 -- re-inspection with `xmllint --noout` found 4 real occurrences there, not the 1
+originally assumed; reported and held for this corrected authorization before touching either
+file, per the prior directive's own "stop and report" instruction). **These are static XML
+syntax repairs only, verified by `xmllint --noout` and `git diff --check` (read-only, no
+Maven/Gradle/jdeps execution) -- they do not retroactively validate N01 or N02's own execution
+evidence, which these fixtures still lack entirely; they only make both files parseable by a
+real XML tool, something neither file has ever actually been run through before.**

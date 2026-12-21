@@ -19,10 +19,31 @@ for row in "${rows[@]}"; do
   fi
 done
 
-for f in source-identity.txt abi-diff-maven-min-vs-current.txt abi-diff-gradle-min-vs-current.txt \
-         jdeps-maven-min-classes-on-current-classpath.txt jdeps-maven-current-classes-on-min-classpath.txt; do
+for f in source-identity.txt abi-diff-maven-min-vs-current.txt abi-diff-gradle-min-vs-current.txt; do
   [[ -s "$evidence/$f" ]] || missing+=("$f (missing or empty)")
 done
+
+# jdeps cross-row evidence (corrected 2026-12-21, EA-EAP-Appbase authorization): the first real
+# run's check only required the file to be non-empty, so a jdeps invocation that errored out
+# immediately (multi-release-jar refusal, no --multi-release set) still "passed" this check --
+# a false green for the one thing this check exists to catch. Non-emptiness is necessary but not
+# sufficient: reject failed-analysis text explicitly, and require the file to contain at least
+# one real class-dependency line (jdeps -verbose:class prints these as "X -> Y" arrows), not just
+# the absence of an error string. Both cross-row directions are checked and required separately.
+check_jdeps() { # <relative-file>
+  local f="$1" path="$evidence/$1"
+  if [[ ! -s "$path" ]]; then
+    missing+=("$f (missing or empty)")
+    return
+  fi
+  if grep -qiE 'Error:|not found|exception in thread|cannot find|unresolved dependency|no such file' "$path"; then
+    missing+=("$f (jdeps reported a failed analysis, not a real result)")
+    return
+  fi
+  grep -q -- '->' "$path" || missing+=("$f (no real class-dependency evidence found)")
+}
+check_jdeps jdeps-maven-min-classes-on-current-classpath.txt
+check_jdeps jdeps-maven-current-classes-on-min-classpath.txt
 
 if [[ ${#missing[@]} -gt 0 ]]; then
   echo "FATAL: N03 evidence incomplete, refusing to report this job as a pass:" >&2
