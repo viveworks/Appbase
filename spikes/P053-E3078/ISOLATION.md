@@ -60,3 +60,33 @@ A third fixture, `fixtures/n02-coroutine-probes/pom.xml`, was added. Re-ran all 
    by `find . -iname "settings.gradle*" -not -path "./spikes/*"` returning empty: **no
    settings.gradle file exists anywhere outside the fixture tree itself**, so there is nothing
    else that could reference it. Root Appbase is Maven-only; no root-level Gradle wrapper exists.
+
+## 5. `api-inventory` governance check — real gap found and partially fixed (2026-12-21)
+
+This repository's `scripts/api-inventory.py check` (run in CI as `api-inventory-fast-check.sh`,
+also invoked from `build.sh --mode compile`) separately requires every on-disk `pom.xml` to be
+either reactor-wired or listed in an `excluded_trees` config, with a reason — a DIFFERENT
+mechanism from this file's own checks 1–4 above, and one this fixture tree was not registered
+in until automatic CI on PR viveworks/Appbase#67's draft head caught it (3 cascading job
+failures: `api-inventory`, `build + unit tests + coverage`, `maven-compile`).
+
+**Fixed (head `0b0040e`):** added `spikes/P053-E3078/fixtures` to both
+`docs/api-inventory/classification.json`'s and `build.sh`'s `EXCLUDED_TREES`/`excluded_trees`
+lists, same pattern as the existing `examples`/`appbase-codeagents` entries, citing this file.
+This closes the two "absent" problems for any current or future fixture under this tree.
+
+**Explicitly blocked, not fixed (EA-EAP-Appbase ruling, 2026-12-21T09:34:15Z):** two "drift"
+problems remain — `docs/api-inventory/inventory.json` and
+`docs/spec/1.0.0/P06/decisions/E01-published-api-gap-list.md` need regenerating via
+`python3 scripts/api-inventory.py generate`. That script is not itself a build/compile/test/
+lint/format step, so the no-local-builds ruling is not what blocks it — **the separate, direct
+owner rule against any recursive `find`/BFS applies instead, because the generator uses
+multiple `os.walk` traversals.** Ruled: do not run it locally, do not hand-edit the generated
+files, do not expand scope by rewriting the generator without a separate ruling. Resolution
+must be either an existing hosted mechanism running the authoritative generator and returning
+the exact delta, or explicit owner authorization of a bounded non-recursive run. The automatic
+CI failures remain useful diagnostic evidence but are not qualification evidence, and the single
+epic-level hosted CI dispatch must not be requested while this drift is knowingly present.
+
+Separately, a 4th automatic-CI failure on the same head (`config-wizard-console`) is unrelated
+Maven Central rate-limiting (HTTP 429 retries in its log), not caused by this epic's changes.
