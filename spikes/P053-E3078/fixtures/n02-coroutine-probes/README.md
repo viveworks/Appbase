@@ -21,11 +21,14 @@ ZooKeeper backend (out of scope on this no-local-builds host).
 **Currently covered:**
 
 `CoroutineBridgeProbes.kt` — value/empty-`Mono` distinction between `awaitSingle` (throws
-`NoSuchElementException` on empty) and `awaitSingleOrNull` (returns `null`); the upstream error
-rethrown unwrapped through `awaitSingle` — same type, same message, no wrapper cause (corrected
-2026-12-21: object identity is not part of `awaitSingle`'s documented contract, and coroutine
-stack-trace recovery may legitimately copy a recoverable exception; the prior identity-via-
-`assertSame` check named a guarantee the library never made, see `../../ISOLATION.md`);
+`NoSuchElementException` on empty) and `awaitSingleOrNull` (returns `null`); the upstream
+error's documented type and message preserved through `awaitSingle` (corrected 2026-12-21,
+final wording 2026-12-21: identity and cause topology are intentionally not asserted — object
+identity is not part of `awaitSingle`'s documented contract, and the observed copied exception
+from coroutine stack-trace recovery may retain the original as its cause, but that cause chain
+is an implementation detail, not part of the probe contract; the prior assertSame-identity
+check, and the assertNull/assertSame-cause checks that replaced it, each named a guarantee the
+library never made, see `../../ISOLATION.md`);
 mid-flight coroutine cancellation propagating to the upstream Reactor `Subscription#cancel()`
 (via `TestPublisher.wasCancelled()`); cancel-before-subscribe never reaching `onSubscribe` at all
 (via `CoroutineStart.LAZY` + `TestPublisher.wasSubscribed()`); basic ordered `asFlow` collection

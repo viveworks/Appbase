@@ -71,28 +71,29 @@ class CoroutineBridgeProbes {
         }
     }
 
-    // --- Upstream error is rethrown unwrapped, not identity-preserved (Plan's second expected
-    // trace, corrected 2026-12-21, EA-EAP-Appbase domain ruling): awaitSingle's documented
-    // contract is to throw the corresponding publisher error; object identity is not part of
-    // that public contract, and coroutine stack-trace recovery may legitimately copy a
-    // recoverable exception on its way through suspend/resume. The prior assertSame check named
-    // a guarantee the library never made -- a probe-contract defect, not a real bridge finding.
+    // --- Upstream error type and message are preserved through awaitSingle (Plan's second
+    // expected trace, corrected 2026-12-21, EA-EAP-Appbase domain ruling, final wording
+    // 2026-12-21): awaitSingle's documented contract is to throw the corresponding publisher
+    // error -- type and message, not identity or cause topology. Neither is asserted here:
+    // object identity was never part of the public contract, and coroutine stack-trace
+    // recovery's copied-exception cause chain (it may legitimately retain the original as the
+    // copy's own cause) is an implementation detail, not a stable guarantee to test against.
+    // The prior assertSame-identity check, and then the assertNull/assertSame-cause checks that
+    // replaced it, each named a guarantee the library never made -- probe-contract defects, not
+    // real bridge findings.
 
     @Test
-    fun `awaitSingle rethrows the upstream exception unwrapped -- same type, same message, no wrapper cause`() = runTest {
+    fun `awaitSingle rethrows the upstream exception with its documented type and message preserved`() = runTest {
         val original = IllegalStateException("spike-induced failure")
         val mono = Mono.error<String>(original)
         try {
             mono.awaitSingle()
             assertTrue(false, "expected the original exception to propagate")
         } catch (e: IllegalStateException) {
-            // Not identity (see above) -- proves no semantic wrapping/mapping instead: the
-            // caught type is exactly IllegalStateException (enforced by the catch clause itself),
-            // the message is byte-for-byte unchanged, and no wrapper cause was introduced (a
-            // genuinely unwrapped rethrow has no cause of its own; a wrapping bridge would set
-            // the original as `cause`).
+            // Type (enforced by the catch clause itself) and message are the whole documented
+            // contract being probed here -- identity and cause topology are intentionally not
+            // asserted (see above).
             assertEquals(original.message, e.message)
-            assertNull(e.cause, "an unwrapped rethrow must not introduce a wrapper cause")
         }
     }
 

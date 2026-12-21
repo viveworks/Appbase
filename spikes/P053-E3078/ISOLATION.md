@@ -350,3 +350,24 @@ change to any of the 4 real named Appbase APIs or their own source. A fresh exac
 run is required to confirm: both N01 paths green, all 4 N02 probe classes present in the real
 surefire XML, 18 non-zero tests (or the accurately updated count if a correction structurally
 changed it), zero failures/errors/skips, N03 unchanged.
+
+**Fresh run on head `30c30c5` (run `50888213309`) confirmed 3 of 4 corrections for real, found
+one real new content failure in the 4th -- a bug in the correction itself, not a reopened
+semantic question:** `ColdHotSubscriptionProbes` (3/3), `ReactorContextProbes` (3/3), and
+`ResourceCleanupProbes` (4/4, untouched) all passed real. `CoroutineBridgeProbes` failed 1 of 8:
+the just-landed `assertNull(e.cause, ...)` failed with `expected: <null> but was:
+java.lang.IllegalStateException: spike-induced failure` -- the real coroutine stack-trace-
+recovery mechanism (named in the original domain ruling's own rationale) copies the propagating
+exception and sets the ORIGINAL as that copy's `cause`, so `cause` is genuinely not null.
+
+Proposed replacing `assertNull(e.cause)` with `assertSame(original, e.cause)` instead;
+EA-EAP-Appbase's final wording ruling rejected that too -- it would just replace one
+undocumented identity/topology assumption (no cause) with another (a specific cause chain).
+`awaitSingle`'s public contract guarantees the corresponding error's type and message, not a
+stable cause graph; coroutine stack-trace recovery's cause chain is an implementation detail.
+
+Final bounded correction: removed the cause assertion entirely. The test now asserts only what
+is actually documented -- the caught type is `IllegalStateException` (enforced by the catch
+clause) and the message is unchanged -- and is renamed/commented to state plainly that identity
+and cause topology are intentionally not asserted, noting the observed copied-exception cause
+chain without making it part of the probe contract. No other file/behavior touched.
