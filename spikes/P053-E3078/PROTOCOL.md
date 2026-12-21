@@ -87,8 +87,36 @@ established. One real, load-bearing gap remains and is recorded as such below, n
 
 | Row | Kotlin compiler/language/API | `kotlinx-coroutines-reactor` | `reactor-core` | Gradle | Maven | JDK |
 |---|---|---|---|---|---|---|
-| **Minimum** | `2.4.0` | `1.11.0` | `3.6.8` (Appbase's own managed version; satisfies 1.11.0's declared `3.4.1` floor — Reactor's own 3.x compatibility promise, not independently re-verified here) | `8.14.3` (Plan, not independently re-verified) | `3.9.11` (Plan, not independently re-verified) | `25` |
-| **Current** | `2.5.0` | `1.11.0` (same artifact — see gap below) | `3.6.8` | `8.14.3` (Plan, not independently re-verified) | `3.9.11` (Plan, not independently re-verified) | `25` |
+| **Minimum** | `2.4.0` | `1.11.0` | `3.6.8` (Appbase's own managed version; satisfies 1.11.0's declared `3.4.1` floor — Reactor's own 3.x compatibility promise, not independently re-verified here) | `9.1.0` (corrected 2026-12-21, see note below — the Plan's named `8.14.3` cannot run on JDK 25 at all) | `3.9.11` (Plan; independently checked, no JDK-25 blocker found, see note) | `25` |
+| **Current** | `2.5.0` | `1.11.0` (same artifact — see gap below) | `3.6.8` | `9.1.0` (same correction) | `3.9.11` | `25` |
+
+### Gradle correction (2026-12-21) — the Plan's named `8.14.3` cannot run on JDK 25 at all
+
+Verified directly against Gradle's own official compatibility matrix
+(docs.gradle.org/current/userguide/compatibility.html, "Java Compatibility" table): Java 25 needs
+Gradle `9.1.0` for **both** columns — "Support for toolchains" and "Support for running Gradle" —
+with no earlier version listed for either. Gradle `8.14.x` is documented only up to Java `24`
+("`| 24 | 8.14 | 8.14 and after |`"; no `25` row maps to `8.14.x` in either column). This is a
+genuine, load-bearing correction, not a cosmetic note: with the Plan's named `8.14.3`, the
+Gradle fixture could neither run its own daemon on this repo's JDK `25` build environment, nor
+even target JDK `25` as a toolchain — the fixture would simply fail to start, for a reason
+unrelated to anything Kotlin-specific this spike is actually investigating. `9.1.0` is the
+earliest version with documented support for both; a later `9.x` may exist by the time N03 runs
+and should be preferred if so (the Plan's candidate was never meant to be exact to the patch, and
+`9.1.0` is itself already superseded in the matrix by `9.4.0`/Java 26 and `9.8.0`/Java 27 rows,
+confirming the 9.x line is actively current).
+
+Citations: docs.gradle.org/current/userguide/compatibility.html (table rows for Java 24/25/26/27);
+docs.gradle.org/8.14.3/release-notes.html and .../8.14.4/release-notes.html (both say "With this
+release, Gradle supports Java 24" verbatim, neither claims Java 25 daemon support, and 8.14.4's
+only Java-25-adjacent entry is a backport issue reference, not a supported-daemon claim);
+blog.gradle.org/gradle-is-javamaxxing ("Java 25 in 9.1.0 (released two days after JDK 25 GA)").
+
+**Maven, independently checked, no equivalent blocker found:** Maven `3.9.11`'s own release notes
+flag only a deprecation *warning* for a Guice method on JDK 24 (MNG-8760), not a run failure, and
+Maven has no documented daemon-JVM ceiling comparable to Gradle's (its stated floor is JDK 8).
+`3.9.12` fixes unrelated regressions from `3.9.11` and adds a plugin Java-version check; either is
+usable, `3.9.11` is kept as the Plan's own candidate since no finding forces a change.
 
 ### Minimum row — why `2.4.0`, not a technical floor below it
 

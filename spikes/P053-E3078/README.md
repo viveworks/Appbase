@@ -40,7 +40,13 @@ investigation produces is a separately owner-accepted follow-on (Plan §"Decisio
 # Maven baseline (after a root `mvn install -DskipTests`, per the prerequisite above)
 mvn -f spikes/P053-E3078/fixtures/maven-baseline/pom.xml -q compile
 
-# Gradle Kotlin DSL baseline
+# Gradle Kotlin DSL baseline. gradle-wrapper.properties is pinned to 9.1.0 (PROTOCOL.md §6's
+# 2026-12-21 correction: 8.14.3, the Plan's original candidate, cannot run on JDK 25 at all --
+# neither daemon nor toolchain). The wrapper jar/script themselves are NOT committed (binary,
+# and generating one is itself a real Gradle run this host doesn't do) -- generate them first,
+# in hosted CI only, with a real Gradle 9.1.0+ install:
+#   gradle wrapper --gradle-version 9.1.0 --project-dir spikes/P053-E3078/fixtures/gradle-kotlin-dsl
+# then:
 ./gradlew --project-dir spikes/P053-E3078/fixtures/gradle-kotlin-dsl compileKotlin
 ```
 
