@@ -185,3 +185,24 @@ verify and upload steps' `if:` (so partial evidence and the verify script's own 
 listing both surface even when the run step fails). The actual root cause of the `maven-min`
 failure itself is still unknown pending the next real run with this fix in place -- not guessed
 at or worked around blind.
+
+**Second real hosted run (head `4700ae8`, run `50849542630`) found the actual root cause, with
+the logging fix above in place:** `maven-min/pom.xml`'s opening file-header comment used a bare
+double-hyphen as a prose separator ("fixture -- Maven, Minimum row...") -- illegal inside an XML
+comment body (only the `<!--`/`-->` delimiters themselves may contain that exact sequence), so
+the file was non-parseable by any real XML/Maven parser. `maven-current/pom.xml`'s matching
+header comment had the identical pattern. Neither was ever caught before, for the same reason
+every other finding on this subtree has needed a real hosted run to surface: `excluded_trees`
+means no prior job ever pointed Maven (or any other XML parser) directly at either file as its
+primary POM -- `n03-compat-matrix-evidence` is the first real execution to do so. Fixed both
+files' comments (em dash in place of the double-hyphen separator; no other content changed),
+verified locally with `xmllint --noout` (read-only static validation, not a build) before
+committing.
+
+**Scope note, not fixed here:** the identical double-hyphen-in-comment pattern also exists in
+`../maven-baseline/pom.xml` (N01) and `../n02-coroutine-probes/pom.xml` (N02) -- confirmed with
+the same `xmllint --noout` check, not guessed from the N03 pattern alone. Both are outside this
+job's authorized scope (`spikes/P053-E3078/fixtures/n03-compat-matrix/**` only), so neither was
+touched here; flagging for EA-EAP-Appbase, since either fixture would hit the identical parse
+failure the moment anything ever points Maven directly at it as a primary POM, same as N03 just
+did.

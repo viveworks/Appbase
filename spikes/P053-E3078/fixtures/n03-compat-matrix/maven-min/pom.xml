@@ -1,15 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  P053-E3078 N03 compatibility-matrix fixture -- Maven, Minimum row. Standalone: not a module of
-  the root Appbase reactor (see ../../../ISOLATION.md section 5 -- registered in excluded_trees).
+  P053-E3078 N03 compatibility-matrix fixture — Maven, Minimum row. Standalone: not a module of
+  the root Appbase reactor (see ../../../ISOLATION.md section 5 — registered in excluded_trees).
   Pins PROTOCOL.md section 6's frozen Minimum row EXACTLY, with no independent re-selection here:
   Kotlin 2.4.0, kotlinx-coroutines-reactor 1.11.0, reactor-core 3.6.8, JDK 25, Maven 3.9.11
   (the real toolchain running this build; the pinned property below is only a reference label).
 
-  Structural scaffold only -- see README.md for what this proves (source compiles against the
+  Structural scaffold only — see README.md for what this proves (source compiles against the
   real Java 25 Appbase artifact at this frozen Kotlin row) versus what it does NOT yet produce
   (dependency-resolution/lock output, ABI dumps, binary-compatibility checks), all of which need
   a real execution this no-local-builds host doesn't perform.
+
+  NOTE (2026-12-21, real hosted N03 run on head d0daa74): this comment previously used two
+  hyphens together as a prose separator, which is illegal inside an XML comment body (only the
+  opening/closing comment delimiters may contain that sequence) and made this file
+  non-parseable by any real XML/Maven parser. Never caught before because excluded_trees means
+  no prior job ever pointed Maven (or any other XML parser) directly at this file as a primary
+  POM — the n03-compat-matrix-evidence job authorized 2026-12-21T14:48:27Z is the first real
+  execution to do so. Replaced with an em dash throughout this file's comments; no other content
+  changed.
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -23,7 +32,7 @@
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <!-- PROTOCOL.md section 6 frozen Minimum row -- not independently re-chosen here. -->
+        <!-- PROTOCOL.md section 6 frozen Minimum row — not independently re-chosen here. -->
         <kotlin.version>2.4.0</kotlin.version>
         <kotlin.jvm.target>25</kotlin.jvm.target>
         <coroutines.version>1.11.0</coroutines.version>

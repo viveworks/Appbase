@@ -1,14 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  P053-E3078 N03 compatibility-matrix fixture -- Maven, Current row. Standalone: not a module of
-  the root Appbase reactor (see ../../../ISOLATION.md section 5 -- registered in excluded_trees).
+  P053-E3078 N03 compatibility-matrix fixture — Maven, Current row. Standalone: not a module of
+  the root Appbase reactor (see ../../../ISOLATION.md section 5 — registered in excluded_trees).
   Pins PROTOCOL.md section 6's frozen Current row EXACTLY: Kotlin 2.5.0, same
   kotlinx-coroutines-reactor/reactor-core/JDK/Maven as the Minimum row sibling (the documented
   "real gap" PROTOCOL.md section 6 records is that no newer coroutines-reactor build exists yet
-  for this Kotlin line either -- both rows share the same coroutines/Reactor versions for that
+  for this Kotlin line either — both rows share the same coroutines/Reactor versions for that
   reason, not by omission).
 
-  Structural scaffold only -- see README.md for scope, same as the maven-min sibling.
+  Structural scaffold only — see README.md for scope, same as the maven-min sibling.
+
+  NOTE (2026-12-21, real hosted N03 run on head d0daa74): this comment previously used two
+  hyphens together as a prose separator, illegal inside an XML comment body and non-parseable by
+  any real parser — see maven-min/pom.xml's sibling note for the full explanation. Replaced with
+  an em dash throughout this file's comments; no other content changed.
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -22,7 +27,7 @@
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <!-- PROTOCOL.md section 6 frozen Current row -- not independently re-chosen here. -->
+        <!-- PROTOCOL.md section 6 frozen Current row — not independently re-chosen here. -->
         <kotlin.version>2.5.0</kotlin.version>
         <kotlin.jvm.target>25</kotlin.jvm.target>
         <coroutines.version>1.11.0</coroutines.version>
