@@ -15,3 +15,20 @@ were read from the real source (2026-12-21, F001/F002 during N01 setup, F003 dur
 re-verification sweep). N02's exact coroutine traces and N03's compatibility matrix will add
 rows; nothing here is final until the `FREEZE.md` checksum covers it and no new rows are added
 after a result is scored for a given row's root cause.
+
+## Scope note (not a friction row): no builder exists in this sample's idiomatic call path
+
+The Spec's AC1 names "builders" as a dimension the predeclared sample must cover. Checked
+directly (2026-12-21, `grep -rl "\.builder()" appbase-java/appbase-client/*/src/main/java`):
+builder-pattern classes exist across the tree (`TextValueConfiguration`, `ClusterIdValueConfiguration`,
+`AppbaseCassandraSessionBuilder`, and many `Default*ClientIntegrationServiceConfiguration`
+classes), but every one of them is internal config/YAML-binding or driver-context-wiring
+machinery — not something an application author calls directly in ordinary usage. Confirmed:
+the real key type a Kotlin consumer actually constructs by hand (`TextValue`, used to key a
+Redis/ZooKeeper client — see `appbase-client-r2dbc/README.md`'s own acquisition example) has a
+plain 1-arg constructor, `new TextValue("reporting")`, no builder at all. So among the 4 named
+classes' idiomatic call path, "builders" genuinely has nothing to exercise — not an oversight in
+`BaselineConsumer.kt`, a property of the real surface. Flagging to EA-EAP-Appbase as a scope
+call, not deciding it unilaterally: accept "no builder in the idiomatic path" as the honest
+answer to this AC sub-item, or expand the predeclared sample to include one of the internal
+builder classes even though it's not how an app author would normally touch it.
