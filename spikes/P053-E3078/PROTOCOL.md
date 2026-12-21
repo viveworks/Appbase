@@ -1,9 +1,11 @@
 # P053-E3078 Kotlin Integration Investigation — Frozen Protocol (N01)
 
-Status: **DRAFT, NOT YET CHECKSUMMED.** Two toolchain sub-items below are marked
-`TO-CONFIRM`; this file freezes once those close and a checksum is recorded in
-`FREEZE.md`. No N02–N05 result may be scored before that checksum lands
-(Plan §"Pre-results sample and decision protocol").
+Status: **FROZEN 2026-12-21 — checksum in `FREEZE.md`.** The two toolchain sub-items §6
+previously left `TO-CONFIRM` are now resolved against primary official sources; §6 also
+records one real, unresolved compatibility gap as a live finding rather than a blocker (see
+§6's "real gap" note) — recording it is what closes this freeze, not hiding it. No N02–N05
+result may be scored before `FREEZE.md`'s checksum (Plan §"Pre-results sample and decision
+protocol").
 
 Authority: Appbase#3078, Spec+Plan PR #3088 (merged `7b69b22baf4c19d13c80bd0294bbbeb5ec79efc3`),
 `docs/planning/2.0.0/architecture/09-multi-language-strategy.md` §9.1.
@@ -76,34 +78,106 @@ dependency/toolchain cost 10%.
 
 No fourth option, no threshold change after results.
 
-## 6. Pinned toolchain rows
+## 6. Pinned toolchain rows — CLOSED 2026-12-21, checksum in `FREEZE.md`
 
-| Row | Kotlin | Coroutines/`kotlinx-coroutines-reactor` | Reactor | Gradle | Maven | JDK |
+Both items this section previously left `TO-CONFIRM` are now resolved against primary official
+sources (fetched directly, not secondhand), per EA-EAP-Appbase's 2026-12-21T01:59Z instruction to
+use only authoritative upstream documentation and preserve uncertainty where it genuinely isn't
+established. One real, load-bearing gap remains and is recorded as such below, not papered over.
+
+| Row | Kotlin compiler/language/API | `kotlinx-coroutines-reactor` | `reactor-core` | Gradle | Maven | JDK |
 |---|---|---|---|---|---|---|
-| **Minimum (consumption-only)** | `2.1.20` — TO-CONFIRM against an official JetBrains changelog (see note) | TO-CONFIRM | `3.6.8` (Plan) | `8.14.3` (Plan) | `3.9.11` (Plan) | `25` (run/consume only — this row is **not** required to emit JVM target 25 bytecode) |
-| **Current (full target)** | `2.3.0` (confirmed: first stable Kotlin able to emit Java 25 bytecode; released 2025-12-16 — see citation) | TO-CONFIRM (must verify a `kotlinx-coroutines-reactor` release built against Kotlin ≥2.3.0; Plan's named `1.10.2` was built against Kotlin 2.1.0 and is almost certainly too old) | `3.6.8` (Plan) | `8.14.3` (Plan) | `3.9.11` (Plan) | `25` |
+| **Minimum** | `2.4.0` | `1.11.0` | `3.6.8` (Appbase's own managed version; satisfies 1.11.0's declared `3.4.1` floor — Reactor's own 3.x compatibility promise, not independently re-verified here) | `8.14.3` (Plan, not independently re-verified) | `3.9.11` (Plan, not independently re-verified) | `25` |
+| **Current** | `2.5.0` | `1.11.0` (same artifact — see gap below) | `3.6.8` | `8.14.3` (Plan, not independently re-verified) | `3.9.11` (Plan, not independently re-verified) | `25` |
 
-**Why this differs from the Plan's literal "current candidate row is Kotlin 2.2.21":** official
-Kotlin documentation confirms Kotlin only gained the ability to *emit* Java 25 bytecode starting
-at 2.3.0 (2.3.0-Beta2, announced 2025-12-16); 2.2.x (including 2.2.21) still falls back to
-JVM target 24 with a compiler warning when asked for target 25
-(github.com/gradle/gradle/issues/35204, observed on Kotlin 2.2.0). This is the same class of gap
-Agent:26's H1 finding caught in the min row (1.4.20 vs target 25) — the Plan's own fix text
-correctly anticipated it ("not automatically target 25... an unsupported compiler/toolchain
-combination is excluded before measurements"), so 2.2.21 is excluded as the *current* row here,
-consistent with that rule, not a deviation from it. 2.2.21 **may** still be usable as evidence for
-the *minimum* row's consumption/execution claims (compiled to target 24, running on JDK 25,
-calling into real target-25 Appbase classes — ordinary JVM forward compatibility, not blocked by
-bytecode-version mismatch), but the minimum-row choice above (2.1.20) is kept provisionally
-pending the TO-CONFIRM items so N02/N03 don't start on an unverified row.
+### Minimum row — why `2.4.0`, not a technical floor below it
 
-**Bytecode vs. runtime, both rows:** per Plan §N03, emitted bytecode target and JDK
-execution/consumption are verified as two separate assertions, neither assumed from the other.
+No official JetBrains statement sets a "minimum supported consumer" version below 2.4.0 for this
+purpose, and I am not inventing one. What I found instead:
 
-**Citations (to be copied verbatim into `FREEZE.md` once this section closes):**
-- kotlinlang.org "What's new in Kotlin 2.3.0" / blog.jetbrains.com/kotlin/2025/12/kotlin-2-3-0-released — Java 25 bytecode generation added at 2.3.0.
-- github.com/gradle/gradle/issues/35204 — Kotlin 2.2.0 falls back to JVM_24 target with a warning when JVM target 25 is requested.
-- kotlinlang.org/docs/compatibility-guide-25.html — Kotlin 2.5 compiler-JDK floor note (context only, not the basis for this row choice).
+- **The compiler's own minimum RUNTIME JDK is a floor, not a ceiling, and was JDK 8 through every
+  2.x release up to 2.4.x** — kotlinlang.org/docs/compatibility-guide-25.html (title: "Compatibility
+  guide for Kotlin 2.5.x" — the page's own "25" means Kotlin 2.5.x, not JDK 25) states this floor is
+  "raised from JDK 8 to JDK 17" only *starting with Kotlin 2.5.0* ("Running the compiler on a JDK
+  earlier than 17 now results in a compilation error," with a temporary `-Xallow-pre-17-runtime-jdk`
+  escape hatch). No page found states any *upper* JDK bound for running the compiler — ordinary JVM
+  backward compatibility means every candidate version here runs fine on a JDK 25 host.
+- **JetBrains' only current, dated "actively supported" release-line table** (kotlinlang.org/docs/
+  releases.html, "Standard library security support," an 18-month-per-release-line policy that
+  itself only started at Kotlin 2.4.0) lists exactly two active lines as of 2026-12-21: `2.4` (release
+  2026-06-03, support ends 2027-12-03) and `2.5` (release 2026-12-02, support ends 2028-06-02). The
+  policy is silent on anything older — it does not call 2.3.x or earlier EOL, it simply predates
+  having any stated window at all. `2.4.0` is therefore the oldest version I can point to an actual,
+  dated, currently-active JetBrains support statement for, rather than a version chosen by guesswork.
+- `2.4.0` (and every release after `2.3.0`) can also emit genuine JVM target 25 bytecode (the
+  capability kotlinlang.org/docs/whatsnew23.html's "Kotlin/JVM: Support for Java 25" section added at
+  2.3.0 and carries forward), so this row happens to satisfy more than its own "consumption-only"
+  requirement — that is a side effect of picking the real documented floor, not a reason to force an
+  artificially older, undocumented version just to keep the two rows visually distinct.
+
+### Current row — why `2.5.0`, and the real gap it exposes
+
+`2.5.0` (released 2026-12-02) is the newest stable release line and is itself within the same
+active support table above. It is also able to emit JVM target 25 bytecode (capability present since
+2.3.0, per the same whatsnew23.html citation).
+
+**The real, unresolved gap:** `kotlinx-coroutines-reactor`'s newest **stable** release is `1.11.0`
+(published 2026-05-08 per github.com/Kotlin/kotlinx.coroutines/releases), and its actual published
+Maven POM (repo1.maven.org, fetched directly) declares `org.jetbrains.kotlin:kotlin-stdlib:2.2.20`
+and `io.projectreactor:reactor-core:3.4.1` as compile dependencies — i.e. it was built against Kotlin
+`2.2.20`, which **cannot** itself emit JVM target 25 bytecode. The only coroutines release built
+against anything in the `2.3.x` line is `1.12.0-rc01`, a **pre-release** (per the project's own
+`CHANGES.md`: "Kotlin was updated to 2.3.21"), published 2026-12-18 — three days before this freeze.
+**No stable or pre-release `kotlinx-coroutines-reactor` build yet targets Kotlin `2.4.x` or `2.5.x`
+at all.** This means:
+
+- The "current" row above uses `1.11.0` because it is the only *stable* artifact that exists, relying
+  on Kotlin's general documented forward binary-compatibility promise (a newer compiler consuming a
+  library built by an older one) to justify pairing it with a `2.5.0` consumer. **This is an inference
+  from Kotlin's general compatibility policy, not a fetched statement about this exact pairing** — N03
+  must verify it empirically (real compile + run), not assume it from this note.
+  - **Fallback evidence, if N03's empirical check does NOT independently reproduce compatibility**: the
+    one existing fetched confirmation that something in the `kotlinx-coroutines-reactor` family
+    genuinely compiles against a `2.3.x`-line compiler is `1.12.0-rc01` against Kotlin `2.3.21` — a
+    pre-release, and the only such evidence that exists anywhere right now. If N03 cannot get `1.11.0`
+    to compile/run cleanly against `2.4.0`/`2.5.0`, the documented fallback is: downgrade the *current*
+    row's Kotlin compiler to `2.3.21` (the exact version `1.12.0-rc01` was actually built against,
+    the newest Kotlin line with ANY matching coroutines evidence at all) and use `1.12.0-rc01` itself,
+    explicitly flagged as a pre-release dependency in the compatibility matrix output — never silently
+    substitute it as if it were stable.
+- Per the Plan's own decision protocol ("an unsupported compiler/toolchain combination is excluded
+  before measurements... does not count as evidence against option (a), (b), or (c)"): if N03's real
+  compile+run check finds `1.11.0` genuinely incompatible with `2.4.0`/`2.5.0` AND the `1.12.0-rc01`
+  fallback is rejected as a pre-release dependency (a reasonable, defensible exclusion for anything
+  that might ship as option (a)'s `appbase-kotlin` module), **there may currently be no supported
+  "current" row at all for full target-25 emission plus a stable coroutines bridge** — record that
+  outcome plainly in N03/N05 rather than forcing a row to exist. That is itself real, scoreable
+  evidence bearing on options (a) vs. (b)/(c), not a blocker to freezing this protocol.
+
+### Bytecode vs. runtime, both rows
+
+Per Plan §N03, emitted bytecode target and JDK execution/consumption are verified as two separate
+assertions, neither assumed from the other — unchanged from the original framing.
+
+### Citations (primary sources, fetched directly 2026-12-21)
+
+- kotlinlang.org/docs/whatsnew23.html, "Kotlin/JVM: Support for Java 25" — exact quote: "Starting
+  with Kotlin 2.3.0, the compiler can generate classes containing Java 25 bytecode."
+- kotlinlang.org/docs/compatibility-guide-25.html, "Raise the minimum required runtime JDK version
+  to JDK 17 or later" (KT-88173) — minimum runtime JDK for the compiler raised from 8 to 17 starting
+  at Kotlin 2.5.0; no upper-bound JDK statement found anywhere.
+- kotlinlang.org/docs/releases.html, "Standard library security support" table and full release
+  history — active support lines `2.4` (ends 2027-12-03) and `2.5` (ends 2028-06-02) as of
+  2026-12-21; full dated release history for every 1.3.72–2.5.0 version.
+- github.com/Kotlin/kotlinx.coroutines/ `CHANGES.md` (raw, master branch) — `1.11.0`: "Kotlin was
+  updated to 2.2.20"; `1.12.0-rc01` (pre-release): "Kotlin was updated to 2.3.21"; no stable or
+  pre-release entry for Kotlin 2.4.x/2.5.x found anywhere in the file.
+- github.com/Kotlin/kotlinx.coroutines/releases — confirms `1.11.0` is the current "Latest" stable
+  tag (released 2026-05-08); `1.12.0-rc01` (2026-12-18) is a pre-release, newer than `1.11.0`.
+- repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-reactor/1.11.0/
+  kotlinx-coroutines-reactor-1.11.0.pom (raw Maven POM, fetched directly) — declared compile
+  dependencies: `kotlinx-coroutines-core-jvm:1.11.0`, `reactor-core:3.4.1`,
+  `kotlinx-coroutines-reactive:1.11.0`, `kotlin-stdlib:2.2.20`.
 
 ## 7. Baseline consumers (this commit)
 

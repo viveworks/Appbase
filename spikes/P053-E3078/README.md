@@ -28,8 +28,11 @@ investigation produces is a separately owner-accepted follow-on (Plan §"Decisio
   running this outside that constraint (e.g. a hosted CI job) needs a local `mvn install` of the
   root reactor first (SNAPSHOT `2.0.0-SNAPSHOT`, not published to any remote repo), then build
   each fixture against that local `~/.m2` artifact.
-- Toolchain rows: see `PROTOCOL.md` §6. Two `TO-CONFIRM` items remain open there; do not treat
-  either fixture's toolchain choice as final until that section's checksum lands.
+- Toolchain rows: see `PROTOCOL.md` §6 (frozen, checksum in `FREEZE.md`). Note this N01 baseline
+  fixture pair intentionally uses a simpler, separate toolchain choice (Kotlin `2.2.21`, target
+  21) for friction-finding only -- it is not the N03 min/current compatibility matrix, which must
+  use §6's frozen rows (`2.4.0`/`2.5.0`, both with `kotlinx-coroutines-reactor 1.11.0`) and their
+  documented fallback if that pairing doesn't hold up empirically.
 
 ## Reproducing
 
