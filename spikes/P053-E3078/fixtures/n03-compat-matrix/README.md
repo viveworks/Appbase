@@ -33,6 +33,17 @@ does with this exact dependency set is itself unverified, not assumed to "just w
 dumps/checks between the two rows; binary-compatibility results; whether any of the 4 fixtures'
 builds actually succeed at all given that same documented gap.
 
+**Exactly what that gap means for these 4 poms, spelled out (fetched directly from Maven
+Central, 2026-12-21):** `kotlinx-coroutines-reactor:1.11.0`'s own published POM declares
+`kotlin-stdlib:2.2.20` and `reactor-core:3.4.1` as its compile dependencies — both older than
+what each of these 4 fixtures declares directly (`kotlin-stdlib 2.4.0`/`2.5.0` via the Kotlin
+plugin, `reactor-core 3.6.8` explicitly). Maven's standard nearest-declaration-wins conflict
+resolution should let each fixture's own direct, depth-1 dependency override coroutines-reactor's
+transitive, depth-2 one — this is the ordinary, well-documented Maven resolution rule, not a
+guess specific to this case — but whether it actually does, for this exact dependency graph, on
+this exact resolver, is precisely the empirical check N03 still needs real execution (`mvn
+dependency:tree` or equivalent) to confirm. Do not read "should" above as "does."
+
 ## Toolchain
 
 Minimum row (`maven-min/`, `gradle-min/`): Kotlin `2.4.0`. Current row (`maven-current/`,
