@@ -109,3 +109,17 @@ single top-level segment `spikes`). Re-fixed by listing each of the 4 pom direct
 any other epic's future `spikes/` tree — out of scope for this ruling). `classification.json`
 needed no change. Verified by replaying `is_excluded_tree()`'s exact bash logic against all 4
 paths locally (pure string matching, not a build step) before committing.
+
+**Second correction (head `efa4e04` → fixed at a later head):** the claim just above that
+`classification.json` needed no change was itself disproven by a real CI run on head `efa4e04` —
+`scripts/test/inventory_test.sh`'s `EXTRA_excluded_trees_mirror_build_sh` check requires
+`classification.json`'s `excluded_trees` keys and `build.sh`'s `EXCLUDED_TREES` entries to be the
+EXACT SAME SET, as a standalone consistency guard independent of whether each list's own
+mechanism happens to still produce correct results on its own (the `os.walk`-pruning in
+`scripts/api-inventory.py check` and the per-directory matching in `build.sh`'s
+`assert_gate_covers_repo` are different mechanisms, but the two config lists feeding them are
+required to name the identical paths regardless). Fixed by replacing `classification.json`'s one
+`spikes/P053-E3078/fixtures` entry with the same 4 exact per-pom-directory entries now in
+`build.sh`. Verified by replaying `scripts/test/inventory_test.sh`'s own `python3` comparison
+logic locally (reads both files, diffs two sets — read-only, not the blocked generator) before
+committing: `MATCH: build.sh and classification.json excluded_trees are identical sets`.

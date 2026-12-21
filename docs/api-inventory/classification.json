@@ -13,7 +13,10 @@
   "excluded_trees": {
     "appbase-codeagents": "agent configuration only — no build surface (mirrors EXCLUDED_TREES in build.sh)",
     "examples": "standalone external-consumer examples; deliberately not reactor modules — each resolves the published com.viveworks.appbase 1.0.0 coordinates from Central, not the local reactor (mirrors EXCLUDED_TREES in build.sh)",
-    "spikes/P053-E3078/fixtures": "P053-E3078 Kotlin Integration Investigation spike (Appbase#3078) -- standalone Maven/Gradle fixtures under spikes/P053-E3078/fixtures/, groupId com.viveworks.appbase.spike, never a reactor module; see spikes/P053-E3078/ISOLATION.md for the mechanical isolation proof (mirrors EXCLUDED_TREES in build.sh)"
+    "spikes/P053-E3078/fixtures/maven-baseline": "P053-E3078 Kotlin Integration Investigation spike (Appbase#3078) -- standalone Maven fixture, groupId com.viveworks.appbase.spike, never a reactor module; see spikes/P053-E3078/ISOLATION.md for the mechanical isolation proof (mirrors EXCLUDED_TREES in build.sh, exact per-directory, not a shared parent entry)",
+    "spikes/P053-E3078/fixtures/n02-coroutine-probes": "P053-E3078 Kotlin Integration Investigation spike (Appbase#3078) -- standalone Maven fixture, groupId com.viveworks.appbase.spike, never a reactor module; see spikes/P053-E3078/ISOLATION.md for the mechanical isolation proof (mirrors EXCLUDED_TREES in build.sh, exact per-directory, not a shared parent entry)",
+    "spikes/P053-E3078/fixtures/n03-compat-matrix/maven-min": "P053-E3078 Kotlin Integration Investigation spike (Appbase#3078) -- standalone Maven fixture, groupId com.viveworks.appbase.spike, never a reactor module; see spikes/P053-E3078/ISOLATION.md for the mechanical isolation proof (mirrors EXCLUDED_TREES in build.sh, exact per-directory, not a shared parent entry)",
+    "spikes/P053-E3078/fixtures/n03-compat-matrix/maven-current": "P053-E3078 Kotlin Integration Investigation spike (Appbase#3078) -- standalone Maven fixture, groupId com.viveworks.appbase.spike, never a reactor module; see spikes/P053-E3078/ISOLATION.md for the mechanical isolation proof (mirrors EXCLUDED_TREES in build.sh, exact per-directory, not a shared parent entry)"
   },
   "module_groups": [
     {
