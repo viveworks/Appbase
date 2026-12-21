@@ -20,7 +20,7 @@ behavioral runtime substitution of the bridge** (N02 already owns behavioral cov
 2. Otherwise **(a) first-class `appbase-kotlin`** only if **all** listed gates pass.
 3. Otherwise **(b) interop-only documentation.**
 
-Applying it: (c)'s threshold is not met → step 2. (a) requires every gate to pass; three do not
+Applying it: (c)'s threshold is not met → step 2. (a) requires every gate to pass; four do not
 affirmatively pass ("unmeasured" is not "pass") → step 3 applies. **(b)** is the result.
 
 ## 2. Gate map — (c)
@@ -28,7 +28,7 @@ affirmatively pass ("unmeasured" is not "pass") → step 3 applies. **(b)** is t
 | Gate | Requirement | Evidence | Result |
 |---|---|---|---|
 | Finding count/severity | ≥3 High/Critical findings, ≥2 modules | `FRICTION-LEDGER.md`: F001 Medium (4 modules/11 methods, no in-scope workaround), F002 Low (confirmed isolated to 1 module, not repeated), F003 retracted (traced to my own earlier error, not a real finding) — zero High/Critical rows exist | **NOT MET** |
-| ≥70% removed by targeted fixes | depends on the above | no High/Critical findings exist to remove | **NOT MET** (vacuously, no findings to test) |
+| ≥70% removed by targeted fixes | depends on the above | precedence already fails on the required finding population above; no targeted-fix removal experiment was run or could meaningfully be run against zero qualifying findings | **NOT EVALUATED / INAPPLICABLE** |
 
 (c) is excluded.
 
@@ -44,8 +44,9 @@ affirmatively pass ("unmeasured" is not "pass") → step 3 applies. **(b)** is t
 | Allocation increase ≤15% | measured allocation delta | no benchmark exists | **NOT MEASURED** |
 | Maintenance/dependency score ≥18/25 | scored against the weighted rubric | no per-dimension point-allocation formula exists in the frozen protocol to produce this number from (see §4) | **NOT MEASURED** |
 
-(a) requires *all* gates to pass. Three do not. **Per the frozen ruling, "unmeasured" is not
-"pass" — (a) is excluded, not left open or treated as a tie.**
+(a) requires *all* gates to pass. Four — adapter removal, throughput, allocation, and
+maintenance/dependency score — do not. **Per the frozen ruling, "unmeasured" is not "pass" — (a)
+is excluded, not left open or treated as a tie.**
 
 ## 4. Weighted dimensions (qualitative only — no numeric score is derivable)
 
@@ -65,10 +66,13 @@ qualitative summary of the real evidence against each named dimension, not a sco
   semantic-corruption or missing-use-case component per the Plan's own rubric. F002 is cosmetic
   and confirmed non-repeating.
 - **Maintenance (15%):** no number derivable (see above); qualitatively, the frozen toolchain
-  carries one documented, load-bearing gap — `PROTOCOL.md` §6: no stable or pre-release
-  `kotlinx-coroutines-reactor` build yet targets Kotlin 2.4.x/2.5.x directly, so the bridge
-  currently rides on Maven/Gradle's nearest-declaration-wins resolution rather than a
-  purpose-built release — a real ongoing maintenance consideration, not a pass/fail fact.
+  carries one documented, load-bearing gap — `PROTOCOL.md` §6: stable `kotlinx-coroutines-reactor
+  1.11.0` was built against Kotlin `2.2.20`, while the frozen `2.4.0`/`2.5.0` consumer rows
+  compiled and linked successfully in both build tools (N03, `ISOLATION.md` §6); no bridge
+  release built directly against Kotlin `2.4.x`/`2.5.x` was available. The resolver mechanism
+  that lets the newer rows compile and link anyway is not independently established by this
+  investigation's hosted evidence and is not inferred here — a real ongoing maintenance
+  consideration, not a pass/fail fact.
 - **Performance (15%):** unmeasured, not merely unscored — no throughput or allocation data
   exists at all for the bridge path versus direct Java calls.
 - **Dependency/toolchain cost (10%):** real, documented cost exists — this investigation's own
