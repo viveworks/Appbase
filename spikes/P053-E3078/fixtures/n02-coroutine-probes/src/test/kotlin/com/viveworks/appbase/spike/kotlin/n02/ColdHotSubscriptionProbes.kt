@@ -49,11 +49,23 @@ class ColdHotSubscriptionProbes {
 
     @Test
     fun `a hot publisher's late subscriber misses values emitted before it subscribed`() = runTest {
-        val hot = Sinks.many().multicast().onBackpressureBuffer<String>()
+        // directBestEffort() (corrected 2026-12-21, EA-EAP-Appbase domain ruling): the prior
+        // onBackpressureBuffer() variant is explicitly warm-up capable and buffers emissions made
+        // before the first subscriber attaches, so it could never demonstrate the value-loss this
+        // probe is named for -- it was a probe-arrangement defect, not a real bridge finding.
+        val hot = Sinks.many().multicast().directBestEffort<String>()
 
-        // Emitted BEFORE anything subscribes -- with a cold source there would be nothing to
-        // "miss" (nothing runs until subscribe), but a hot sink is already live.
-        hot.tryEmitNext("emitted-before-subscribe")
+        // Emitted BEFORE anything subscribes. A non-buffering sink has nowhere to put this with
+        // zero subscribers, so it must fail outright rather than silently hold it for later --
+        // that failure is itself the proof this sink genuinely does not buffer.
+        val preSubscribeResult = hot.tryEmitNext("emitted-before-subscribe")
+        assertEquals(
+            Sinks.EmitResult.FAIL_ZERO_SUBSCRIBER,
+            preSubscribeResult,
+            "a non-buffering hot sink must reject an emission made with zero subscribers " +
+                "(got $preSubscribeResult) -- proving the value has genuinely nowhere to go, not " +
+                "that it was silently buffered for a future subscriber",
+        )
 
         val lateSubscriberValues = mutableListOf<String>()
         val job = launch {

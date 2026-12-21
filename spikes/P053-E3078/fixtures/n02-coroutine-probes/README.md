@@ -21,8 +21,11 @@ ZooKeeper backend (out of scope on this no-local-builds host).
 **Currently covered:**
 
 `CoroutineBridgeProbes.kt` — value/empty-`Mono` distinction between `awaitSingle` (throws
-`NoSuchElementException` on empty) and `awaitSingleOrNull` (returns `null`); upstream error
-identity preserved exactly (`assertSame`, not just type/message equality) through `awaitSingle`;
+`NoSuchElementException` on empty) and `awaitSingleOrNull` (returns `null`); the upstream error
+rethrown unwrapped through `awaitSingle` — same type, same message, no wrapper cause (corrected
+2026-12-21: object identity is not part of `awaitSingle`'s documented contract, and coroutine
+stack-trace recovery may legitimately copy a recoverable exception; the prior identity-via-
+`assertSame` check named a guarantee the library never made, see `../../ISOLATION.md`);
 mid-flight coroutine cancellation propagating to the upstream Reactor `Subscription#cancel()`
 (via `TestPublisher.wasCancelled()`); cancel-before-subscribe never reaching `onSubscribe` at all
 (via `CoroutineStart.LAZY` + `TestPublisher.wasSubscribed()`); basic ordered `asFlow` collection
@@ -39,21 +42,27 @@ not just that the Java-level contract exists) — plus a fourth case confirming 
 never even borrowed when cancelled before subscribe.
 
 `ReactorContextProbes.kt` — the Plan's "Reactor Context and coroutine ReactorContext are visible
-in both directions" trace, using only the real `kotlinx.coroutines.reactor.mono` builder and
-`ReactorContext` element (no hand-rolled bridge). Direction 1: a `Context` value set via a
+in both directions" trace, using only the real `kotlinx.coroutines.reactor.mono`/`awaitSingle`
+and `ReactorContext` element (no hand-rolled bridge). Direction 1: a `Context` value set via a
 downstream `.contextWrite()` is visible inside the `mono {}` builder's body through
-`coroutineContext[ReactorContext]`. Direction 2: a `ReactorContext` element passed into
-`mono(context) {}` is visible to a downstream Reactor operator via the ordinary
-`Mono.deferContextual` mechanism. A third case confirms the "absent" default path itself works,
-so the first two aren't just always returning their fallback value regardless of propagation.
+`coroutineContext[ReactorContext]`. Direction 2 (corrected 2026-12-21: Reactor Context is
+subscriber-bound and flows from downstream toward upstream, so supplying it to the upstream
+`mono(context) {}` builder could never reach a later downstream operator — see
+`../../ISOLATION.md`): a `ReactorContext` element entered via `withContext(...)` around an
+`awaitSingle()` call is visible to that same `Mono`'s `Mono.deferContextual` downstream. A third
+case confirms the "absent" default path itself works, so the first two aren't just always
+returning their fallback value regardless of propagation.
 
 `ColdHotSubscriptionProbes.kt` — the Plan's "cold repeated subscriptions and hot publishers
 record subscription/value loss behavior" trace, using only real Reactor sources (`Flux.defer`,
 `reactor.core.publisher.Sinks`) through the real `asFlow()`. A cold `Flux.defer` source re-runs
-its supplier once per independent subscription, each seeing every value; a hot
-`Sinks.many().multicast()` publisher's late subscriber misses whatever was emitted before it
-attached, confirmed with both a single-late-subscriber case and a two-subscriber asymmetry case
-(each subscriber sees only what was emitted after IT attached).
+its supplier once per independent subscription, each seeing every value; a non-buffering hot
+`Sinks.many().multicast().directBestEffort()` publisher rejects an emission made with zero
+subscribers (`FAIL_ZERO_SUBSCRIBER`, corrected 2026-12-21: the prior `onBackpressureBuffer()`
+variant is explicitly warm-up capable and would have buffered the pre-subscription emission
+instead of losing it — see `../../ISOLATION.md`) and its late subscriber then misses whatever
+was emitted before it attached, confirmed with both a single-late-subscriber case and a
+two-subscriber asymmetry case (each subscriber sees only what was emitted after IT attached).
 
 **Not yet covered** (real, disclosed gaps, not silently assumed done — Plan's remaining expected
 traces for N02): `asFlow`'s exact request windows at buffer sizes 0/rendezvous/1/16/64;

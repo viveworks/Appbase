@@ -11,7 +11,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import reactor.core.publisher.Flux
@@ -72,20 +71,28 @@ class CoroutineBridgeProbes {
         }
     }
 
-    // --- Upstream error identity is preserved (Plan's second expected trace) -------------------
+    // --- Upstream error is rethrown unwrapped, not identity-preserved (Plan's second expected
+    // trace, corrected 2026-12-21, EA-EAP-Appbase domain ruling): awaitSingle's documented
+    // contract is to throw the corresponding publisher error; object identity is not part of
+    // that public contract, and coroutine stack-trace recovery may legitimately copy a
+    // recoverable exception on its way through suspend/resume. The prior assertSame check named
+    // a guarantee the library never made -- a probe-contract defect, not a real bridge finding.
 
     @Test
-    fun `awaitSingle rethrows the exact upstream exception instance, not a wrapped or mapped one`() = runTest {
+    fun `awaitSingle rethrows the upstream exception unwrapped -- same type, same message, no wrapper cause`() = runTest {
         val original = IllegalStateException("spike-induced failure")
         val mono = Mono.error<String>(original)
         try {
             mono.awaitSingle()
             assertTrue(false, "expected the original exception to propagate")
         } catch (e: IllegalStateException) {
-            // Identity, not just type/message equality -- confirms the bridge does not wrap,
-            // rethrow-a-copy-of, or otherwise alter the upstream error on its way through
-            // awaitSingle's suspend/resume machinery.
-            assertSame(original, e)
+            // Not identity (see above) -- proves no semantic wrapping/mapping instead: the
+            // caught type is exactly IllegalStateException (enforced by the catch clause itself),
+            // the message is byte-for-byte unchanged, and no wrapper cause was introduced (a
+            // genuinely unwrapped rethrow has no cause of its own; a wrapping bridge would set
+            // the original as `cause`).
+            assertEquals(original.message, e.message)
+            assertNull(e.cause, "an unwrapped rethrow must not introduce a wrapper cause")
         }
     }
 

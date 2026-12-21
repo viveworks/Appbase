@@ -4,6 +4,7 @@ import kotlinx.coroutines.reactor.ReactorContext
 import kotlinx.coroutines.reactor.awaitSingle
 import kotlinx.coroutines.reactor.mono
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -40,17 +41,21 @@ class ReactorContextProbes {
     }
 
     @Test
-    fun `a ReactorContext element passed into the mono builder is visible downstream via Reactor's own Context`() = runTest {
-        // Direction 2: coroutine context -> Reactor. Passing a ReactorContext element into the
-        // mono(context) {} builder makes that Context visible to downstream Reactor operators
-        // through the ordinary Context propagation mechanism (deferContextual), with no special
-        // coroutine-side API on the reading side -- the whole point of using the real Context
-        // type as the carrier, not a parallel coroutine-only mechanism.
-        val seenDownstreamInReactor = mono(ReactorContext(Context.of("tenant-id", "spike-tenant-99"))) {
-            "coroutine-body-result"
-        }.flatMap {
-            Mono.deferContextual { ctx -> Mono.just(ctx.getOrDefault("tenant-id", "absent") as String) }
-        }.awaitSingle()
+    fun `a ReactorContext element entered via withContext is visible downstream via Reactor's own Context`() = runTest {
+        // Direction 2: coroutine context -> Reactor (corrected 2026-12-21, EA-EAP-Appbase domain
+        // ruling). Reactor Context is subscriber-bound and flows from downstream toward upstream
+        // -- supplying a ReactorContext element to the UPSTREAM mono(context) {} builder can
+        // never make it visible to a LATER DOWNSTREAM operator's deferContextual; that arrangement
+        // tested the wrong direction entirely, a probe-contract defect, not a real bridge finding.
+        // The real bridge direction: entering ReactorContext via withContext around an await call
+        // supplies that Context to the Mono being subscribed, which IS visible to deferContextual
+        // inside that same Mono -- no special coroutine-side API on the reading side, the whole
+        // point of using the real Context type as the carrier.
+        val probe = Mono.deferContextual { ctx -> Mono.just(ctx.getOrDefault("tenant-id", "absent") as String) }
+
+        val seenDownstreamInReactor = withContext(ReactorContext(Context.of("tenant-id", "spike-tenant-99"))) {
+            probe.awaitSingle()
+        }
 
         assertEquals("spike-tenant-99", seenDownstreamInReactor)
     }

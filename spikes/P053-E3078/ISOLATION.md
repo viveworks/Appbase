@@ -315,3 +315,38 @@ Fixed with an explicit `<includes><include>**/*Probes.java</include></includes>`
 compiled class's simple name, independent of the `.kt` source extension (Maven surefire's own
 conventional `.java`-suffixed include pattern works the same way against Kotlin-compiled
 classes). No class renamed, no test logic touched.
+
+**EA-EAP-Appbase's domain ruling on the 3 real N02 test failures (run `50885398169`, head
+`80d392b`): all 3 are probe-contract defects, not Appbase/library findings.** Adjudicated
+against the official Reactor and `kotlinx-coroutines-reactor` contracts, not a judgment call
+made locally:
+
+1. `ColdHotSubscriptionProbes` — `Sinks.many().multicast().onBackpressureBuffer()` is explicitly
+   warm-up capable and buffers emissions made before the first subscriber, so it could never
+   demonstrate the value-loss the probe is named for. Replaced with
+   `directBestEffort()` (genuinely non-buffering): the pre-subscription `tryEmitNext` now
+   asserts `Sinks.EmitResult.FAIL_ZERO_SUBSCRIBER` first, proving the value has nowhere to go,
+   before the late-subscriber assertion. The two-subscriber probe was left untouched (it never
+   depended on the buggy pre-subscription-emission arrangement).
+
+2. `CoroutineBridgeProbes` — `awaitSingle`'s documented contract is to throw the corresponding
+   publisher error; object identity was never part of that contract, and coroutine stack-trace
+   recovery may legitimately copy a recoverable exception on its way through suspend/resume.
+   Replaced the `assertSame` identity check with assertions that prove no semantic
+   wrapping/mapping instead: message unchanged, no wrapper `cause` introduced. Test renamed to
+   stop claiming identity preservation.
+
+3. `ReactorContextProbes` — Reactor Context is subscriber-bound and flows from downstream toward
+   upstream; supplying a `ReactorContext` element to the upstream `mono(context) {}` builder can
+   never make it visible to a later downstream operator's `deferContextual` — that tested the
+   wrong direction entirely. Replaced with the real bridge direction: entering
+   `withContext(ReactorContext(Context.of(...)))` around an `awaitSingle()` call, with a
+   `Mono.deferContextual` read inside that same `Mono` — the arrangement the actual bridge
+   contract supports.
+
+None of these are recorded in `FRICTION-LEDGER.md` as product/library defects, per the ruling.
+All 3 corrections are probe-arrangement/assertion fixes only; no new third-party dependency, no
+change to any of the 4 real named Appbase APIs or their own source. A fresh exact-head hosted
+run is required to confirm: both N01 paths green, all 4 N02 probe classes present in the real
+surefire XML, 18 non-zero tests (or the accurately updated count if a correction structurally
+changed it), zero failures/errors/skips, N03 unchanged.
