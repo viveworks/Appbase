@@ -480,3 +480,94 @@ infrastructure, both fixed:
    status, and only exiting with the captured status at the very end. Verified locally with a
    simulated failing `mvn`: the fix now copies the real (simulated) surefire XML and still
    correctly propagates the nonzero exit code.
+
+## 9. N05 JMH bridge-overhead fixture and hosted job (correction, 2026-12-21T23:18:00Z)
+
+**Correction to an earlier scope ruling, not new scope:** my own prior N05 ruling (recorded as
+"option (b), doc-only; no adapter/benchmark expansion," acted on in `N05-DECISION.md` at commits
+`73d4b62`/`d464bd9`) was wrong. The merged Plan
+(`docs/superpowers/plans/P053-E3078-Kotlin-Integration-Investigation-2026-12-01-Plan.md`, N05
+section, fetched directly from the planning repo and re-read in full before any file was
+touched) is explicit: a committed JMH harness with 1/32 concurrent logical consumers, 5 warmup
+iterations, 3 forks, 10 measurement iterations, Throughput and SampleTime modes, GC allocation
+profiling, pinned metadata, and raw JSON/CSV with confidence/error bars is already-approved N05
+scope, not a separately-approved follow-on. `N05-DECISION.md` is intentionally left unrevised by
+this commit -- it is revised only after this job's first real hosted result exists, per the
+correcting ruling.
+
+**New standalone fixture:** `spikes/P053-E3078/fixtures/n05-jmh-bridge-overhead/` -- not a
+module of the root reactor (no `<module>` entry references it), not installed, not deployed, not
+published; `groupId com.viveworks.appbase.spike`, same non-colliding convention as N01-N04.
+Registered in both `build.sh`'s `EXCLUDED_TREES` and `docs/api-inventory/classification.json`'s
+`excluded_trees`, exact per-directory (not the shared parent `spikes/P053-E3078/fixtures`, per
+the same `is_excluded_tree()` full-directory/top-level-segment matching rule section 5 above
+already documents) -- the identical, already-proven registration pattern N01-N03 used, not a new
+mechanism. No generated-inventory drift found; this fixture introduces no new top-level module
+group and does not touch `module_groups`.
+
+**6 benchmark arms**, all against an in-memory fixed payload (`"n05-jmh-fixed-payload"` /
+16-element list) -- no network, no disk, no database anywhere in any arm, per the Plan's
+"separated from remote I/O": `noop` (pure JMH harness-overhead baseline), `reactorMonoBlock` and
+`reactorFluxCollect` (direct-Reactor fixed-payload controls -- two kinds of control, matching
+"no-op and fixed-payload controls" as two distinct requirements, not one), `coroutineAwaitSingle`,
+`coroutineAwaitSingleOrNull`, `coroutineAsFlow` (the three named bridge entry points). Benchmark
+classes are Java (JMH's bytecode generator targets `javac`); the fixture's one Kotlin file
+(`BridgeInvocations.kt`) exposes the three coroutine entry points as blocking, Java-callable
+static methods, no hand-rolled bridge -- `asFlow` is `kotlinx.coroutines.reactive.asFlow`, not
+`.reactor`, the same real fact N02's probes already established via direct `javap` inspection.
+
+**Hosted job `n05-jmh-bridge-overhead-evidence`** added to the existing public `ci-verify.yml`
+(no new workflow, no `workflow_dispatch`): scope-gated on a diff against this fixture's
+directory and its own 2 scripts, provisions the same checksum-verified JDK 25/Maven 3.9.11 every
+other N0x job uses, builds the fixture's shaded executable jar (`maven-shade-plugin`, Main-Class
+`org.openjdk.jmh.Main`), then runs the frozen protocol as two full JMH invocations (`-t 1`,
+`-t 32`), each with `-wi 5 -i 10 -f 3 -prof gc -rf json -foe true` and the class-level
+`@BenchmarkMode({Throughput, SampleTime})` covering both modes per invocation (not a separate
+pass per mode). `-w 1s -r 1s` (iteration duration) is this fixture's own disclosed choice for a
+parameter the Plan names only by count, not duration -- not a substitution for any Plan-specified
+count. `timeout-minutes: 90` on the job, deliberately long: 6 arms x 2 modes x 2 thread-counts x
+3 forks x 15 one-second iterations is a genuinely long real measurement, not padding.
+
+`n05-jmh-bridge-overhead-verify.sh` fails closed (via Python's `json` module -- inherently
+order-independent, so this script does not repeat the fixed-attribute-order defect
+`n01-n02-real-evidence-verify.sh` had) if either thread-count's result file is
+missing/empty/invalid JSON, if any of the 6 benchmark names or both modes are absent, if any
+entry lacks `primaryMetric.score`, `primaryMetric.scoreError` (the confidence/error bar), or a
+`gc.alloc.*` secondary metric (the allocation-profiling evidence) -- fail-closed logic tested
+locally against both a synthetic complete-and-matching case (passes, derives a 24-row CSV
+summary from the same JSON, no re-run) and a synthetic incomplete case (missing benchmarks,
+missing mode, missing scoreError, missing gc.alloc -- all four gap categories correctly named)
+before committing. `n05-jmh-bridge-overhead-run.sh` captures build status and run status
+separately and always writes its PASS/FAIL marker files regardless of which step failed, same
+"preserve partial artifacts on failure" discipline the N04 job's own CI-review correction
+established.
+
+**Scan (`git status --short` against the prior commit):** exactly 3 new files under the new
+fixture's own tree (`README.md`, `pom.xml`, `src/main/kotlin/.../BridgeInvocations.kt`,
+`src/main/java/.../BridgeOverheadBenchmarks.java` -- 4 new files total) plus the 2 new CI scripts,
+1 edited workflow file, 2 edited isolation-registration files (`build.sh`,
+`classification.json`), and the N03 README's stale-text correction (section 10 below). No
+existing Java/Kotlin production file touched; no new reactor module; no new Gradle file.
+
+**First-run-pending at commit time:** this job has never executed on real hosted infrastructure
+yet -- this commit adds it; the fresh automatic run after the next sanctioned push is this job's
+first real execution. `N05-DECISION.md` is not revised in this commit; it is revised only after
+real measured throughput/allocation results exist, per the correcting ruling.
+
+## 10. N03 README correction (2026-12-21T23:18:00Z)
+
+`spikes/P053-E3078/fixtures/n03-compat-matrix/README.md`'s "Not yet covered" section (dependency-
+resolution output, ABI dumps/checks, binary-compatibility results, "whether any of the 4
+fixtures' builds actually succeed at all") was stale -- contradicted by this file's own section 6
+above, which already documents the fourth, corrected hosted run's real success on every one of
+those points. Corrected to state the real covered state plainly, re-verified directly against
+the actual run-50910449325-attempt-2 evidence (not assumed from this file's own prior narrative):
+downloaded the real `n03-compat-matrix-evidence-d464bd9...` artifact and confirmed its
+`maven-min/dependency-tree.txt` / `maven-current/dependency-tree.txt` genuinely show
+`kotlin-stdlib:2.4.0`/`2.5.0` and `reactor-core:3.6.8` winning Maven's nearest-declaration-wins
+conflict resolution over `kotlinx-coroutines-reactor`'s older transitive declarations, before
+writing that specific claim into the corrected README -- not asserted from the general Maven
+resolution rule alone. Preserved, as instructed: dependency resolution, compilation, source
+identity, and ABI/cross-row `jdeps` linkage evidence are all real and passed; behavioral
+opposite-runtime substitution genuinely did not run and still does not, and the corrected text
+says so explicitly rather than implying it was covered.

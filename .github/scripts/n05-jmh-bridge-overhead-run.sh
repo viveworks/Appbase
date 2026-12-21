@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# P09-E3078 N05 -- real hosted execution of the JMH bridge-overhead harness on
+# spikes/P053-E3078/fixtures/n05-jmh-bridge-overhead. Per the merged Plan's N05 section and
+# EA-EAP-Appbase's 2026-12-21T23:18:00Z corrective ruling: a committed JMH harness with the
+# exact frozen protocol (5 warmup iterations, 3 forks, 10 measurement iterations, Throughput and
+# SampleTime modes, GC allocation profiling, 1 and 32 concurrent logical consumers) is
+# already-approved N05 scope, not optional.
+#
+# Usage: n05-jmh-bridge-overhead-run.sh <evidence-output-dir>
+set -euo pipefail
+
+: "${JAVA_HOME:?JAVA_HOME must point at the pinned JDK 25}"
+
+out="${1:?usage: n05-jmh-bridge-overhead-run.sh <evidence-output-dir>}"
+repo_root="$(git rev-parse --show-toplevel)"
+fixture="$repo_root/spikes/P053-E3078/fixtures/n05-jmh-bridge-overhead"
+work="${RUNNER_TEMP:-/tmp}/n05-jmh-bridge-overhead-work"
+mkdir -p "$out" "$work"
+
+# --- Provision Maven 3.9.11 directly, checksum-verified (same pin as every other N0x job). ---
+maven_home="$work/apache-maven-3.9.11"
+if [[ ! -x "$maven_home/bin/mvn" ]]; then
+  maven_tgz="$work/apache-maven-3.9.11-bin.tar.gz"
+  curl -fsSL -o "$maven_tgz" "https://archive.apache.org/dist/maven/maven-3/3.9.11/binaries/apache-maven-3.9.11-bin.tar.gz"
+  echo "bcfe4fe305c962ace56ac7b5fc7a08b87d5abd8b7e89027ab251069faebee516b0ded8961445d6d91ec1985dfe30f8153268843c89aa392733d1a3ec956c9978  $maven_tgz" | sha512sum -c -
+  tar -xzf "$maven_tgz" -C "$work"
+fi
+MVN="$maven_home/bin/mvn"
+"$MVN" -version | tee "$out/maven-version.txt"
+grep -q '^Apache Maven 3\.9\.11' "$out/maven-version.txt" || { echo "FATAL: provisioned mvn is not 3.9.11" >&2; exit 1; }
+
+# --- Pinned metadata, captured once, alongside the raw results -- not invented after the fact. ---
+mkdir -p "$out/jmh"
+{
+  echo "=== N05 pinned metadata ==="
+  echo "kotlin.version=2.5.0 (PROTOCOL.md section 6 frozen Current row)"
+  echo "coroutines.version=1.11.0"
+  echo "reactor.version=3.6.8"
+  echo "jmh.version=1.37"
+  echo "jdk:"
+  "$JAVA_HOME/bin/java" -version 2>&1
+  echo "os:"
+  uname -a
+  echo "logical_cpus: $(nproc)"
+} | tee "$out/jmh/metadata.txt"
+
+# --- Build the shaded, executable benchmark jar. ---
+jmh_build_status=0
+"$MVN" -B -ntp -f "$fixture/pom.xml" package 2>&1 | tee "$out/jmh/build.txt" || jmh_build_status=$?
+if [[ "$jmh_build_status" -ne 0 ]]; then
+  echo "FAIL" | tee "$out/jmh/build-result.txt"
+  echo "n05-jmh-bridge-overhead-run.sh: package failed, exit $jmh_build_status" >&2
+  exit "$jmh_build_status"
+fi
+echo "PASS" | tee "$out/jmh/build-result.txt"
+
+benchmarks_jar="$fixture/target/benchmarks.jar"
+if [[ ! -f "$benchmarks_jar" ]]; then
+  echo "FATAL: $benchmarks_jar was not produced by the shade plugin" >&2
+  exit 1
+fi
+
+# --- Run the frozen protocol: 1 and 32 logical consumers, each its own full invocation (both
+# Throughput and SampleTime run per invocation via the class-level @BenchmarkMode), 5 warmup / 3
+# forks / 10 measurement iterations, 1s per iteration (a disclosed choice for the Plan's
+# unspecified iteration duration, not a substitution for any specified count), GC allocation
+# profiling, raw JSON output with confidence/error bars. -foe (fail-on-error) makes a thrown
+# exception inside any arm a real run failure, not a silently-skipped row. ---
+run_jmh() {
+  local threads="$1"
+  local json_out="$out/jmh/results-threads${threads}.json"
+  local log_out="$out/jmh/console-threads${threads}.txt"
+  local status=0
+  "$JAVA_HOME/bin/java" -jar "$benchmarks_jar" \
+    -wi 5 -i 10 -f 3 -w 1s -r 1s -t "$threads" \
+    -prof gc -rf json -rff "$json_out" -foe true \
+    2>&1 | tee "$log_out" || status=$?
+  return "$status"
+}
+
+threads1_status=0
+run_jmh 1 || threads1_status=$?
+threads32_status=0
+run_jmh 32 || threads32_status=$?
+
+overall_status=0
+if [[ "$threads1_status" -ne 0 || "$threads32_status" -ne 0 ]]; then
+  overall_status=1
+fi
+
+if [[ "$overall_status" -eq 0 ]]; then
+  echo PASS | tee "$out/jmh/run-result.txt"
+else
+  echo FAIL | tee "$out/jmh/run-result.txt"
+  echo "n05-jmh-bridge-overhead-run.sh: threads=1 exit $threads1_status, threads=32 exit $threads32_status" >&2
+fi
+
+echo "n05-jmh-bridge-overhead-run.sh: real JMH execution against the fixed-payload fixture, evidence under $out"
+exit "$overall_status"

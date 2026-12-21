@@ -31,6 +31,7 @@ EXCLUDED_TREES=(
   "spikes/P053-E3078/fixtures/n02-coroutine-probes"
   "spikes/P053-E3078/fixtures/n03-compat-matrix/maven-min"
   "spikes/P053-E3078/fixtures/n03-compat-matrix/maven-current"
+  "spikes/P053-E3078/fixtures/n05-jmh-bridge-overhead"
 )
 
 MODE="quick"
