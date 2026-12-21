@@ -43,12 +43,19 @@ downstream `.contextWrite()` is visible inside the `mono {}` builder's body thro
 `Mono.deferContextual` mechanism. A third case confirms the "absent" default path itself works,
 so the first two aren't just always returning their fallback value regardless of propagation.
 
+`ColdHotSubscriptionProbes.kt` — the Plan's "cold repeated subscriptions and hot publishers
+record subscription/value loss behavior" trace, using only real Reactor sources (`Flux.defer`,
+`reactor.core.publisher.Sinks`) through the real `asFlow()`. A cold `Flux.defer` source re-runs
+its supplier once per independent subscription, each seeing every value; a hot
+`Sinks.many().multicast()` publisher's late subscriber misses whatever was emitted before it
+attached, confirmed with both a single-late-subscriber case and a two-subscriber asymmetry case
+(each subscriber sees only what was emitted after IT attached).
+
 **Not yet covered** (real, disclosed gaps, not silently assumed done — Plan's remaining expected
 traces for N02): `asFlow`'s exact request windows at buffer sizes 0/rendezvous/1/16/64;
-slow-collector in-flight discard; cold-repeated-subscription versus hot-publisher subscription/
-value loss; the resource-cleanup probes above use a synthetic resource, not yet the real 4 named
-APIs themselves (would need a live backend); the real `CompletionStage`-shaped
-`ReactiveZooKeeperAccessor.command` bridge decision (F003) is not yet exercised at all.
+slow-collector in-flight discard; the resource-cleanup probes above use a synthetic resource, not
+yet the real 4 named APIs themselves (would need a live backend); the real `CompletionStage`-
+shaped `ReactiveZooKeeperAccessor.command` bridge decision (F003) is not yet exercised at all.
 
 ## Toolchain
 
