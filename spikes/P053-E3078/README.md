@@ -69,7 +69,9 @@ once a hosted run produces it, rather than assuming success.
 - The nullability friction (F002) is resolved **Low** (checked all 4 named classes; only
   `NettyWebExchange` uses `@Nullable`, below the Plan's repetition threshold permanently, not
   pending) — see `FRICTION-LEDGER.md`.
-- F003 (`ReactiveZooKeeperAccessor.command`'s `CompletionStage` return, unlike every other named
-  accessor's `Publisher`/`Mono`/`Flux`) is a scope note for N02, not a scored friction row on its
-  own (1 API/1 module, below threshold) — a complete bridge of all 4 classes needs
-  `kotlinx-coroutines-jdk8`, not just `kotlinx-coroutines-reactor` as the Spec/Plan name.
+- F003 is **retracted** (2026-12-21, my own error caught on re-verification, not a Plan or
+  owner mistake): `ReactiveZooKeeperAccessor.command` already returns `Mono<T>` to the caller,
+  identical to every other named accessor — `CompletionStage` only appears in the type of the
+  lambda the caller *supplies*, trivially satisfied by Curator's own `AsyncStage` (which already
+  extends `CompletionStage`). No `kotlinx-coroutines-jdk8` is needed anywhere; there was no real
+  decision for N02 to make here. See `FRICTION-LEDGER.md`'s retraction note for the full trace.

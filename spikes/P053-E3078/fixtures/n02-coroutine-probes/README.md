@@ -54,8 +54,9 @@ attached, confirmed with both a single-late-subscriber case and a two-subscriber
 **Not yet covered** (real, disclosed gaps, not silently assumed done — Plan's remaining expected
 traces for N02): `asFlow`'s exact request windows at buffer sizes 0/rendezvous/1/16/64;
 slow-collector in-flight discard; the resource-cleanup probes above use a synthetic resource, not
-yet the real 4 named APIs themselves (would need a live backend); the real `CompletionStage`-
-shaped `ReactiveZooKeeperAccessor.command` bridge decision (F003) is not yet exercised at all.
+yet the real 4 named APIs themselves (would need a live backend). **F003 is retracted** (see
+`FRICTION-LEDGER.md`) — `ReactiveZooKeeperAccessor.command` needs no special bridge at all; it
+was an error in this session's own earlier analysis, not a real gap to cover here.
 
 ## Toolchain
 
@@ -68,4 +69,4 @@ place these actually execute.
 
 - `../../PROTOCOL.md` §6 — the frozen toolchain row this fixture pins.
 - `../../N02-PREP.md` — the `AbstractReactiveAccessor` facts motivating several of these probes.
-- `../../FRICTION-LEDGER.md` — F003, the scope note this fixture's coverage gap list points back to.
+- `../../FRICTION-LEDGER.md` — F003's retraction note.

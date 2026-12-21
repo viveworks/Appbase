@@ -8,13 +8,33 @@ does not count toward the repetition rule (≥3 APIs, ≥2 modules, same root ca
 |---|---|---|---|---|---|---|---|
 | F001 | `ReactiveR2dbcAccessor.query/update/inTransaction`, `ReactiveRedisAccessor.command/commandMany`, `NettyWebExchange.writeJson/writeStream` — every multi-arg public method/constructor on all 4 named classes | `spikes/P053-E3078/fixtures/maven-baseline/.../BaselineConsumer.kt` — every call site uses positional args; root `pom.xml` has no `maven-compiler-plugin` `<parameters>true</parameters>` (checked by direct grep, 2026-12-21) | N/A (javac flag, not Kotlin-version-dependent) | 4 modules, 11 of 12 named methods/constructors (all but the 0/1-arg `getData`/`delete`-style calls, which have no naming ambiguity to begin with) — meets repetition rule | None available without a repository-wide `-parameters` recompile of Appbase itself (out of scope for this spike per Spec boundaries) | Appbase surface (javac flag choice), not Kotlin language/stdlib | Medium (repeated boilerplate: every call site must use positional args and either trust the Javadoc or open source to know the Nth-argument's meaning; no semantic corruption, no missing-use-case — matches Plan's Medium definition exactly) |
 | F002 | `NettyWebExchange.queryParam/header/cookie` | `appbase-java/appbase-bootstrap/appbase-bootstrap-reactor-netty/.../NettyWebExchange.java:114-129` — annotated `javax.annotation.Nullable` (method-level JSR-305 style), not a type-use/JSpecify `@Nullable` | N/A (annotation model, not Kotlin-version-dependent) | 1 module, 3 methods — **resolved below the repetition threshold, not just "not yet": direct grep of all 4 named classes (2026-12-21) confirms zero `@Nullable` occurrences in `ReactiveR2dbcAccessor`, `ReactiveRedisAccessor`, or `ReactiveZooKeeperAccessor` — this friction is confirmed isolated to 1 module, permanently, not pending** | Kotlin still sees these as platform types (`String!`) rather than `String?` unless the build adds `-Xjsr305=strict` or equivalent, which is a real, available mitigation (unlike F001) | Appbase surface (annotation choice) | **Low** (cosmetic per the Plan's rubric: a real, available workaround exists, confirmed not repeated, no semantic corruption) |
-| F003 | `ReactiveZooKeeperAccessor.command`'s SAM parameter returns `java.util.concurrent.CompletionStage<T>`, not `Publisher`/`Mono`/`Flux` like every other named accessor's SAM (`ReactiveR2dbcAccessor.command`'s `Function<Connection,Publisher<T>>`, `inTransaction`'s `Function<ReactiveSqlSession,Publisher<T>>`, `ReactiveRedisAccessor.command`'s `Function<...,Mono<T>>`, `commandMany`'s `Function<...,Flux<T>>`) | `appbase-java/appbase-client/appbase-client-zookeeper/.../ReactiveZooKeeperAccessor.java:179` — `public <T> Mono<T> command(String op, Function<AsyncCuratorFramework, CompletionStage<T>> fn)`; `import java.util.concurrent.CompletionStage` at line 37, confirmed not a Reactor/Reactive-Streams type | N/A (API-shape finding, not Kotlin-version-dependent) | 1 API (`command`), 1 module — **below repetition threshold**, but scope-affecting regardless of threshold (see ownership/severity) | None needed for `kotlinx-coroutines-reactor` alone — a Kotlin consumer of this one method needs `kotlinx-coroutines-jdk8`'s `CompletionStage.await()` bridge instead, or `Mono.fromCompletionStage` (already used internally by this method, visible in its own source) to normalize it back to `Mono` before bridging with `awaitSingle()` | Appbase surface (mixed-type SAM choice across the 4 named classes) | **Not independently scoreable as friction severity (no repetition), but a real N02/N05 scope note: the Spec/Plan name only `kotlinx-coroutines-reactor` as the coroutine bridge; a complete idiomatic Kotlin consumer covering ALL 4 named classes needs `kotlinx-coroutines-jdk8` too (or must normalize every `CompletionStage` call site through `Mono.fromCompletionStage` first) — N02 must decide and record which approach it takes, not silently assume `kotlinx-coroutines-reactor` alone suffices** |
+| F003 | `ReactiveZooKeeperAccessor.command`'s SAM parameter type is `Function<AsyncCuratorFramework, CompletionStage<T>>`, mentioning `CompletionStage` where every other named accessor's SAM mentions a Reactive-Streams type directly | `appbase-java/appbase-client/appbase-client-zookeeper/.../ReactiveZooKeeperAccessor.java:179` — `public <T> Mono<T> command(String op, Function<AsyncCuratorFramework, CompletionStage<T>> fn)`, body: `return mono(op, () -> Mono.usingWhen(..., svc -> Mono.fromCompletionStage(() -> fn.apply(...)), ...));` | N/A (API-shape, not Kotlin-version-dependent) | 1 API, 1 module — below repetition threshold | **N/A — see retraction below** | Appbase surface | **RETRACTED 2026-12-21, see note below — not a real friction** |
 
-No row above is fabricated or inferred without a cited file:line or direct tool check; all three
-were read from the real source (2026-12-21, F001/F002 during N01 setup, F003 during a live
-re-verification sweep). N02's exact coroutine traces and N03's compatibility matrix will add
-rows; nothing here is final until the `FREEZE.md` checksum covers it and no new rows are added
-after a result is scored for a given row's root cause.
+**F003 retracted 2026-12-21 — my own earlier error, caught on re-verification, not a Plan or
+owner mistake.** The method's caller-facing return type is `Mono<T>`, identical to every other
+named accessor — confirmed directly from the body above: `fn`'s `CompletionStage<T>` result is
+immediately normalized via `Mono.fromCompletionStage(...)` *inside* the method, before the
+caller ever sees anything. `CompletionStage` only appears in the type of the lambda the *caller
+supplies as input* (`fn`), not in anything the caller receives back. A Kotlin consumer writes
+`accessor.command("op") { curator -> curator.checkExists().forPath("/foo") }` and gets `Mono<T>`
+back exactly like every other named API — no bridging needed, because Curator's own
+`AsyncStage<T>` (what every `AsyncCuratorFramework` operation actually returns) already extends
+`CompletionStage<T>`, so the lambda body needs no conversion at all. My earlier claim that a
+Kotlin consumer needs `kotlinx-coroutines-jdk8` or must manually call `Mono.fromCompletionStage`
+was wrong — I had read the method's own internal implementation detail and mistakenly attributed
+it to the caller's obligation, rather than tracing all the way through to what the caller
+actually receives. There is no decision for N02 to make here; this row is retracted, not merely
+downgraded. Everywhere this claim was repeated (top-level `README.md`, the N02 fixture's
+`README.md`, prior PR comments and outbox reports) is being corrected in the same commit as this
+retraction, flagged as a self-caught correction, not left to look settled.
+
+No row above is fabricated or inferred without a cited file:line or direct tool check; F001/F002
+were read from the real source during N01 setup; F003 was read from the real source twice --
+once during a live re-verification sweep (where the error was introduced by stopping the trace
+one step too early) and again on 2026-12-21 while re-examining it carefully for N02 work, which
+is when the error was caught and retracted. N02's exact coroutine traces and N03's compatibility
+matrix will add rows; nothing here is final until the `FREEZE.md` checksum covers it and no new
+rows are added after a result is scored for a given row's root cause.
 
 ## Scope note (not a friction row): no builder exists in this sample's idiomatic call path — RULED 2026-12-21
 
