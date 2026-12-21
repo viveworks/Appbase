@@ -34,13 +34,21 @@ that `awaitSingle`'s cancellation actually reaches `usingWhen`'s cancel path thr
 not just that the Java-level contract exists) — plus a fourth case confirming the resource is
 never even borrowed when cancelled before subscribe.
 
+`ReactorContextProbes.kt` — the Plan's "Reactor Context and coroutine ReactorContext are visible
+in both directions" trace, using only the real `kotlinx.coroutines.reactor.mono` builder and
+`ReactorContext` element (no hand-rolled bridge). Direction 1: a `Context` value set via a
+downstream `.contextWrite()` is visible inside the `mono {}` builder's body through
+`coroutineContext[ReactorContext]`. Direction 2: a `ReactorContext` element passed into
+`mono(context) {}` is visible to a downstream Reactor operator via the ordinary
+`Mono.deferContextual` mechanism. A third case confirms the "absent" default path itself works,
+so the first two aren't just always returning their fallback value regardless of propagation.
+
 **Not yet covered** (real, disclosed gaps, not silently assumed done — Plan's remaining expected
-traces for N02): `asFlow`'s exact request windows at buffer sizes 0/rendezvous/1/16/64; slow-
-collector in-flight discard; cold-repeated-subscription versus hot-publisher subscription/value
-loss; Reactor `Context` and coroutine `ReactorContext` visible in both directions; the resource-
-cleanup probes above use a synthetic resource, not yet the real 4 named APIs themselves (would
-need a live backend); the real `CompletionStage`-shaped `ReactiveZooKeeperAccessor.command`
-bridge decision (F003) is not yet exercised at all.
+traces for N02): `asFlow`'s exact request windows at buffer sizes 0/rendezvous/1/16/64;
+slow-collector in-flight discard; cold-repeated-subscription versus hot-publisher subscription/
+value loss; the resource-cleanup probes above use a synthetic resource, not yet the real 4 named
+APIs themselves (would need a live backend); the real `CompletionStage`-shaped
+`ReactiveZooKeeperAccessor.command` bridge decision (F003) is not yet exercised at all.
 
 ## Toolchain
 
