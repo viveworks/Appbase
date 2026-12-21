@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  P053-E3078 N02 coroutine-bridge probes (Maven). Standalone: not a module of the root Appbase
+  reactor (no <module> entry anywhere references this file -- see ../../ISOLATION.md), not
+  installed, not deployed, not published. groupId is com.viveworks.appbase.spike, same
+  non-colliding convention as the N01 fixtures.
+
+  Unlike the N01 baseline fixture (which deliberately uses a simpler Kotlin 2.2.21/target-21
+  toolchain for friction-finding only), this fixture pins PROTOCOL.md section 6's FROZEN
+  toolchain Current row exactly: Kotlin 2.5.0, kotlinx-coroutines-reactor 1.11.0, reactor-core
+  3.6.8, JDK 25. Per the Plan's N02 deliverable: "non-published probes using awaitSingle,
+  awaitSingleOrNull, and asFlow; no hand-rolled bridge" -- uses only the real
+  kotlinx-coroutines-reactor bridge functions, never a custom reimplementation.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.viveworks.appbase.spike</groupId>
+    <artifactId>p053-e3078-n02-coroutine-probes</artifactId>
+    <version>0.0.0-spike</version>
+    <packaging>jar</packaging>
+
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- PROTOCOL.md section 6 frozen Current row, not independently re-chosen here. -->
+        <kotlin.version>2.5.0</kotlin.version>
+        <kotlin.jvm.target>25</kotlin.jvm.target>
+        <coroutines.version>1.11.0</coroutines.version>
+        <reactor.version>3.6.8</reactor.version>
+        <jdk.version>25</jdk.version>
+        <junit.version>5.11.0</junit.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.jetbrains.kotlin</groupId>
+            <artifactId>kotlin-stdlib</artifactId>
+            <version>${kotlin.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.jetbrains.kotlinx</groupId>
+            <artifactId>kotlinx-coroutines-core</artifactId>
+            <version>${coroutines.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.jetbrains.kotlinx</groupId>
+            <artifactId>kotlinx-coroutines-reactor</artifactId>
+            <version>${coroutines.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.projectreactor</groupId>
+            <artifactId>reactor-core</artifactId>
+            <version>${reactor.version}</version>
+        </dependency>
+
+        <!-- Reactor's own TestPublisher/StepVerifier -- controlled publishers for the Plan's
+             "bounded/unbounded and hot/cold Flux... without replacing the real APIs" traces,
+             not a hand-rolled substitute for them. -->
+        <dependency>
+            <groupId>io.projectreactor</groupId>
+            <artifactId>reactor-test</artifactId>
+            <version>${reactor.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.jetbrains.kotlinx</groupId>
+            <artifactId>kotlinx-coroutines-test</artifactId>
+            <version>${coroutines.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <testSourceDirectory>src/test/kotlin</testSourceDirectory>
+        <plugins>
+            <plugin>
+                <groupId>org.jetbrains.kotlin</groupId>
+                <artifactId>kotlin-maven-plugin</artifactId>
+                <version>${kotlin.version}</version>
+                <configuration>
+                    <jvmTarget>${kotlin.jvm.target}</jvmTarget>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>test-compile</id>
+                        <phase>test-compile</phase>
+                        <goals><goal>test-compile</goal></goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!-- Not run on this host -- no-local-builds ruling. Config recorded for the
+                         hosted CI run that will actually execute these. -->
+                    <skipTests>true</skipTests>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

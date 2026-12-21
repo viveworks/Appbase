@@ -19,6 +19,9 @@ investigation produces is a separately owner-accepted follow-on (Plan §"Decisio
   `--project-dir`, never `include()`d from the root. See its own `README.md`.
 - `N02-PREP.md` — real `AbstractReactiveAccessor` facts (error-identity remapping, cancel-safe
   resource cleanup, timeout/retry ordering) N02's coroutine traces need before they start.
+- `fixtures/n02-coroutine-probes/` — N02's real `kotlinx-coroutines-reactor` bridge probes
+  (`awaitSingle`/`awaitSingleOrNull`/`asFlow`), pinned to `PROTOCOL.md` §6's frozen Current row.
+  See its own `README.md` for exactly what's covered so far versus genuinely pending.
 
 ## Prerequisites (both fixtures)
 

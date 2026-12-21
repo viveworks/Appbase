@@ -43,3 +43,20 @@ coordinates, confirmed 2026-12-21) after every commit and must return no match.
 `appbase-config-wizard`/`appbase-stacktest` (if Gradle-based) and any root `settings.gradle*` are
 grepped for `spikes` and must return no match — the Gradle fixture is invoked standalone via
 `--project-dir`, never `includeBuild`/`include()`.
+
+## Re-verification after the N02 fixture (2026-12-21)
+
+A third fixture, `fixtures/n02-coroutine-probes/pom.xml`, was added. Re-ran all 4 checks:
+
+1. Root `pom.xml` `<modules>` unchanged (still exactly `appbase-java`, `appbase-config-wizard`,
+   `appbase-stacktest`, `appbase-bom`); `grep -n "<module>.*spike" pom.xml` → no match.
+2. `git diff --stat 804849a3..HEAD -- '*/pom.xml'` (branch-point commit) shows only additions
+   under `spikes/P053-E3078/fixtures/`, never a modification to an existing module `pom.xml` —
+   re-check after the N02 fixture's commit lands (it adds exactly one more `pom.xml` path, same
+   pattern as check (a) above).
+3. `grep -n "appbase.spike" appbase-bom/pom.xml` → no match (unchanged).
+4. `grep -rln "spikes" --include="settings.gradle*" .` matches only the fixture's own
+   `gradle-kotlin-dsl/settings.gradle.kts` (its own path contains "spikes" trivially) — confirmed
+   by `find . -iname "settings.gradle*" -not -path "./spikes/*"` returning empty: **no
+   settings.gradle file exists anywhere outside the fixture tree itself**, so there is nothing
+   else that could reference it. Root Appbase is Maven-only; no root-level Gradle wrapper exists.
