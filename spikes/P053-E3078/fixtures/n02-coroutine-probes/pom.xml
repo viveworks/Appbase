@@ -106,6 +106,19 @@
                      the n01-n02-real-hosted-evidence CI job points a real `mvn test` at this
                      fixture — real pass/fail counts come from that job's surefire reports. -->
                 <version>3.5.6</version>
+                <configuration>
+                    <!-- Explicit includes are required: the first real hosted test run (2026-
+                         12-21) showed `mvn test` reporting BUILD SUCCESS with zero tests actually
+                         executed, because none of this fixture's probe classes match surefire's
+                         own default include patterns (**/Test*.java, **/*Test.java,
+                         **/*Tests.java, **/*TestCase.java) — they are named *Probes, by design
+                         (README.md), not *Test/*Tests. Matched against the compiled class's
+                         simple name, independent of the .kt source extension (the conventional
+                         .java-suffixed pattern Maven surefire itself still uses for this). -->
+                    <includes>
+                        <include>**/*Probes.java</include>
+                    </includes>
+                </configuration>
             </plugin>
         </plugins>
     </build>

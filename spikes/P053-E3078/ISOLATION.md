@@ -295,3 +295,23 @@ dependency — only the two files' import statements named the wrong package.
 Fixed with the minimal one-line-per-file correction: `import kotlinx.coroutines.reactor.asFlow`
 → `import kotlinx.coroutines.reactive.asFlow` in both files. No other line touched; `awaitSingle`/
 `awaitSingleOrNull` (genuinely declared in `kotlinx.coroutines.reactor`) were never affected.
+
+**Third real hosted run (run `50883549147`, head `e4e60dd`) fixed the asFlow import above, but
+found a third real, disclosed defect in N02 — a silent zero-test run, not a compile failure:**
+`mvn test` reported `BUILD SUCCESS` with no `Tests run:` summary line at all. Root cause:
+`maven-surefire-plugin`'s own documented default include patterns (`**/Test*.java`,
+`**/*Test.java`, `**/*Tests.java`, `**/*TestCase.java`) match none of this fixture's 4 real test
+classes — `CoroutineBridgeProbes`, `ResourceCleanupProbes`, `ReactorContextProbes`,
+`ColdHotSubscriptionProbes` — all named `*Probes` by design (`README.md`'s own naming), so
+surefire silently found zero test classes and reported success having run nothing. This is
+exactly the class of false green `n01-n02-real-evidence-verify.sh`'s zero-test check was written
+to catch (it did: `n02/surefire-reports/*.xml` correctly reported missing, since surefire never
+even wrote a report for a run that found no tests), and it is exactly why N02's own pass/fail
+remained an open question through two prior real hosted runs — nothing before this had actually
+exercised a single one of the 4 probe classes.
+
+Fixed with an explicit `<includes><include>**/*Probes.java</include></includes>` on
+`n02-coroutine-probes/pom.xml`'s `maven-surefire-plugin` configuration — matched against the
+compiled class's simple name, independent of the `.kt` source extension (Maven surefire's own
+conventional `.java`-suffixed include pattern works the same way against Kotlin-compiled
+classes). No class renamed, no test logic touched.
