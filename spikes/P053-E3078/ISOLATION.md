@@ -460,3 +460,23 @@ first real execution. No showcase behavior (`CoroutineShowcaseTest.kt`,
 `TasksEndpoint.java`/`Task.java`/`TasksQuickstartSmokeTest.java`) is touched in this commit;
 per EA-EAP-Appbase's instruction, it stays untouched unless that first real run reveals an actual
 defect, not adjusted preemptively against a guess.
+
+**CI review correction (EA-EAP-Appbase, 2026-12-21T21:55:00Z) before this job's first real
+run:** two defects found in the two new N04 scripts before either ever executed on hosted
+infrastructure, both fixed:
+
+1. `n04-coroutine-showcase-verify.sh` used `find "$surefire_reports_dir" -maxdepth 1 -name
+   '*.xml' -print -quit` as an existence probe -- the owner rule against `find`/BFS is
+   categorical, not limited to unbounded/recursive invocations. Replaced with a `nullglob`-backed
+   array expansion (`shopt -s nullglob; files=("$dir"/*.xml); shopt -u nullglob`) that invokes no
+   `find` at all. Re-verified locally against both the real-matching and the missing-directory
+   case: identical behavior to before.
+2. `n04-coroutine-showcase-run.sh` called `exit 1` in the Maven failure branch, before ever
+   reaching the surefire-reports copy step below it -- meaning a genuinely failing real test run
+   would leave the `always()`-gated verifier/uploader with no partial XML to inspect at all,
+   defeating the point of running them unconditionally. Fixed by capturing the real `mvn` exit
+   status via `|| test_status=$?` (exempt from `set -e`, same pattern as every other captured
+   pipeline status in this spike's scripts), always running the copy step regardless of that
+   status, and only exiting with the captured status at the very end. Verified locally with a
+   simulated failing `mvn`: the fix now copies the real (simulated) surefire XML and still
+   correctly propagates the nonzero exit code.

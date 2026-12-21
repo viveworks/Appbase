@@ -40,12 +40,18 @@ grep -q '^Apache Maven 3\.9\.11' "$out/maven-version.txt" || { echo "FATAL: prov
 # hosted job has pointed a real Maven invocation at this example at all. ---
 mkdir -p "$out/showcase"
 echo "=== N04 tasks-quickstart-reactor-netty: test ===" | tee "$out/showcase/test-result.txt"
-if "$MVN" -B -ntp -f "$example/pom.xml" test 2>&1 | tee -a "$out/showcase/test-result.txt"; then
+# Capture the real mvn exit status without aborting here (the `||` exempts this pipeline from
+# set -e) -- partial surefire XML from a genuinely failing run must still be copied below and
+# reach the always() verifier/uploader, not be lost to an immediate exit before the copy ever
+# runs.
+test_status=0
+"$MVN" -B -ntp -f "$example/pom.xml" test 2>&1 | tee -a "$out/showcase/test-result.txt" || test_status=$?
+if [[ "$test_status" -eq 0 ]]; then
   echo PASS | tee -a "$out/showcase/test-result.txt"
 else
   echo FAIL | tee -a "$out/showcase/test-result.txt"
-  exit 1
 fi
+
 surefire_dir="$example/target/surefire-reports"
 if [[ -d "$surefire_dir" ]]; then
   mkdir -p "$out/showcase/surefire-reports"
@@ -53,3 +59,4 @@ if [[ -d "$surefire_dir" ]]; then
 fi
 
 echo "n04-coroutine-showcase-run.sh: real mvn test executed against the published-artifact example, evidence under $out"
+exit "$test_status"

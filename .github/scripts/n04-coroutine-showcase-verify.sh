@@ -24,7 +24,11 @@ surefire_reports_dir="$evidence/showcase/surefire-reports"
 smoke_class="com.viveworks.appbase.example.reactornetty.TasksQuickstartSmokeTest"
 showcase_class="com.viveworks.appbase.example.reactornetty.CoroutineShowcaseTest"
 
-if [[ ! -d "$surefire_reports_dir" ]] || ! find "$surefire_reports_dir" -maxdepth 1 -name '*.xml' -print -quit | grep -q .; then
+shopt -s nullglob
+surefire_xml_files=("$surefire_reports_dir"/*.xml)
+shopt -u nullglob
+
+if [[ ! -d "$surefire_reports_dir" ]] || [[ "${#surefire_xml_files[@]}" -eq 0 ]]; then
   missing+=("showcase/surefire-reports/*.xml (missing -- no real surefire report produced)")
 else
   total_tests=0
