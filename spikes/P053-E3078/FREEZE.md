@@ -55,3 +55,22 @@ entry below (append, don't overwrite).
 - **Verify this checksum:** `sha256sum spikes/P053-E3078/PROTOCOL.md` must equal the value
   directly above. This supersedes Freeze 1's checksum for all future N02–N05 scoring; Freeze 1's
   entry is kept as history, not deleted.
+
+## Freeze 3 — 2026-12-21T04:20:00Z
+
+- **Checksummed file:** `spikes/P053-E3078/PROTOCOL.md`
+- **SHA-256:** `e2a9b5e037e07e65220731c5458c97c2d5d231cd2bdc1a2edab306e237f3c7b5`
+- **Authorized by:** Agent:198, prompted to re-check by a repeated EA-Super stall-watchdog
+  nudge — rather than re-asserting "no blocker" with no new evidence a third time, did a direct
+  follow-up on Maven's own JDK 25 runtime support (the Gradle finding in Freeze 2 showed JDK
+  version-gating is a real risk class for build tools, so this re-checked Maven rather than
+  assuming its architecture is immune).
+- **What changed:** no pinned toolchain *value* changed (Maven stays `3.9.11`) — this
+  strengthens §6's Maven citation from a single release-notes read to three independently
+  fetched official pages (install.html, download.cgi, docs/history.html), confirming Maven
+  states only a minimum JDK, never a maximum, for every version checked. Recorded honestly as
+  "absence of a stated ceiling," not "confirmed tested on JDK 25" — no source makes that
+  stronger claim.
+- **Verify this checksum:** `sha256sum spikes/P053-E3078/PROTOCOL.md` must equal the value
+  directly above; this supersedes Freeze 2 for all future N02–N05 scoring. Freeze 1 and 2 stay
+  as history.

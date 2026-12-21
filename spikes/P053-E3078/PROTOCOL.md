@@ -112,11 +112,21 @@ release, Gradle supports Java 24" verbatim, neither claims Java 25 daemon suppor
 only Java-25-adjacent entry is a backport issue reference, not a supported-daemon claim);
 blog.gradle.org/gradle-is-javamaxxing ("Java 25 in 9.1.0 (released two days after JDK 25 GA)").
 
-**Maven, independently checked, no equivalent blocker found:** Maven `3.9.11`'s own release notes
-flag only a deprecation *warning* for a Guice method on JDK 24 (MNG-8760), not a run failure, and
-Maven has no documented daemon-JVM ceiling comparable to Gradle's (its stated floor is JDK 8).
-`3.9.12` fixes unrelated regressions from `3.9.11` and adds a plugin Java-version check; either is
-usable, `3.9.11` is kept as the Plan's own candidate since no finding forces a change.
+**Maven, independently checked twice, no equivalent blocker found:** Maven `3.9.11`'s own release
+notes flag only a deprecation *warning* for a Guice method on JDK 24 (MNG-8760, apache JIRA —
+status Open/Unresolved, but the reporter's own pasted output shows Maven running a full build to
+completion on JDK 24.0.1 after printing the warning; it is not a startup failure), not a run
+failure. `3.9.12` fixes unrelated regressions from `3.9.11` and adds a plugin Java-version check.
+**Direct follow-up check (2026-12-21, in response to the Gradle finding above — given Gradle
+*does* version-gate each new JDK, I re-checked rather than assuming Maven's architecture is
+immune):** maven.apache.org/install.html, /download.cgi, and /docs/history.html all state only a
+*minimum* JDK ("requires JDK 8 or above to execute"), never a maximum/ceiling, for every version
+checked (`3.9.11`, `3.9.16`, `3.10.3`). **This is an absence of a stated ceiling, not a positive
+confirmation that `3.9.11` has been tested on JDK 25** — Maven's documented policy pattern simply
+doesn't gate by upper JDK version the way Gradle's compatibility matrix does, so the absence is
+itself consistent with "it works," but no official source states "Maven 3.9.11 is tested on JDK
+25" in so many words. `3.9.11` is kept as the Plan's own candidate; this is the strongest
+evidence reasonably obtainable without an actual run, which stays out of scope on this host.
 
 ### Minimum row — why `2.4.0`, not a technical floor below it
 
