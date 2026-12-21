@@ -371,3 +371,22 @@ is actually documented -- the caught type is `IllegalStateException` (enforced b
 clause) and the message is unchanged -- and is renamed/commented to state plainly that identity
 and cause topology are intentionally not asserted, noting the observed copied-exception cause
 chain without making it part of the probe contract. No other file/behavior touched.
+
+**Fresh run on head `545c813` (run `50892012458`): real N02 execution is now fully green (18
+tests, 0 failures, 0 errors), but `n01-n02-real-evidence-verify.sh` itself failed, silently and
+with no diagnostic.** Confirmed from the downloaded run artifact: `mvn test` genuinely passed
+(`BUILD SUCCESS`, real console `Tests run: 18, Failures: 0, Errors: 0, Skipped: 0`) across all
+four `*Probes` classes. The verify script's own surefire-XML parser died first: its
+`grep -o 'tests="[0-9]*" *skipped="[0-9]*" *failures="[0-9]*" *errors="[0-9]*"'` pattern assumed
+a fixed attribute order, but the real `<testsuite ...>` order (confirmed from the actual XML) is
+`tests, errors, skipped, failures, flakes`. The pattern never matched, so the command
+substitution's pipeline failed under `pipefail`, and because it sat in a bare assignment (not
+guarded by `if`/`||`) `set -e` aborted the script immediately -- before it ever reached its own
+"FATAL" diagnostic. A CI-mechanics bug in the verify script itself, not a new N02 finding.
+
+Fixed by extracting `tests=`, `failures=`, `errors=` independently from each file's
+`<testsuite ...>` tag rather than matching one fixed-order combined pattern, with an explicit
+`missing+=(...)` message (not a bare silent abort) if any of the three is absent. Verified
+directly against the real downloaded evidence from run `50892012458`: now correctly reports
+`tests=18 failures=0 errors=0` and exits 0; a synthetic single-failure copy of the same evidence
+is still correctly caught and reported, not silently passed.

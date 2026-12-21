@@ -31,11 +31,22 @@ else
   total_errors=0
   for xml in "$surefire_reports_dir"/*.xml; do
     [[ -f "$xml" ]] || continue
-    line="$(grep -o 'tests="[0-9]*" *skipped="[0-9]*" *failures="[0-9]*" *errors="[0-9]*"' "$xml" | head -1)"
-    [[ -n "$line" ]] || continue
-    tests="$(grep -o 'tests="[0-9]*"' <<<"$line" | grep -o '[0-9]*')"
-    failures="$(grep -o 'failures="[0-9]*"' <<<"$line" | grep -o '[0-9]*')"
-    errors="$(grep -o 'errors="[0-9]*"' <<<"$line" | grep -o '[0-9]*')"
+    # The real <testsuite ...> attribute order is not fixed (observed: tests, errors, skipped,
+    # failures, flakes) -- extract each attribute independently rather than matching one combined
+    # ordered pattern, which would silently never match and (under set -e) abort this script with
+    # no diagnostic at all.
+    header="$(grep -o '<testsuite [^>]*>' "$xml" | head -1)" || true
+    if [[ -z "$header" ]]; then
+      missing+=("$(basename "$xml") (no <testsuite ...> element found)")
+      continue
+    fi
+    tests="$(grep -o 'tests="[0-9]*"' <<<"$header" | head -1 | grep -o '[0-9]*')" || true
+    failures="$(grep -o 'failures="[0-9]*"' <<<"$header" | head -1 | grep -o '[0-9]*')" || true
+    errors="$(grep -o 'errors="[0-9]*"' <<<"$header" | head -1 | grep -o '[0-9]*')" || true
+    if [[ -z "$tests" || -z "$failures" || -z "$errors" ]]; then
+      missing+=("$(basename "$xml") (tests/failures/errors attribute not found)")
+      continue
+    fi
     total_tests=$((total_tests + tests))
     total_failures=$((total_failures + failures))
     total_errors=$((total_errors + errors))
