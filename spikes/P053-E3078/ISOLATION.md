@@ -1,0 +1,45 @@
+# P053-E3078 fixture isolation evidence
+
+Mechanical proof, not narration, that `spikes/P053-E3078/fixtures/` is outside every
+publication/deploy/reactor path. Re-run the commands below after every N01–N04 commit; record
+the output here (append, don't overwrite prior runs).
+
+## 1. Root reactor does not include the spike tree
+
+Root `pom.xml`'s `<modules>` (lines 107–112) lists exactly 4 entries: `appbase-java`,
+`appbase-config-wizard`, `appbase-stacktest`, `appbase-bom`. `grep -n "<module>spikes" pom.xml`
+and `grep -rn "<module>.*spike" pom.xml` both return no match (checked 2026-12-21 at
+`804849a3`). No parent `pom.xml` in the tree declares a `<module>` entry under `spikes/` either
+(the spike fixtures are not Maven modules of anything — each has its own standalone `pom.xml`
+invoked directly with `-f`, never aggregated).
+
+## 2. `MANIFEST-BASELINE.md` guard
+
+See that file for the exact checksum/file-list baseline and the two-command check. Re-running it
+after this commit must still match — the glob `*/pom.xml` the baseline uses will in fact also
+match `spikes/P053-E3078/fixtures/maven-baseline/pom.xml` once that file exists, which is exactly
+why both the file-list digest AND a `<module>` grep are required together: the file-list digest
+alone would legitimately change (new file matched the glob) without that change being a reactor
+violation. **Correction after first fixture commit:** the baseline's two-command check as written
+runs against `git ls-files '*/pom.xml'`, which will include the new fixture `pom.xml`. The
+isolation claim is therefore: (a) the file-list digest is allowed to change exactly once, to add
+exactly the new fixture `pom.xml` paths, nothing else; (b) the `<module>` grep above must still
+return zero matches. Re-verify (a) with
+`git diff --stat <pre-fixture-sha>..HEAD -- '*/pom.xml'` showing only additions under
+`spikes/P053-E3078/fixtures/`, never a modification to an existing module `pom.xml`.
+
+## 3. No install/deploy/publish of fixture coordinates
+
+Fixture `groupId`s are `com.viveworks.appbase.spike` (not `com.viveworks.appbase`), so they can
+never collide with, or be mistaken for, a real Appbase BOM/release coordinate even if someone
+later ran `mvn install` inside the fixture directory by mistake. `appbase-bom/pom.xml`'s
+`<dependencyManagement>` is grepped for the exact string `appbase.spike` (not bare `spike` — that
+substring false-positives on the real, unrelated `appbase-client-aerospike`/
+`appbase-service-web-oauth-tokencache-aerospike`/`appbase-service-user-session-aerospike`
+coordinates, confirmed 2026-12-21) after every commit and must return no match.
+
+## 4. Gradle fixture is not included from any Gradle settings
+
+`appbase-config-wizard`/`appbase-stacktest` (if Gradle-based) and any root `settings.gradle*` are
+grepped for `spikes` and must return no match — the Gradle fixture is invoked standalone via
+`--project-dir`, never `includeBuild`/`include()`.

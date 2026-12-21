@@ -1,0 +1,55 @@
+# P053-E3078 — Kotlin Integration Investigation spike
+
+Appbase#3078 (epic), Spec+Plan PR #3088 (merged). This directory is the entire spike: **not** a
+module, **not** published, **not** installed/deployed — see `ISOLATION.md` for the mechanical
+proof. No production Kotlin module or Java API change lands here; the decision artifact this
+investigation produces is a separately owner-accepted follow-on (Plan §"Decisions and tasks").
+
+## Layout
+
+- `PROTOCOL.md` — the frozen (once checksummed) sample/rubric/schema/decision protocol. Read
+  this first; nothing else here is meaningful without it.
+- `FRICTION-LEDGER.md` — every recorded friction observation, append-only.
+- `MANIFEST-BASELINE.md` — the pre-fixture POM checksum guard and its check command.
+- `ISOLATION.md` — mechanical (not narrative) proof the fixtures never touch the real reactor,
+  BOM, or any deploy profile.
+- `fixtures/maven-baseline/` — standalone Maven build, invoked with `-f`, never aggregated.
+- `fixtures/gradle-kotlin-dsl/` — standalone Gradle Kotlin-DSL build, invoked with
+  `--project-dir`, never `include()`d from the root.
+
+## Prerequisites (both fixtures)
+
+- JDK 25 on `JAVA_HOME` (matches the real Appbase `<release>`).
+- The real Appbase Java artifacts (`appbase-client-r2dbc`, `appbase-client-redis`,
+  `appbase-client-zookeeper`, `appbase-bootstrap-reactor-netty`, and their transitive deps)
+  resolvable on the fixture's classpath. **This repository's own 2026-12-20 no-local-builds
+  ruling means these fixtures are not locally compiled or run on this host** — verification is
+  the one epic-level hosted CI dispatch, requested once the epic PR is ready for review. Anyone
+  running this outside that constraint (e.g. a hosted CI job) needs a local `mvn install` of the
+  root reactor first (SNAPSHOT `2.0.0-SNAPSHOT`, not published to any remote repo), then build
+  each fixture against that local `~/.m2` artifact.
+- Toolchain rows: see `PROTOCOL.md` §6. Two `TO-CONFIRM` items remain open there; do not treat
+  either fixture's toolchain choice as final until that section's checksum lands.
+
+## Reproducing
+
+```sh
+# Maven baseline (after a root `mvn install -DskipTests`, per the prerequisite above)
+mvn -f spikes/P053-E3078/fixtures/maven-baseline/pom.xml -q compile
+
+# Gradle Kotlin DSL baseline
+./gradlew --project-dir spikes/P053-E3078/fixtures/gradle-kotlin-dsl compileKotlin
+```
+
+Neither command has been run on this host (no local builds, see above); record real output here
+once a hosted run produces it, rather than assuming success.
+
+## Limitations (so far, N01 only)
+
+- Only the 4 named API groups are exercised; no other Appbase public surface is in scope (Spec
+  boundary).
+- The named-argument friction (`FRICTION-LEDGER.md` F001) is about this repository's own javac
+  flags, not something an N05 recommendation can fix without a separate, out-of-scope,
+  repository-wide `-parameters` change.
+- The nullability friction (F002) is currently below the Plan's repetition threshold; N02/N03
+  must check the other three API groups for comparable annotations before it can be scored.
