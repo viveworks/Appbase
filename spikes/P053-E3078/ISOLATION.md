@@ -232,3 +232,29 @@ syntax repairs only, verified by `xmllint --noout` and `git diff --check` (read-
 Maven/Gradle/jdeps execution) -- they do not retroactively validate N01 or N02's own execution
 evidence, which these fixtures still lack entirely; they only make both files parseable by a
 real XML tool, something neither file has ever actually been run through before.**
+
+**Fifth successor (this commit, EA-Super ruling relayed by EA-EAP-Appbase 2026-12-21T18:53:25Z):**
+the N03 cross-row evidence above (and the two XML syntax repairs) answer the N03 compatibility
+question and make two POM files parseable, but neither ever supplied N01 or N02 their own
+execution evidence — both fixtures had, until now, never had a hosted job point a real
+Maven/Gradle invocation directly at them at all. EA-Super ruled PR#67 stays held until real
+hosted N01 and N02 execution evidence lands green.
+
+Added `.github/scripts/n01-n02-real-evidence-run.sh` / `-verify.sh` and a new
+`n01-n02-real-hosted-evidence` job in `ci-verify.yml` (same pattern as the N03 job: checksum-
+verified Maven 3.9.11 + Gradle 9.1.0 provisioning, the same 4 named Appbase modules installed
+locally, fail-closed verification, `always()` on the verify/upload steps, pinned action SHAs).
+It runs real `mvn compile` for `maven-baseline`, a real `compileKotlin` for `gradle-kotlin-dsl`
+(both N01), and a real `mvn test` for `n02-coroutine-probes` (N02) — not syntax-only parsing.
+
+N02's `pom.xml` previously hardcoded `maven-surefire-plugin`'s `skipTests=true` with no plugin
+version pinned; a standalone pom with no parent otherwise falls back to Maven's old default
+plugin binding, which predates JUnit Platform auto-detection and would never have actually run
+these JUnit 5 tests even with `skipTests` removed alone. Pinned `maven-surefire-plugin` to
+`3.5.6` (the root reactor's own version) and removed the `skipTests` override, so the new job's
+`mvn test` genuinely executes the 4 probe classes. The verify script rejects a zero-test run
+(the one way a silently-misdetected JUnit 5 suite could still exit 0) and any real failure or
+error, counted straight out of the real surefire XML reports, not assumed.
+
+Not yet run on this host (no-local-builds ruling) — record the real hosted result here once a
+run produces it, rather than assuming success.

@@ -60,8 +60,11 @@ mvn -f spikes/P053-E3078/fixtures/maven-baseline/pom.xml -q compile
 ./gradlew --project-dir spikes/P053-E3078/fixtures/gradle-kotlin-dsl compileKotlin
 ```
 
-Neither command has been run on this host (no local builds, see above); record real output here
-once a hosted run produces it, rather than assuming success.
+Neither command has been run on this host (no local builds, see above). Both are now executed
+for real by the `n01-n02-real-hosted-evidence` hosted CI job (`.github/workflows/ci-verify.yml`),
+added per EA-Super's ruling that PR#67 stays held until real hosted N01/N02 execution evidence
+lands green — see that job's evidence artifact for the actual compile output, not an assumption
+of success.
 
 ## Limitations (so far, N01 only)
 

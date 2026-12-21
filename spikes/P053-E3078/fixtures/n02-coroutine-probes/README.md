@@ -61,9 +61,12 @@ was an error in this session's own earlier analysis, not a real gap to cover her
 ## Toolchain
 
 Kotlin `2.5.0`, `kotlinx-coroutines-reactor 1.11.0`, `reactor-core 3.6.8`, JDK `25` —
-`PROTOCOL.md` §6's frozen Current row, not independently re-chosen here. `maven-surefire-plugin`
-has `skipTests=true`: not run on this host (no-local-builds ruling); the hosted CI run is the one
-place these actually execute.
+`PROTOCOL.md` §6's frozen Current row, not independently re-chosen here. Not run on this host
+(no-local-builds ruling). `maven-surefire-plugin` is pinned to `3.5.6` (the root reactor's own
+version family — a standalone pom otherwise falls back to a default plugin binding too old for
+JUnit Platform auto-detection) with no `skipTests` override, so the `n01-n02-real-hosted-evidence`
+hosted CI job (`.github/workflows/ci-verify.yml`) actually executes these — the real surefire
+report, not an assumption, is the evidence of record.
 
 ## See also
 
