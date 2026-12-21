@@ -640,3 +640,57 @@ in for the real toolchain (no real build or benchmark run was executed locally, 
 no-local-build rule) -- this exercises the shell scripts' own control flow (exit-code propagation,
 evidence preservation, verify/recalculate wiring), not real JMH measurements, which only exist
 after a real hosted run. `N05-DECISION.md` remains unrevised by this commit, same as section 9.
+
+## 12. N05 second review -- three narrow fail-closed fixes (2026-12-22T00:18:00Z)
+
+The second review accepted the comparison methodology and the committed recalculation script as
+correct, and withheld push on the prior commit for three narrow fail-closed gaps:
+
+1. **Metadata and resolved-dependency checks were advisory, not fail-closed.** Previously, a
+   missing resolved dependency in `n05-jmh-bridge-overhead-run.sh`'s `mvn dependency:tree` grep
+   only printed a non-blocking `WARNING:` line, so a build with incomplete dependency metadata
+   could still report an overall PASS. Fixed by replacing the combined grep with a per-coordinate
+   fail-closed loop: any of `kotlin-stdlib`/`kotlinx-coroutines-core`/`reactor-core`/`jmh-core`
+   missing from the real `dependency:tree` output now writes `FAIL` to `build-result.txt`, names
+   the exact missing coordinate, and exits 1 -- verified with a simulated `mvn` stub that omits
+   the `reactor-core` line. `n05-jmh-bridge-overhead-verify.sh` was independently strengthened to
+   not merely trust that flag: it now separately requires `maven-version.txt` (exact
+   `Apache Maven 3.9.11` match), `jmh/metadata.txt` (presence of all seven expected section
+   headers -- JDK, Maven, os-release, `uname -a`, `lscpu`, `nproc`, and the resolved-dependency
+   section), and `jmh/dependency-tree.txt` (non-empty, with all four coordinates present as
+   resolved `:jar:<version>:` entries) -- verified four ways: a clean success-path evidence
+   directory passes end to end; a copy with the `lscpu` section line stripped out fails with the
+   exact new section-missing message even though `build-result.txt`/`run-result.txt` still say
+   PASS, proving the independent re-check; a copy with `dependency-tree.txt` emptied fails with
+   the missing/empty message; and the dependency-incomplete simulated run's own evidence fails at
+   the earlier `build-result.txt` check, since the run script itself now fails closed first.
+2. **Allocation recalculation discarded the real unit and hard-coded `B/op`; primary units were
+   read but never validated against the real JMH format.** Before trusting any "exact match"
+   requirement on `gc.alloc.rate.norm`'s unit or on the primary `scoreUnit`, the real JMH 1.37
+   source was fetched directly from GitHub and read line by line (`GCProfiler.java`,
+   `JSONResultFormat.java`, `ThroughputResult.java`, `SampleTimeResult.java`) to confirm, rather
+   than assume: the JSON key is plainly `gc.alloc.rate.norm` with no middle-dot prefix (the prefix
+   is only added by JMH's console report, not its JSON); and with `@OutputTimeUnit(MICROSECONDS)`,
+   `thrpt` rows carry exactly `ops/us` and `sample` rows carry exactly `us/op`. With those exact
+   values confirmed from source, `n05-jmh-bridge-overhead-recalculate.py` now reads the real
+   `secondaryMetrics["gc.alloc.rate.norm"].scoreUnit` instead of hard-coding `B/op`, requires it
+   non-empty, and requires the direct and bridge sides of a pair to report matching allocation
+   units before computing the allocation delta; it also now requires each primary `scoreUnit` be
+   non-empty and, per mode, exactly `ops/us` (thrpt) or `us/op` (sample) -- any other value fails
+   with the real unexpected unit named, rather than silently comparing mismatched units. Verified
+   against the pre-existing good/bad synthetic cases (now failing with the new specific unit
+   message instead of the old generic one) and a new synthetic case built specifically to exercise
+   a mismatched allocation unit (`KB/op` vs `B/op`) and an empty allocation unit -- both produced
+   distinct, accurate error messages and exit 1; the original good synthetic case still passes
+   (exit 0, 18 rows, threshold gates correctly `False` from the synthetic data).
+3. **Scope gate did not cover the recalculation script itself.** Added
+   `.github/scripts/n05-jmh-bridge-overhead-recalculate.py` to the `n05-jmh-bridge-overhead-evidence`
+   job's path-scope gate in `.github/workflows/ci-verify.yml`, so a future change to the
+   calculation contract alone (with no fixture or script change) still triggers the evidence job.
+   Re-validated via the same YAML-parse/drift-guard/summary-logic replay used for every earlier
+   addition to this gate.
+
+All current formulas, exact cardinality/parameter checks, the common `runBlocking` controls, and
+the threshold-miss-is-valid-evidence behavior (a real percentage exceeding the 10%/15% gate is
+legitimate, complete evidence and must not fail the job; only missing/invalid/incomparable data
+fails closed) are unchanged by this section. `N05-DECISION.md` remains unrevised.

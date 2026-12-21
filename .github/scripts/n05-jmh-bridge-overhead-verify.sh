@@ -31,6 +31,56 @@ if [[ ! -s "$run_result" ]] || ! grep -qx PASS "$run_result"; then
   exit 1
 fi
 
+# --- Require and validate maven-version.txt/metadata.txt/dependency-tree.txt, independently of
+# the run script's own checks -- per EA-EAP-Appbase's 2026-12-22T00:18:00Z review, this verify
+# script is the final fail-closed gate and must not merely trust that the run succeeded. ---
+maven_version_file="$evidence/maven-version.txt"
+if [[ ! -s "$maven_version_file" ]] || ! grep -q '^Apache Maven 3\.9\.11' "$maven_version_file"; then
+  echo "FATAL: N05 JMH evidence incomplete: maven-version.txt missing, empty, or not Maven 3.9.11" >&2
+  exit 1
+fi
+
+metadata_file="$evidence/jmh/metadata.txt"
+if [[ ! -s "$metadata_file" ]]; then
+  echo "FATAL: N05 JMH evidence incomplete: jmh/metadata.txt missing or empty" >&2
+  exit 1
+fi
+for section in \
+  '\-\-\- jdk \-\-\-' \
+  '\-\-\- maven \-\-\-' \
+  '\-\-\- os-release \-\-\-' \
+  '\-\-\- uname -a \-\-\-' \
+  '\-\-\- lscpu \(CPU model/topology\) \-\-\-' \
+  '\-\-\- logical_cpus \(nproc\) \-\-\-' \
+  '=== N05 resolved dependency versions'
+do
+  if ! grep -qE "$section" "$metadata_file"; then
+    echo "FATAL: N05 JMH evidence incomplete: jmh/metadata.txt missing expected section matching /$section/" >&2
+    exit 1
+  fi
+done
+
+dependency_tree_file="$evidence/jmh/dependency-tree.txt"
+if [[ ! -s "$dependency_tree_file" ]]; then
+  echo "FATAL: N05 JMH evidence incomplete: jmh/dependency-tree.txt missing or empty" >&2
+  exit 1
+fi
+resolved_deps_missing=0
+for coordinate in \
+  'org\.jetbrains\.kotlin:kotlin-stdlib' \
+  'org\.jetbrains\.kotlinx:kotlinx-coroutines-core' \
+  'io\.projectreactor:reactor-core' \
+  'org\.openjdk\.jmh:jmh-core'
+do
+  if ! grep -qE "${coordinate}:jar:[0-9][^:]*:" "$dependency_tree_file"; then
+    echo "FATAL: N05 JMH evidence incomplete: jmh/dependency-tree.txt has no resolved /${coordinate}/ coordinate with a version" >&2
+    resolved_deps_missing=1
+  fi
+done
+if [[ "$resolved_deps_missing" -ne 0 ]]; then
+  exit 1
+fi
+
 json_check_status=0
 python3 - "$evidence/jmh" <<'PY' || json_check_status=$?
 import json

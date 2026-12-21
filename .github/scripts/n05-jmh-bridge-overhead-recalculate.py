@@ -22,18 +22,30 @@ For each pair, separately for threads=1 and threads=32:
 The exact Java string literal "gc.alloc.rate.norm" (confirmed directly from JMH 1.37's own
 GCProfiler.java source -- no middle-dot or other prefix is actually in the JSON key, despite
 that prefix appearing only in JMH's human-readable console report) is required, present, and
-numeric for every row used in a comparison -- not merely any key containing "gc.alloc".
+numeric for every row used in a comparison -- not merely any key containing "gc.alloc". Its real
+scoreUnit is read from the JSON (never hard-coded), required non-empty, and required to match
+between the direct and bridge side of a pair before the allocation percentage is computed.
+
+Primary-metric units are also read and validated, never assumed silently: per the benchmark
+class's real `@OutputTimeUnit(TimeUnit.MICROSECONDS)` (confirmed directly from
+BridgeOverheadBenchmarks.java, and from JMH 1.37's own ThroughputResult.java/
+SampleTimeResult.java source -- "ops/" + tuToString and tuToString + "/op" respectively), every
+`thrpt`-mode row's primaryMetric.scoreUnit must be exactly "ops/us" and every `sample`-mode row's
+must be exactly "us/op"; any other value is a real unexpected unit and fails closed rather than
+being silently compared.
 
 A threshold MISS (a real, computed percentage that exceeds 10%/15%) is valid, complete evidence
 and exits 0 -- it is not a script failure. Missing/invalid/incomparable data (a benchmark or mode
-row absent, a non-numeric score, matching-score-unit mismatch within a pair, or a zero
-denominator) IS a script failure (exit 1) -- handled explicitly, never silently divided through.
+row absent, a non-numeric score, an empty or mismatched score/allocation unit, an unexpected
+primary unit, or a zero denominator) IS a script failure (exit 1) -- handled explicitly, never
+silently divided through.
 """
 import json
 import sys
 from pathlib import Path
 
 GC_ALLOC_RATE_NORM = "gc.alloc.rate.norm"
+EXPECTED_UNIT_BY_MODE = {"thrpt": "ops/us", "sample": "us/op"}
 
 PAIRS = [
     ("reactorMonoBlock", "coroutineAwaitSingle"),
@@ -59,12 +71,18 @@ def index_entries(entries):
     return index
 
 
-def primary_score(entry):
+def primary_score(entry, mode):
     primary = entry.get("primaryMetric", {})
     score = primary.get("score")
     unit = primary.get("scoreUnit")
     if not isinstance(score, (int, float)):
         return None, None, f"primaryMetric.score is not numeric ({score!r})"
+    if not isinstance(unit, str) or not unit:
+        return None, None, f"primaryMetric.scoreUnit is missing or empty ({unit!r})"
+    expected = EXPECTED_UNIT_BY_MODE.get(mode)
+    if expected is not None and unit != expected:
+        return None, None, (f"primaryMetric.scoreUnit is {unit!r} for mode={mode!r}, expected "
+                             f"{expected!r} (real unexpected unit, not compared)")
     return score, unit, None
 
 
@@ -72,11 +90,14 @@ def alloc_score(entry):
     secondary = entry.get("secondaryMetrics", {})
     metric = secondary.get(GC_ALLOC_RATE_NORM)
     if metric is None:
-        return None, f"secondaryMetrics has no exact '{GC_ALLOC_RATE_NORM}' key"
+        return None, None, f"secondaryMetrics has no exact '{GC_ALLOC_RATE_NORM}' key"
     score = metric.get("score")
     if not isinstance(score, (int, float)):
-        return None, f"secondaryMetrics['{GC_ALLOC_RATE_NORM}'].score is not numeric ({score!r})"
-    return score, None
+        return None, None, f"secondaryMetrics['{GC_ALLOC_RATE_NORM}'].score is not numeric ({score!r})"
+    unit = metric.get("scoreUnit")
+    if not isinstance(unit, str) or not unit:
+        return None, None, f"secondaryMetrics['{GC_ALLOC_RATE_NORM}'].scoreUnit is missing or empty ({unit!r})"
+    return score, unit, None
 
 
 def pct(direct, bridge, direction):
@@ -122,11 +143,11 @@ def recalculate(evidence_dir: Path):
                                f"{'direct' if direct_sample is None else 'bridge'} benchmark")
                 continue
 
-            direct_score, direct_unit, err = primary_score(direct_thrpt)
+            direct_score, direct_unit, err = primary_score(direct_thrpt, "thrpt")
             if err:
                 errors.append(f"threads={threads} pair={pair_label} ({direct_name}, thrpt): {err}")
                 continue
-            bridge_score, bridge_unit, err = primary_score(bridge_thrpt)
+            bridge_score, bridge_unit, err = primary_score(bridge_thrpt, "thrpt")
             if err:
                 errors.append(f"threads={threads} pair={pair_label} ({bridge_name}, thrpt): {err}")
                 continue
@@ -146,13 +167,17 @@ def recalculate(evidence_dir: Path):
                 "pass": throughput_pct <= THROUGHPUT_THRESHOLD_PCT,
             })
 
-            direct_alloc, err = alloc_score(direct_thrpt)
+            direct_alloc, direct_alloc_unit, err = alloc_score(direct_thrpt)
             if err:
                 errors.append(f"threads={threads} pair={pair_label} allocation ({direct_name}): {err}")
                 continue
-            bridge_alloc, err = alloc_score(bridge_thrpt)
+            bridge_alloc, bridge_alloc_unit, err = alloc_score(bridge_thrpt)
             if err:
                 errors.append(f"threads={threads} pair={pair_label} allocation ({bridge_name}): {err}")
+                continue
+            if direct_alloc_unit != bridge_alloc_unit:
+                errors.append(f"threads={threads} pair={pair_label}: mismatched allocation scoreUnit "
+                               f"({direct_alloc_unit!r} vs {bridge_alloc_unit!r}) -- not a valid comparison")
                 continue
 
             allocation_pct, err = pct(direct_alloc, bridge_alloc, "allocation")
@@ -161,16 +186,16 @@ def recalculate(evidence_dir: Path):
                 continue
             rows.append({
                 "pair": pair_label, "threads": threads, "metric": "allocation",
-                "direct_score": direct_alloc, "bridge_score": bridge_alloc, "score_unit": "B/op",
+                "direct_score": direct_alloc, "bridge_score": bridge_alloc, "score_unit": direct_alloc_unit,
                 "increase_pct": round(allocation_pct, 4), "threshold_pct": ALLOCATION_THRESHOLD_PCT,
                 "pass": allocation_pct <= ALLOCATION_THRESHOLD_PCT,
             })
 
-            direct_sample_score, direct_sample_unit, err = primary_score(direct_sample)
+            direct_sample_score, direct_sample_unit, err = primary_score(direct_sample, "sample")
             if err:
                 errors.append(f"threads={threads} pair={pair_label} sample ({direct_name}): {err}")
                 continue
-            bridge_sample_score, bridge_sample_unit, err = primary_score(bridge_sample)
+            bridge_sample_score, bridge_sample_unit, err = primary_score(bridge_sample, "sample")
             if err:
                 errors.append(f"threads={threads} pair={pair_label} sample ({bridge_name}): {err}")
                 continue

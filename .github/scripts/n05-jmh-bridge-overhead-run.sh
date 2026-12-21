@@ -62,11 +62,34 @@ if [[ "$dep_tree_status" -ne 0 ]]; then
   echo "n05-jmh-bridge-overhead-run.sh: dependency:tree failed (exit $dep_tree_status) -- partial metadata.txt/dependency-tree.txt preserved above, same transient-dependency-resolution genre N03 hit" >&2
   exit "$dep_tree_status"
 fi
+# --- Fail closed, per EA-EAP-Appbase's 2026-12-22T00:18:00Z review: a WARNING that silently
+# lets the build go green with incomplete resolved-dependency metadata is not acceptable. Each
+# of the 4 expected coordinates is checked individually so a genuinely missing one fails this
+# job, not just prints a warning next to an otherwise-PASS build. ---
+resolved_deps_status=0
+resolved_deps_summary="$out/jmh/metadata.txt"
 {
   echo "=== N05 resolved dependency versions (grepped from the real dependency:tree above) ==="
-  grep -E 'org\.jetbrains\.kotlin:kotlin-stdlib|org\.jetbrains\.kotlinx:kotlinx-coroutines-core|io\.projectreactor:reactor-core|org\.openjdk\.jmh:jmh-core' "$dependency_tree" || \
-    echo "WARNING: one or more expected dependencies not found in dependency:tree output"
-} | tee -a "$out/jmh/metadata.txt"
+} | tee -a "$resolved_deps_summary"
+for coordinate in \
+  'org\.jetbrains\.kotlin:kotlin-stdlib' \
+  'org\.jetbrains\.kotlinx:kotlinx-coroutines-core' \
+  'io\.projectreactor:reactor-core' \
+  'org\.openjdk\.jmh:jmh-core'
+do
+  line="$(grep -E "$coordinate" "$dependency_tree" || true)"
+  if [[ -z "$line" ]]; then
+    echo "FATAL: expected dependency coordinate matching /$coordinate/ not found in dependency:tree output" | tee -a "$resolved_deps_summary" >&2
+    resolved_deps_status=1
+  else
+    echo "$line" | tee -a "$resolved_deps_summary"
+  fi
+done
+if [[ "$resolved_deps_status" -ne 0 ]]; then
+  echo "FAIL" | tee "$out/jmh/build-result.txt"
+  echo "n05-jmh-bridge-overhead-run.sh: one or more expected resolved dependencies missing -- failing closed, not reporting an incomplete-metadata build as a pass" >&2
+  exit 1
+fi
 
 # --- Build the shaded, executable benchmark jar. ---
 jmh_build_status=0

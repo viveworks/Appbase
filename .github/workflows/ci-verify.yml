@@ -1259,7 +1259,7 @@ jobs:
             exit 0
           fi
           base="${{ github.event.pull_request.base.sha }}"
-          if git diff --name-only "$base...$VERIFY_REF" -- spikes/P053-E3078/fixtures/n05-jmh-bridge-overhead .github/workflows/ci-verify.yml .github/scripts/n05-jmh-bridge-overhead-run.sh .github/scripts/n05-jmh-bridge-overhead-verify.sh | grep -q .; then
+          if git diff --name-only "$base...$VERIFY_REF" -- spikes/P053-E3078/fixtures/n05-jmh-bridge-overhead .github/workflows/ci-verify.yml .github/scripts/n05-jmh-bridge-overhead-run.sh .github/scripts/n05-jmh-bridge-overhead-verify.sh .github/scripts/n05-jmh-bridge-overhead-recalculate.py | grep -q .; then
             echo relevant=true >> "$GITHUB_OUTPUT"
           else
             echo relevant=false >> "$GITHUB_OUTPUT"
