@@ -13,9 +13,12 @@ investigation produces is a separately owner-accepted follow-on (Plan §"Decisio
 - `MANIFEST-BASELINE.md` — the pre-fixture POM checksum guard and its check command.
 - `ISOLATION.md` — mechanical (not narrative) proof the fixtures never touch the real reactor,
   BOM, or any deploy profile.
-- `fixtures/maven-baseline/` — standalone Maven build, invoked with `-f`, never aggregated.
+- `fixtures/maven-baseline/` — standalone Maven build, invoked with `-f`, never aggregated. See
+  its own `README.md`.
 - `fixtures/gradle-kotlin-dsl/` — standalone Gradle Kotlin-DSL build, invoked with
-  `--project-dir`, never `include()`d from the root.
+  `--project-dir`, never `include()`d from the root. See its own `README.md`.
+- `N02-PREP.md` — real `AbstractReactiveAccessor` facts (error-identity remapping, cancel-safe
+  resource cleanup, timeout/retry ordering) N02's coroutine traces need before they start.
 
 ## Prerequisites (both fixtures)
 
@@ -60,5 +63,10 @@ once a hosted run produces it, rather than assuming success.
 - The named-argument friction (`FRICTION-LEDGER.md` F001) is about this repository's own javac
   flags, not something an N05 recommendation can fix without a separate, out-of-scope,
   repository-wide `-parameters` change.
-- The nullability friction (F002) is currently below the Plan's repetition threshold; N02/N03
-  must check the other three API groups for comparable annotations before it can be scored.
+- The nullability friction (F002) is resolved **Low** (checked all 4 named classes; only
+  `NettyWebExchange` uses `@Nullable`, below the Plan's repetition threshold permanently, not
+  pending) — see `FRICTION-LEDGER.md`.
+- F003 (`ReactiveZooKeeperAccessor.command`'s `CompletionStage` return, unlike every other named
+  accessor's `Publisher`/`Mono`/`Flux`) is a scope note for N02, not a scored friction row on its
+  own (1 API/1 module, below threshold) — a complete bridge of all 4 classes needs
+  `kotlinx-coroutines-jdk8`, not just `kotlinx-coroutines-reactor` as the Spec/Plan name.
