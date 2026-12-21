@@ -41,3 +41,13 @@ kotlin {
         freeCompilerArgs.add("-Xjsr305=strict")
     }
 }
+
+// Without this, the Java plugin's own compileJava task defaults its target to the toolchain
+// version (25), which the Kotlin Gradle plugin now rejects as an "Inconsistent JVM Target
+// Compatibility" error against compileKotlin's explicit target of 21 above -- first real hosted
+// run of this fixture (2026-12-21) surfaced this; never caught before because this fixture had
+// never actually been built. Matches the Maven sibling's same jvmTarget 21 / JDK 25 intent.
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}

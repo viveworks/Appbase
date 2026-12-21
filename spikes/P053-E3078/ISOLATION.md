@@ -258,3 +258,18 @@ error, counted straight out of the real surefire XML reports, not assumed.
 
 Not yet run on this host (no-local-builds ruling) — record the real hosted result here once a
 run produces it, rather than assuming success.
+
+**First real hosted run of N01/N02 (run `50878577876`, head `75e8c3c`) found a real, disclosed
+defect in `gradle-kotlin-dsl/build.gradle.kts`, never caught because this fixture had never
+actually been run before:** N01 Maven compiled real (`BUILD SUCCESS`), but N01 Gradle's
+`compileKotlin` failed with `Inconsistent JVM Target Compatibility Between Java and Kotlin Tasks`
+— `compileJava` defaulted to target `25` (from `jvmToolchain(25)`) while `compileKotlin` was
+explicitly set to target `21`, a mismatch the Kotlin Gradle plugin now rejects as a hard error.
+N02 was never reached in this run (the script's `set -e` stopped at the N01-Gradle failure, per
+its own fail-closed design) — N02's real pass/fail remains genuinely unknown until this is fixed
+and the script runs past it; this is not claimed as evidence either way.
+
+Fixed by adding an explicit `java { sourceCompatibility = JavaVersion.VERSION_21;
+targetCompatibility = JavaVersion.VERSION_21 }` block, matching `compileJava`'s target to
+`compileKotlin`'s and to the Maven sibling's own identical `jvmTarget 21`/`JDK 25` intent — JDK
+25 stays the toolchain for both tasks, only the inconsistent target is corrected.
