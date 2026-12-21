@@ -123,3 +123,9 @@ required to name the identical paths regardless). Fixed by replacing `classifica
 `build.sh`. Verified by replaying `scripts/test/inventory_test.sh`'s own `python3` comparison
 logic locally (reads both files, diffs two sets — read-only, not the blocked generator) before
 committing: `MATCH: build.sh and classification.json excluded_trees are identical sets`.
+
+**Closed:** push-triggered CI on head `ccc4efa` (runs covering `ci-verify` and `Public
+contributor CI`) terminated green across every job, including `maven-compile`, `api-inventory`,
+and `config-wizard-console` (the earlier unrelated Maven Central rate-limit flake also passed
+this time) — confirming both corrections above actually resolved the real gate, not just the
+locally-replayed logic.
