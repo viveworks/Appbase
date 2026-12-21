@@ -16,23 +16,53 @@ anywhere in any arm**, so what is measured is the bridge's own overhead, not I/O
 | Arm | What it measures |
 |---|---|
 | `noop` | Pure JMH harness overhead — no `Mono`/`Flux`/coroutine at all. Isolates the fixed cost every other arm also pays just by being a JMH benchmark. |
-| `reactorMonoBlock` | Direct-Reactor control for the single-value arms: `Mono.just(PAYLOAD).block()`. |
-| `coroutineAwaitSingle` | `kotlinx.coroutines.reactor.awaitSingle()` on the same fixed-payload `Mono`. |
-| `coroutineAwaitSingleOrNull` | `kotlinx.coroutines.reactor.awaitSingleOrNull()` on the same fixed-payload `Mono` (payload is always present — this arm measures the bridge call's own cost, not emptiness handling, which N02's probes already cover behaviorally). |
-| `reactorFluxCollect` | Direct-Reactor control for the many-value arm: `Flux.fromIterable(PAYLOAD_LIST).collectList().block()`. |
-| `coroutineAsFlow` | `kotlinx.coroutines.reactive.asFlow()` + `toList()` on the same fixed-payload `Flux`. |
+| `reactorMonoBlock` | Direct-Reactor control for the single-value arms: `runBlocking { mono.block() }` on the fixed-payload `Mono`. |
+| `coroutineAwaitSingle` | `runBlocking { mono.awaitSingle() }` on the same fixed-payload `Mono`. |
+| `coroutineAwaitSingleOrNull` | `runBlocking { mono.awaitSingleOrNull() }` on the same fixed-payload `Mono` (payload is always present — this arm measures the bridge call's own cost, not emptiness handling, which N02's probes already cover behaviorally). |
+| `reactorFluxCollect` | Direct-Reactor control for the many-value arm: `runBlocking { flux.collectList().block() }` on the fixed-payload `Flux`. |
+| `coroutineAsFlow` | `runBlocking { flux.asFlow().toList() }` on the same fixed-payload `Flux`. |
 
-`reactorMonoBlock` is the control for both `coroutineAwaitSingle` and `coroutineAwaitSingleOrNull`
-(both consume one value from an equivalent `Mono`); `reactorFluxCollect` is the control for
-`coroutineAsFlow`. `noop` is the harness-overhead baseline both control types sit on top of. This
-is exactly the Plan's "no-op and fixed-payload controls" — two distinct kinds of control, not one.
+**Every arm above `noop` runs through an identical `runBlocking { ... }` wrapper** — per
+EA-EAP-Appbase's 2026-12-21T23:50:00Z review, a bare `.block()` control with no `runBlocking`
+around it would attribute the whole coroutine-builder/event-loop cost to the bridge arms, which
+is not the Plan's *incremental* bridge overhead. With the wrapper equalized on both sides, the
+measured delta between a control and its paired bridge arm isolates exactly one call:
+`reactorMonoBlock` vs. `coroutineAwaitSingle`/`coroutineAwaitSingleOrNull` differ only in
+`.block()` versus `.awaitSingle()`/`.awaitSingleOrNull()`; `reactorFluxCollect` vs.
+`coroutineAsFlow` differ only in `.collectList().block()` versus `.asFlow().toList()`. `noop` is
+the separate harness-overhead baseline both control types sit on top of — not itself paired with
+any bridge arm. This is exactly the Plan's "no-op and fixed-payload controls": two distinct kinds
+of control, not one, and the fixed-payload controls are now genuinely equivalent to their bridge
+counterpart except for the one call under test.
 
 **Benchmark classes are Java** (`BridgeOverheadBenchmarks.java`), not Kotlin — JMH's bytecode
 generator (annotation-processor based) targets `javac`; the one Kotlin file in this fixture
-(`BridgeInvocations.kt`) exists only to expose the three named coroutine entry points as plain,
-blocking, Java-callable static methods (`runBlocking { ... }` inside each), so the benchmark
-methods can call them like any other Java API. No hand-rolled bridge — every coroutine call goes
-through the real `kotlinx-coroutines-reactor`/`kotlinx-coroutines-reactive` functions.
+(`BridgeInvocations.kt`) exposes all five non-`noop` calls — the three named coroutine entry
+points and the two `runBlocking`-wrapped direct-Reactor controls — as plain, blocking,
+Java-callable static methods, so the benchmark methods can call them like any other Java API. No
+hand-rolled bridge — every coroutine call goes through the real
+`kotlinx-coroutines-reactor`/`kotlinx-coroutines-reactive` functions.
+
+## Predeclared comparison pairs and recalculation
+
+Before any run, exactly 3 comparison pairs are predeclared (`n05-jmh-bridge-overhead-recalculate.py`
+computes only these, from the raw JSON, independently of this fixture's own run):
+
+| Pair | Common control | Bridge arm |
+|---|---|---|
+| 1 | `reactorMonoBlock` | `coroutineAwaitSingle` |
+| 2 | `reactorMonoBlock` | `coroutineAwaitSingleOrNull` |
+| 3 | `reactorFluxCollect` | `coroutineAsFlow` |
+
+Each pair is evaluated separately for threads=1 and threads=32 (6 evaluated rows total).
+Throughput regression = `(direct − bridge) / direct × 100` (using each entry's `thrpt`-mode
+score); allocation increase = `(bridge − direct) / direct × 100` (using each entry's
+`·gc.alloc.rate.norm` secondary metric, same mode row for both sides of a pair); sample-time
+deltas are reported descriptively, not gated. The conservative option-(a) gate requires **every**
+row to show throughput regression ≤10% and allocation increase ≤15% — one row above threshold
+means the option-(a) performance gates are not met, full stop, per the Plan's forced-decision
+precedence. A threshold miss is itself valid, complete evidence and does **not** fail the CI job;
+only missing, invalid, or incomparable data (e.g. a zero denominator) fails closed.
 
 ## Protocol (frozen, per the merged Plan — not independently re-chosen here)
 
@@ -51,13 +81,19 @@ through the real `kotlinx-coroutines-reactor`/`kotlinx-coroutines-reactive` func
   fixture uses 1-second warmup/measurement iterations (`-w 1s -r 1s`), a deliberate, disclosed
   choice to keep the already-large 6-arm × 2-mode × 2-thread-count × 3-fork matrix's total
   wall-clock bounded, not a substitution for any Plan-specified count.
-- **Metadata:** pinned CPU/JDK/OS/Kotlin/coroutines/Reactor versions captured alongside the raw
-  results by the hosted job (see `../../ISOLATION.md`), not invented after the fact.
+- **Environment evidence:** real CPU model/topology (`lscpu`), OS release (`/etc/os-release`),
+  JDK/Maven versions, and Kotlin/coroutines/Reactor/JMH versions **resolved from the fixture's
+  own `mvn dependency:tree`** (not just echoed from `pom.xml` properties — those are what was
+  *requested*, the resolved tree is what Maven *actually used*), captured alongside the raw
+  results by the hosted job (see `../../ISOLATION.md`). The CPU/OS captured is the hosted CI
+  runner's own, disclosed as such — not claimed to be a dedicated, permanently fixed benchmark
+  host.
 - **Output:** raw JMH JSON (includes `scoreError`/confidence intervals per JMH's own format) plus
-  a derived CSV summary — both per thread-count file.
-- **Materiality thresholds** (not evaluated here — this fixture only produces raw measurements;
-  scoring against the predeclared 10% throughput / 15% allocation thresholds is `N05-DECISION.md`'s
-  job, done only after real hosted results exist, per the owning ruling).
+  a derived CSV summary, both per thread-count file; plus the independent recalculation's own
+  `recalculation.json`/`.csv` (see above) computed only from those two raw JSON files.
+- **Materiality thresholds:** evaluated per-row by `n05-jmh-bridge-overhead-recalculate.py`
+  against the predeclared pairs above, immediately after each real run — not deferred.
+  `N05-DECISION.md` cites these per-row results once they exist; it does not recompute them.
 
 ## Running
 

@@ -36,10 +36,15 @@ public class BridgeOverheadBenchmarks {
         blackhole.consume(PAYLOAD);
     }
 
-    /** Direct-Reactor control for the single-value arms below. */
+    /**
+     * Direct-Reactor control for the single-value arms below, run through the same
+     * {@code runBlocking} wrapper the bridge arms use -- isolates {@code .block()} versus
+     * {@code .awaitSingle()}/{@code .awaitSingleOrNull()} as the only remaining difference (see
+     * {@link BridgeInvocations}'s class doc).
+     */
     @Benchmark
     public String reactorMonoBlock() {
-        return Mono.just(PAYLOAD).block();
+        return BridgeInvocations.viaRunBlockingMonoBlock(Mono.just(PAYLOAD));
     }
 
     @Benchmark
@@ -52,10 +57,15 @@ public class BridgeOverheadBenchmarks {
         return BridgeInvocations.viaAwaitSingleOrNull(Mono.just(PAYLOAD));
     }
 
-    /** Direct-Reactor control for the many-value arm below. */
+    /**
+     * Direct-Reactor control for the many-value arm below, run through the same
+     * {@code runBlocking} wrapper {@code coroutineAsFlow} uses -- isolates
+     * {@code .collectList().block()} versus {@code .asFlow().toList()} as the only remaining
+     * difference.
+     */
     @Benchmark
     public List<String> reactorFluxCollect() {
-        return Flux.fromIterable(PAYLOAD_LIST).collectList().block();
+        return BridgeInvocations.viaRunBlockingFluxCollect(Flux.fromIterable(PAYLOAD_LIST));
     }
 
     @Benchmark

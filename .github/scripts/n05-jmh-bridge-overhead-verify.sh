@@ -1,13 +1,22 @@
 #!/usr/bin/env bash
 # Fail-closed completeness check for the N05 JMH bridge-overhead evidence
 # n05-jmh-bridge-overhead-run.sh produces. Same discipline as every other N0x verify script in
-# this spike: a missing/empty file, a run that silently skipped an arm, or one missing
-# confidence/error-bar or GC-allocation data must all fail this job -- none may read as a pass.
-# JSON parsing (python3's json module) is inherently order-independent, so this script does not
-# repeat the fixed-attribute-order defect n01-n02-real-evidence-verify.sh had.
+# this spike: a missing/empty file, a run that silently skipped an arm, a shape that doesn't
+# match the frozen protocol, or one missing confidence/error-bar or GC-allocation data must all
+# fail this job -- none may read as a pass. JSON parsing (python3's json module) is inherently
+# order-independent, so this script does not repeat the fixed-attribute-order defect
+# n01-n02-real-evidence-verify.sh had.
+#
+# Strengthened per EA-EAP-Appbase's 2026-12-21T23:50:00Z review: exact (not subset) row
+# cardinality, exact threads/warmup/measurement/fork shape match, the real exact
+# "gc.alloc.rate.norm" key (confirmed directly from JMH 1.37's own GCProfiler.java/
+# JSONResultFormat.java source -- it carries no middle-dot or other prefix in the JSON itself,
+# despite that prefix appearing only in JMH's human-readable console report) rather than a
+# substring match, and a required, validated independent recalculation.
 set -euo pipefail
 
 evidence="${1:?usage: n05-jmh-bridge-overhead-verify.sh <evidence-dir>}"
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 build_result="$evidence/jmh/build-result.txt"
 if [[ ! -s "$build_result" ]] || ! grep -qx PASS "$build_result"; then
@@ -39,6 +48,11 @@ EXPECTED_BENCHMARKS = {
     "com.viveworks.appbase.spike.kotlin.n05.BridgeOverheadBenchmarks.coroutineAsFlow",
 }
 EXPECTED_MODES = {"thrpt", "sample"}
+EXPECTED_PAIRS = {(b, m) for b in EXPECTED_BENCHMARKS for m in EXPECTED_MODES}  # exactly 12
+# The exact JSON key JMH's own GCProfiler.java/JSONResultFormat.java write -- no "·" prefix in
+# the JSON itself (that prefix is console-report-only), confirmed directly against JMH 1.37
+# source, not assumed.
+GC_ALLOC_RATE_NORM = "gc.alloc.rate.norm"
 
 missing = []
 
@@ -56,37 +70,60 @@ for threads in (1, 32):
         missing.append(f"jmh/results-threads{threads}.json (no benchmark entries)")
         continue
 
-    seen_benchmarks = set()
+    if len(entries) != 12:
+        missing.append(f"jmh/results-threads{threads}.json: expected exactly 12 entries "
+                        f"(6 benchmarks x 2 modes), found {len(entries)}")
+
     seen_pairs = set()
     for entry in entries:
         benchmark = entry.get("benchmark")
         mode = entry.get("mode")
-        seen_benchmarks.add(benchmark)
-        seen_pairs.add((benchmark, mode))
+        pair = (benchmark, mode)
+        if pair in seen_pairs:
+            missing.append(f"jmh/results-threads{threads}.json: duplicate (benchmark, mode) row {pair}")
+        seen_pairs.add(pair)
+
+        if entry.get("threads") != threads:
+            missing.append(f"jmh/results-threads{threads}.json: {benchmark} ({mode}) has "
+                            f"threads={entry.get('threads')!r}, expected {threads} "
+                            f"(filename/content threads mismatch)")
+        if entry.get("warmupIterations") != 5:
+            missing.append(f"jmh/results-threads{threads}.json: {benchmark} ({mode}) has "
+                            f"warmupIterations={entry.get('warmupIterations')!r}, expected 5")
+        if entry.get("measurementIterations") != 10:
+            missing.append(f"jmh/results-threads{threads}.json: {benchmark} ({mode}) has "
+                            f"measurementIterations={entry.get('measurementIterations')!r}, expected 10")
+        if entry.get("forks") != 3:
+            missing.append(f"jmh/results-threads{threads}.json: {benchmark} ({mode}) has "
+                            f"forks={entry.get('forks')!r}, expected 3")
+        if entry.get("warmupTime") != "1 s":
+            missing.append(f"jmh/results-threads{threads}.json: {benchmark} ({mode}) has "
+                            f"warmupTime={entry.get('warmupTime')!r}, expected '1 s'")
+        if entry.get("measurementTime") != "1 s":
+            missing.append(f"jmh/results-threads{threads}.json: {benchmark} ({mode}) has "
+                            f"measurementTime={entry.get('measurementTime')!r}, expected '1 s'")
 
         primary = entry.get("primaryMetric", {})
         score = primary.get("score")
         score_error = primary.get("scoreError")
-        if score is None:
-            missing.append(f"jmh/results-threads{threads}.json: {benchmark} ({mode}) has no primaryMetric.score")
-        if score_error is None:
-            missing.append(f"jmh/results-threads{threads}.json: {benchmark} ({mode}) has no primaryMetric.scoreError (confidence/error bar)")
+        if not isinstance(score, (int, float)):
+            missing.append(f"jmh/results-threads{threads}.json: {benchmark} ({mode}) has no "
+                            f"numeric primaryMetric.score ({score!r})")
+        if not isinstance(score_error, (int, float)):
+            missing.append(f"jmh/results-threads{threads}.json: {benchmark} ({mode}) has no "
+                            f"numeric primaryMetric.scoreError (confidence/error bar) ({score_error!r})")
 
         secondary = entry.get("secondaryMetrics", {})
-        if not any("gc.alloc" in key for key in secondary):
-            missing.append(f"jmh/results-threads{threads}.json: {benchmark} ({mode}) has no gc.alloc.* secondary metric (GC allocation profiling missing)")
+        alloc_metric = secondary.get(GC_ALLOC_RATE_NORM)
+        if not isinstance(alloc_metric, dict) or not isinstance(alloc_metric.get("score"), (int, float)):
+            missing.append(f"jmh/results-threads{threads}.json: {benchmark} ({mode}) has no exact "
+                            f"'{GC_ALLOC_RATE_NORM}' secondary metric with a numeric score "
+                            f"(GC allocation profiling missing or misnamed)")
 
-    missing_benchmarks = EXPECTED_BENCHMARKS - seen_benchmarks
-    if missing_benchmarks:
-        missing.append(f"jmh/results-threads{threads}.json: missing benchmark(s) {sorted(missing_benchmarks)}")
-
-    seen_modes = {mode for (_, mode) in seen_pairs}
-    missing_modes = EXPECTED_MODES - seen_modes
-    if missing_modes:
-        missing.append(f"jmh/results-threads{threads}.json: missing mode(s) {sorted(missing_modes)}")
-
-    expected_pairs = {(b, m) for b in EXPECTED_BENCHMARKS for m in EXPECTED_MODES}
-    missing_pairs = expected_pairs - seen_pairs
+    extra_pairs = seen_pairs - EXPECTED_PAIRS
+    if extra_pairs:
+        missing.append(f"jmh/results-threads{threads}.json: unexpected (benchmark, mode) row(s) {sorted(extra_pairs)}")
+    missing_pairs = EXPECTED_PAIRS - seen_pairs
     if missing_pairs:
         missing.append(f"jmh/results-threads{threads}.json: missing (benchmark, mode) pair(s) {sorted(missing_pairs)}")
 
@@ -96,12 +133,45 @@ if missing:
         print(f"  - {item}", file=sys.stderr)
     sys.exit(1)
 
-print("N05 JMH bridge-overhead evidence complete: both thread-count runs, all 6 benchmarks, both modes, scoreError and gc.alloc.* present for every entry.")
+print("N05 JMH bridge-overhead evidence complete: both thread-count runs, exactly 12 unique "
+      "(benchmark, mode) rows each, threads/warmup/measurement/forks match the frozen protocol, "
+      "scoreError and the exact gc.alloc.rate.norm metric present for every entry.")
 PY
 
-# --- Derive a CSV summary from the real JSON (no re-run) -- the Plan's "raw JSON/CSV" is one
-# real measurement expressed in two formats, not two separate runs. ---
+# --- Independent recalculation: required and validated, not optional. A nonzero exit here means
+# missing/invalid/incomparable data (including a scoreUnit mismatch within a predeclared pair,
+# which the recalculation script itself checks) -- that fails this job closed. A threshold MISS
+# is not a nonzero exit; it is valid, complete evidence recorded inside recalculation.json/.csv. ---
+recalc_status=0
 if [[ "$json_check_status" -eq 0 ]]; then
+  python3 "$script_dir/n05-jmh-bridge-overhead-recalculate.py" "$evidence/jmh" || recalc_status=$?
+  if [[ "$recalc_status" -ne 0 ]]; then
+    echo "FATAL: N05 independent recalculation found missing/invalid/incomparable data (see above)" >&2
+  else
+    recalc_json="$evidence/jmh/recalculation.json"
+    recalc_csv="$evidence/jmh/recalculation.csv"
+    if [[ ! -s "$recalc_json" ]] || [[ ! -s "$recalc_csv" ]]; then
+      echo "FATAL: N05 recalculation reported success but recalculation.json/.csv missing or empty" >&2
+      recalc_status=1
+    elif ! python3 -c "
+import json, sys
+d = json.load(open('$recalc_json'))
+rows = d.get('rows', [])
+threshold_rows = [r for r in rows if 'pass' in r]
+assert len(rows) == 18, f'expected 18 recalculation rows, found {len(rows)}'
+assert len(threshold_rows) == 12, f'expected 12 threshold rows (throughput+allocation x 3 pairs x 2 threads), found {len(threshold_rows)}'
+assert d.get('errors') == [], f'recalculation.json records non-empty errors despite exit 0: {d.get(\"errors\")}'
+" 2>/tmp/n05-recalc-validate-err; then
+      cat /tmp/n05-recalc-validate-err >&2
+      echo "FATAL: N05 recalculation.json failed shape validation" >&2
+      recalc_status=1
+    fi
+  fi
+fi
+
+# --- Derive a CSV summary from the real raw JSON (no re-run) -- the Plan's "raw JSON/CSV" is one
+# real measurement expressed in two formats, not two separate runs. ---
+if [[ "$json_check_status" -eq 0 ]] && [[ "$recalc_status" -eq 0 ]]; then
   python3 - "$evidence/jmh" <<'PY'
 import csv
 import json
@@ -109,6 +179,7 @@ import sys
 from pathlib import Path
 
 evidence_dir = Path(sys.argv[1])
+GC_ALLOC_RATE_NORM = "gc.alloc.rate.norm"
 rows = []
 for threads in (1, 32):
     results_file = evidence_dir / f"results-threads{threads}.json"
@@ -116,7 +187,7 @@ for threads in (1, 32):
     for entry in entries:
         primary = entry.get("primaryMetric", {})
         secondary = entry.get("secondaryMetrics", {})
-        alloc_key = next((k for k in secondary if "gc.alloc.rate.norm" in k), None)
+        alloc_metric = secondary.get(GC_ALLOC_RATE_NORM, {})
         rows.append({
             "threads": threads,
             "benchmark": entry.get("benchmark"),
@@ -124,7 +195,7 @@ for threads in (1, 32):
             "score": primary.get("score"),
             "scoreError": primary.get("scoreError"),
             "scoreUnit": primary.get("scoreUnit"),
-            "gcAllocRateNorm": secondary.get(alloc_key, {}).get("score") if alloc_key else None,
+            "gcAllocRateNorm": alloc_metric.get("score"),
         })
 
 out_csv = evidence_dir / "results-summary.csv"
@@ -136,4 +207,7 @@ print(f"N05 CSV summary written: {out_csv} ({len(rows)} rows)")
 PY
 fi
 
-exit "$json_check_status"
+if [[ "$json_check_status" -ne 0 ]]; then
+  exit "$json_check_status"
+fi
+exit "$recalc_status"

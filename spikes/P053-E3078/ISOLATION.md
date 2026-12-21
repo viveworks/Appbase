@@ -571,3 +571,72 @@ resolution rule alone. Preserved, as instructed: dependency resolution, compilat
 identity, and ABI/cross-row `jdeps` linkage evidence are all real and passed; behavioral
 opposite-runtime substitution genuinely did not run and still does not, and the corrected text
 says so explicitly rather than implying it was covered.
+
+## 11. N05 pre-results review fixes (2026-12-21T23:50:00Z)
+
+EA-EAP-Appbase reviewed exact commit `5640de0` (section 9/10 above) before any push and withheld
+it with five load-bearing fixes, all applied in the successor commit this section documents:
+
+1. **Control/bridge arm equivalence.** `reactorMonoBlock` and `reactorFluxCollect` previously
+   called `.block()` directly, with no `runBlocking` wrapper, while every bridge arm already ran
+   inside one. That asymmetry attributed the whole coroutine-builder/event-loop cost to the
+   bridge arms, not the Plan's *incremental* bridge overhead. Fixed by adding two new
+   `BridgeInvocations.kt` statics (`viaRunBlockingMonoBlock`, `viaRunBlockingFluxCollect`), each
+   wrapping the same direct-Reactor call in an identical `runBlocking { ... }`, and routing both
+   control benchmark methods through them. The only remaining difference per pair is now exactly
+   one call: `.block()` vs. `.awaitSingle()`/`.awaitSingleOrNull()`, and `.collectList().block()`
+   vs. `.asFlow().toList()`.
+2. **Independent recalculation, committed before any real run.** New
+   `.github/scripts/n05-jmh-bridge-overhead-recalculate.py`, consuming only the two raw JMH JSON
+   files. Predeclares exactly 3 pairs (`reactorMonoBlock` vs. `coroutineAwaitSingle`/
+   `coroutineAwaitSingleOrNull`; `reactorFluxCollect` vs. `coroutineAsFlow`), evaluated separately
+   per thread count (6 rows), producing throughput-regression and allocation-increase percentages
+   gated at 10%/15% plus a descriptive (non-gated) sample-time delta -- 18 rows total, 12 of them
+   threshold rows. A threshold **miss** is valid, complete evidence and exits 0; only missing,
+   invalid, or incomparable data (a missing benchmark/mode row, a non-numeric score, a scoreUnit
+   mismatch within a pair, or a zero denominator -- each handled explicitly, never divided through
+   silently) exits 1. Functionally tested against a synthetic complete case (18 rows, exits 0,
+   writes `recalculation.json`/`.csv`) and a synthetic incomplete case (missing thrpt rows, a
+   missing `gc.alloc.rate.norm` key, a scoreUnit mismatch -- all three categories correctly named,
+   exits 1) before being wired into the verify script.
+3. **Strengthened fail-closed verification.** `n05-jmh-bridge-overhead-verify.sh` now requires,
+   per results file: exactly 12 unique `(benchmark, mode)` rows (no duplicates, no extras --
+   previously only a subset/missing check); each entry's JMH `threads` field equals the filename's
+   1/32 value; `warmupIterations=5`, `measurementIterations=10`, `forks=3`,
+   `warmupTime`/`measurementTime` both exactly `"1 s"` (confirmed directly from JMH 1.37's own
+   `TimeValue.toString()` source -- `time + " " + tuToString(timeUnit)`, `"s"` for `SECONDS` --
+   not assumed); the exact `gc.alloc.rate.norm` key (see point 5 below) with a numeric score, not
+   a substring match; and a required, validated recalculation step (nonzero exit fails the job
+   closed; a successful recalculation's own shape -- 18 rows, 12 threshold rows, an empty `errors`
+   list -- is independently re-checked, not merely trusted on exit code alone). Functionally
+   re-tested against the original synthetic good/bad cases plus a new synthetic case specifically
+   exercising every new check (a `threads` mismatch, a `forks` mismatch, a `warmupIterations`
+   mismatch, a duplicate `(benchmark, mode)` row, a dropped row, and an unexpected 13th row) --
+   every one of the seven distinct new failure modes was correctly named in the output.
+4. **Real environment evidence.** `n05-jmh-bridge-overhead-run.sh` now captures `lscpu` (CPU
+   model/topology) and `/etc/os-release` (OS release) with explicit `WARNING:` fallback text if
+   either is unavailable on a given runner, alongside the existing JDK/Maven version capture
+   (`nproc`/`uname -a` alone, the prior state, was not the Plan's CPU/OS metadata). Also runs the
+   fixture's own real `mvn dependency:tree` and greps the actually-resolved
+   `kotlin-stdlib`/`kotlinx-coroutines-core`/`reactor-core`/`jmh-core` lines into `metadata.txt` --
+   what Maven actually resolved, not just what `pom.xml` requested, the same discipline section 10
+   above used for the N03 README's dependency claim. The captured CPU/OS is labeled explicitly as
+   hosted-runner evidence, not a dedicated or permanently "pinned" benchmark host. The new
+   `dependency:tree` step is guarded (`|| dep_tree_status=$?`) so a transient resolution failure
+   (the same genre N03 hit) writes `FAIL` to `build-result.txt` and preserves the partial
+   `metadata.txt`/`dependency-tree.txt` rather than aborting silently under `set -e` -- verified
+   with a simulated failing `mvn dependency:tree`: partial evidence preserved, `FAIL` written,
+   exit code propagated.
+5. **`maven-compiler-plugin` pinned explicitly.** Added `<maven-compiler-plugin.version>3.16.0
+   </maven-compiler-plugin.version>` (the real latest *stable* release on Maven Central --
+   `4.0.0-beta-5` is newer but a beta, deliberately not pinned here, fetched directly from
+   `repo1.maven.org`'s `maven-metadata.xml`) and an explicit `<version>` element on the plugin
+   declaration, so Java 25 compilation no longer depends on Maven's own default lifecycle-bound
+   plugin version. Re-validated: `xmllint --noout` still passes on `pom.xml` after this and the
+   earlier `--`-in-comment fix.
+
+All five fixes were functionally tested end to end using stubbed `mvn`/`java` executables standing
+in for the real toolchain (no real build or benchmark run was executed locally, per the standing
+no-local-build rule) -- this exercises the shell scripts' own control flow (exit-code propagation,
+evidence preservation, verify/recalculate wiring), not real JMH measurements, which only exist
+after a real hosted run. `N05-DECISION.md` remains unrevised by this commit, same as section 9.

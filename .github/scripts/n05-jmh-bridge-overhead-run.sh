@@ -29,20 +29,44 @@ MVN="$maven_home/bin/mvn"
 "$MVN" -version | tee "$out/maven-version.txt"
 grep -q '^Apache Maven 3\.9\.11' "$out/maven-version.txt" || { echo "FATAL: provisioned mvn is not 3.9.11" >&2; exit 1; }
 
-# --- Pinned metadata, captured once, alongside the raw results -- not invented after the fact. ---
+# --- Real environment evidence, captured once, alongside the raw results -- not invented after
+# the fact and not echoed from pom.xml properties alone. Per EA-EAP-Appbase's
+# 2026-12-21T23:50:00Z review: nproc + uname -a alone is not the Plan's CPU/OS metadata, and an
+# ephemeral hosted runner's CPU must not be called "pinned" -- it is disclosed below as captured
+# runner metadata, not a dedicated, permanently fixed benchmark host. ---
 mkdir -p "$out/jmh"
 {
-  echo "=== N05 pinned metadata ==="
-  echo "kotlin.version=2.5.0 (PROTOCOL.md section 6 frozen Current row)"
-  echo "coroutines.version=1.11.0"
-  echo "reactor.version=3.6.8"
-  echo "jmh.version=1.37"
-  echo "jdk:"
+  echo "=== N05 captured environment evidence (hosted CI runner, not a dedicated benchmark host) ==="
+  echo "--- jdk ---"
   "$JAVA_HOME/bin/java" -version 2>&1
-  echo "os:"
+  echo "--- maven ---"
+  "$MVN" -version
+  echo "--- os-release ---"
+  cat /etc/os-release 2>/dev/null || echo "WARNING: /etc/os-release not present on this runner"
+  echo "--- uname -a ---"
   uname -a
-  echo "logical_cpus: $(nproc)"
+  echo "--- lscpu (CPU model/topology) ---"
+  lscpu 2>/dev/null || echo "WARNING: lscpu not available on this runner"
+  echo "--- logical_cpus (nproc) ---"
+  nproc
 } | tee "$out/jmh/metadata.txt"
+
+# --- Resolved Kotlin/coroutines/Reactor/JMH versions, from the fixture's own real
+# `mvn dependency:tree` -- what Maven actually resolved, not just what pom.xml requested (the
+# same "verify, don't assume" discipline the N03 README correction used). ---
+dependency_tree="$out/jmh/dependency-tree.txt"
+dep_tree_status=0
+"$MVN" -B -ntp -f "$fixture/pom.xml" dependency:tree | tee "$dependency_tree" || dep_tree_status=$?
+if [[ "$dep_tree_status" -ne 0 ]]; then
+  echo "FAIL" | tee "$out/jmh/build-result.txt"
+  echo "n05-jmh-bridge-overhead-run.sh: dependency:tree failed (exit $dep_tree_status) -- partial metadata.txt/dependency-tree.txt preserved above, same transient-dependency-resolution genre N03 hit" >&2
+  exit "$dep_tree_status"
+fi
+{
+  echo "=== N05 resolved dependency versions (grepped from the real dependency:tree above) ==="
+  grep -E 'org\.jetbrains\.kotlin:kotlin-stdlib|org\.jetbrains\.kotlinx:kotlinx-coroutines-core|io\.projectreactor:reactor-core|org\.openjdk\.jmh:jmh-core' "$dependency_tree" || \
+    echo "WARNING: one or more expected dependencies not found in dependency:tree output"
+} | tee -a "$out/jmh/metadata.txt"
 
 # --- Build the shaded, executable benchmark jar. ---
 jmh_build_status=0
