@@ -22,9 +22,10 @@ investigation produces is a separately owner-accepted follow-on (Plan §"Decisio
 - `fixtures/n02-coroutine-probes/` — N02's real `kotlinx-coroutines-reactor` bridge probes
   (`awaitSingle`/`awaitSingleOrNull`/`asFlow`), pinned to `PROTOCOL.md` §6's frozen Current row.
   See its own `README.md` for exactly what's covered so far versus genuinely pending.
-- `fixtures/n03-compat-matrix/` — N03's Maven min/current consumers, one byte-identical source
-  pinned to both frozen toolchain rows. Structural scaffold only — see its own `README.md` for
-  what still needs real execution (dependency resolution, ABI dumps).
+- `fixtures/n03-compat-matrix/` — N03's Maven + Gradle min/current consumers (4 fixtures), one
+  byte-identical source pinned to both frozen toolchain rows and both build tools. Structural
+  scaffold only — see its own `README.md` for what still needs real execution (dependency
+  resolution, ABI dumps).
 
 ## Prerequisites (both fixtures)
 
