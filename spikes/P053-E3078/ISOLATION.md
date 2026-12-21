@@ -273,3 +273,25 @@ Fixed by adding an explicit `java { sourceCompatibility = JavaVersion.VERSION_21
 targetCompatibility = JavaVersion.VERSION_21 }` block, matching `compileJava`'s target to
 `compileKotlin`'s and to the Maven sibling's own identical `jvmTarget 21`/`JDK 25` intent — JDK
 25 stays the toolchain for both tasks, only the inconsistent target is corrected.
+
+**Second real hosted run (run `50880759186`, head `b7eb974`) fixed the Gradle jvmTarget mismatch
+above but found a second real, disclosed defect, this time in N02:** both N01 paths now
+genuinely passed (`maven-baseline` real `BUILD SUCCESS`, `gradle-kotlin-dsl` real `BUILD
+SUCCESSFUL`), but N02's `test-compile` failed with `Unresolved reference 'asFlow'` in both
+`ColdHotSubscriptionProbes.kt` and `CoroutineBridgeProbes.kt` (plus cascading `Unresolved
+reference 'it'` errors downstream of that same failed call) — never caught before because this
+fixture had never actually been compiled.
+
+Verified the real cause directly rather than guessing: downloaded the actual published
+`kotlinx-coroutines-reactor-1.11.0.jar` and `kotlinx-coroutines-reactive-1.11.0.jar` from Maven
+Central and read their real class files with `javap -p`. `kotlinx.coroutines.reactor` in 1.11.0
+only declares `Flow.asFlux()` (the Flow-to-Flux direction); the Flux-to-Flow direction,
+`Publisher<T>.asFlow()`, is declared in `kotlinx.coroutines.reactive.ReactiveFlowKt`, not in the
+`reactor` package the two probe files actually imported it from. Confirmed
+`kotlinx-coroutines-reactive` is a real `compile`-scope transitive dependency of
+`kotlinx-coroutines-reactor` (read directly from its published POM), so this was never a missing
+dependency — only the two files' import statements named the wrong package.
+
+Fixed with the minimal one-line-per-file correction: `import kotlinx.coroutines.reactor.asFlow`
+→ `import kotlinx.coroutines.reactive.asFlow` in both files. No other line touched; `awaitSingle`/
+`awaitSingleOrNull` (genuinely declared in `kotlinx.coroutines.reactor`) were never affected.

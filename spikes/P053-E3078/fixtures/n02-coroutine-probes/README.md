@@ -8,7 +8,11 @@ facts this probe set is designed around).
 ## What this is, and what it is not yet
 
 Real, non-published probes using only `kotlinx-coroutines-reactor`'s own `awaitSingle`,
-`awaitSingleOrNull`, and `asFlow` (Plan's N02 deliverable: "no hand-rolled bridge") against
+`awaitSingleOrNull`, and `kotlinx-coroutines-reactive`'s `asFlow` (the module
+`kotlinx-coroutines-reactor` itself transitively depends on for its `Publisher`-level Flow
+conversion — corrected 2026-12-21, see `../../ISOLATION.md`; `kotlinx.coroutines.reactor` itself
+only provides the opposite direction, `Flow.asFlux()`) (Plan's N02 deliverable: "no hand-rolled
+bridge") against
 **synthetic/controlled sources** (`Mono.just/empty/error`, `reactor.test.publisher.TestPublisher`)
 — per the Plan's "controlled publishers around those public calls... without replacing the real
 APIs" license, these exercise the bridge's own semantics in isolation, not a live DB/Redis/
