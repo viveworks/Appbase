@@ -390,3 +390,37 @@ Fixed by extracting `tests=`, `failures=`, `errors=` independently from each fil
 directly against the real downloaded evidence from run `50892012458`: now correctly reports
 `tests=18 failures=0 errors=0` and exits 0; a synthetic single-failure copy of the same evidence
 is still correctly caught and reported, not silently passed.
+
+## 7. N04 coroutine showcase (`examples/tasks-quickstart-reactor-netty`) — bounded isolation scan
+
+N04 (EA-EAP-Appbase ruling, 2026-12-21T21:14:00Z, option (a): Maven-only, no parallel Gradle
+build) adds a `kotlinx-coroutines-reactor` showcase to the one existing `examples/` scenario with
+any Reactor surface to bridge (`tasks-quickstart-jetty-jersey` has none — see the chosen-example
+report in the lane outbox). This module is not part of `spikes/P053-E3078` and is outside
+`MANIFEST-BASELINE.md`'s scope (that guard is explicitly N01–N03 only, frozen at the branch
+point before any N01 fixture existed) — it is a real, pre-existing example module, not a spike
+fixture, so this section records its own bounded scan instead of reusing that guard.
+
+**Scan (`git status --short` / `git diff --stat` against the prior commit):** exactly one
+existing file touched — `examples/tasks-quickstart-reactor-netty/pom.xml`, insertions only (79
+lines added, 0 removed: Kotlin properties, three test-scoped Kotlin/coroutines dependencies, the
+`build-helper-maven-plugin`/`kotlin-maven-plugin` additions) — plus two new files,
+`CoroutineShowcaseTest.kt` and this module's own new `README.md`. No change to `Task.java`,
+`TasksEndpoint.java`, `TasksQuickstartSmokeTest.java`, `persistence.xml`, the module's
+`groupId`/`artifactId`/`version`/`packaging`, or any file outside this one directory. No new
+Maven module registered anywhere (this example was never, and is still not, part of the root
+reactor or any `<module>` list). No production Kotlin source: the new dependencies and the
+Kotlin compiler plugin execution are both `test`-scope/`process-test-sources`-only (see the
+pom's own comments). No Gradle file added, per the N04 scope ruling.
+
+**Real version evidence, not a new unverified pairing:** `kotlinx-coroutines-reactor 1.11.0` /
+Kotlin `2.5.0` is `PROTOCOL.md` §6's frozen Current row, already real-hosted-green via N02.
+`reactor-core 3.6.8` — the exact version that row pairs it against — is confirmed already present
+transitively through this module's own existing `appbase-bootstrap-reactor-netty:1.0.0`
+dependency (traced directly through its published POM parent chain to `appbase:1.0.0`'s
+`reactor.version` property, fetched directly from Maven Central, 2026-12-21): this is not a new,
+unverified toolchain combination, it is the same pairing N02/N03 already proved compiles and
+runs for real, now applied to a real example instead of a probe fixture.
+
+**"Example, not a supported adapter API":** stated explicitly in `CoroutineShowcaseTest.kt`'s own
+class-level comment and in this module's new `README.md`, per the AC4 wording.
