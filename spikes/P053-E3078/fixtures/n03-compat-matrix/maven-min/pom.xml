@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  P053-E3078 N03 compatibility-matrix fixture -- Maven, Minimum row. Standalone: not a module of
+  the root Appbase reactor (see ../../../ISOLATION.md section 5 -- registered in excluded_trees).
+  Pins PROTOCOL.md section 6's frozen Minimum row EXACTLY, with no independent re-selection here:
+  Kotlin 2.4.0, kotlinx-coroutines-reactor 1.11.0, reactor-core 3.6.8, JDK 25, Maven 3.9.11
+  (the real toolchain running this build; the pinned property below is only a reference label).
+
+  Structural scaffold only -- see README.md for what this proves (source compiles against the
+  real Java 25 Appbase artifact at this frozen Kotlin row) versus what it does NOT yet produce
+  (dependency-resolution/lock output, ABI dumps, binary-compatibility checks), all of which need
+  a real execution this no-local-builds host doesn't perform.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.viveworks.appbase.spike</groupId>
+    <artifactId>p053-e3078-n03-maven-min</artifactId>
+    <version>0.0.0-spike</version>
+    <packaging>jar</packaging>
+
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- PROTOCOL.md section 6 frozen Minimum row -- not independently re-chosen here. -->
+        <kotlin.version>2.4.0</kotlin.version>
+        <kotlin.jvm.target>25</kotlin.jvm.target>
+        <coroutines.version>1.11.0</coroutines.version>
+        <reactor.version>3.6.8</reactor.version>
+        <jdk.version>25</jdk.version>
+        <!-- Must match the real Appbase reactor's current SNAPSHOT version exactly. -->
+        <appbase.version>2.0.0-SNAPSHOT</appbase.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.jetbrains.kotlin</groupId>
+            <artifactId>kotlin-stdlib</artifactId>
+            <version>${kotlin.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.jetbrains.kotlinx</groupId>
+            <artifactId>kotlinx-coroutines-reactor</artifactId>
+            <version>${coroutines.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.projectreactor</groupId>
+            <artifactId>reactor-core</artifactId>
+            <version>${reactor.version}</version>
+        </dependency>
+
+        <!-- The 4 named real Appbase API groups, PROTOCOL.md section 2. -->
+        <dependency>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-client-r2dbc</artifactId>
+            <version>${appbase.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-client-redis</artifactId>
+            <version>${appbase.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-client-zookeeper</artifactId>
+            <version>${appbase.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-bootstrap-reactor-netty</artifactId>
+            <version>${appbase.version}</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <sourceDirectory>src/main/kotlin</sourceDirectory>
+        <plugins>
+            <plugin>
+                <groupId>org.jetbrains.kotlin</groupId>
+                <artifactId>kotlin-maven-plugin</artifactId>
+                <version>${kotlin.version}</version>
+                <configuration>
+                    <jvmTarget>${kotlin.jvm.target}</jvmTarget>
+                    <args>
+                        <arg>-Xjsr305=strict</arg>
+                    </args>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>compile</id>
+                        <phase>compile</phase>
+                        <goals><goal>compile</goal></goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>
