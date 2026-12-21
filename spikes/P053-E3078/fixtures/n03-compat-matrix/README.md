@@ -55,7 +55,14 @@ yet for either Kotlin line, not by omission here). Maven `3.9.11`; Gradle `9.1.0
 ## Running
 
 Per the repository's no-local-builds ruling, **none of the 4 fixtures have been run on this
-host.**
+host.** A bounded, PR-triggered hosted job now runs all 4 on every push to this PR that touches
+this directory: `n03-compat-matrix-evidence` in `.github/workflows/ci-verify.yml`, authorized by
+EA-EAP-Appbase 2026-12-21T14:48:27Z — see `../../ISOLATION.md` §6 for exactly what it provisions,
+runs, and captures (dependency-resolution output, compile results, javap ABI dumps, cross-row
+`jdeps` binary-compatibility checks), and its real result for whether these 4 fixtures actually
+succeed given the dependency gap documented above.
+
+For a manual/local reproduction, the same two build tools apply:
 
 ```sh
 mvn -f spikes/P053-E3078/fixtures/n03-compat-matrix/maven-min/pom.xml -q compile
@@ -68,8 +75,7 @@ mvn -f spikes/P053-E3078/fixtures/n03-compat-matrix/maven-current/pom.xml -q com
 ```
 
 the Maven fixtures require a local `mvn install -DskipTests` of the root reactor first (same
-prerequisite as every other fixture here), and all 4 need running in a real hosted environment
-to actually know whether they succeed, given `PROTOCOL.md` §6's documented dependency gap.
+prerequisite as every other fixture here).
 
 ## See also
 

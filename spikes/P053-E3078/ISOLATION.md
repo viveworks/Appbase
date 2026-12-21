@@ -129,3 +129,45 @@ contributor CI`) terminated green across every job, including `maven-compile`, `
 and `config-wizard-console` (the earlier unrelated Maven Central rate-limit flake also passed
 this time) — confirming both corrections above actually resolved the real gate, not just the
 locally-replayed logic.
+
+## 6. N03 hosted compatibility-matrix job (authorized by EA-EAP-Appbase, 2026-12-21T14:48:27Z)
+
+Added `n03-compat-matrix-evidence` to `.github/workflows/ci-verify.yml` (existing public PR
+surface, not a new `workflow_dispatch` — per the authorization, to avoid the EAP
+dispatch-source/workflow-definition failure mode). Gated on this PR's own diff touching
+`spikes/P053-E3078/fixtures/n03-compat-matrix/**`, so an unrelated PR only pays for the
+scope-gate's checkout + diff, not the real execution — this and `summary`'s own `needs` list are
+the only changes to a job another PR's run actually executes.
+
+The job provisions Maven `3.9.11` and Gradle `9.1.0` by direct checksum-verified download
+(`sha512sum`/`sha256sum -c` against values fetched directly from `archive.apache.org` and
+`services.gradle.org`, not copied from memory or a third-party action) rather than trusting
+whichever version the `ubuntu-24.04` runner image happens to bundle — this repository's existing
+pinned-action policy was followed, not worked around: `actions/checkout`, `actions/setup-java`,
+and the one new action this job introduces, `actions/upload-artifact` (same `actions/*` trust
+boundary as every other pinned action already in this workflow, pinned to its real release
+commit `cf430e0` / `v7.0.2`, fetched directly from the GitHub API, not guessed), are all pinned
+by commit SHA, never a floating tag. No new third-party (non-`actions/*`) action was needed, so
+the authorization's escape-hatch for that case did not apply.
+
+`.github/scripts/n03-compat-matrix-run.sh` installs the 4 named prerequisite Appbase artifacts
+locally (`mvn ... install`, never published/deployed), confirms `CompatConsumer.kt` is still
+byte-identical across all 4 fixtures (re-verified in CI, not just trusted from this file's
+earlier host-side `md5sum`), then for each of the 4 fixtures captures: the real resolved
+dependency graph (`mvn dependency:tree` / `gradle dependencies`), the real compile result, and a
+`javap -p -s` ABI dump of the compiled `CompatConsumer.class`. It diffs the Minimum-vs-Current
+ABI dump per build tool (a real difference would be a finding, not a script failure) and runs
+`jdeps` — the JDK's own bundled dependency/compatibility analyzer, not a new tool — cross-row: the
+Minimum-row-compiled class against the Current row's resolved runtime jars, and vice versa, to
+empirically test the forward-binary-compatibility assumption `PROTOCOL.md` §6 flagged as
+unverified. `.github/scripts/n03-compat-matrix-verify.sh` then fails the job closed if any of the
+4 rows' expected evidence files are missing, empty, or didn't record a real `PASS`, so an
+absent/skipped row can never read as a pass. Raw evidence uploads as a CI artifact named with the
+exact tested head SHA.
+
+**Disclosed scope limit, not fabricated as covered:** this job verifies dependency resolution,
+compilation, source-recompile identity, and ABI/binary-linkage evidence — it does not execute the
+coroutine bridge behaviorally (no stub implementations of the 3 real accessor
+interfaces/classes exist here). Behavioral execution of the bridge is N02's already-completed
+scope, not N03's; `jdeps`'s symbol-resolution check is the empirical "run" evidence N03 itself
+needs, not a substitute for N02's probes.

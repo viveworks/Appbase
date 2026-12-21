@@ -1066,8 +1066,66 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # Appbase#3078 (P09-E01 Kotlin Integration Investigation) N03 deliverable: Maven/Gradle
+  # min+current dependency-resolution, compile, source-recompile-identity and ABI evidence for
+  # the frozen toolchain rows in spikes/P053-E3078/PROTOCOL.md §6 (checksum FREEZE.md). Authorized
+  # by EA-EAP-Appbase 2026-12-21T14:48:27Z, scoped to spikes/P053-E3078/fixtures/n03-compat-matrix/**
+  # and the 4 named Appbase artifacts those fixtures consume — installs them locally, never
+  # publishes, creates no production Kotlin module, does not touch N04/N05. Gated on this exact
+  # PR's own diff so unrelated PRs pay only for the scope-gate step, not the real execution.
+  n03-compat-matrix-evidence:
+    needs: changed-modules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out the exact head (§5.2)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ env.VERIFY_REF }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify checked-out SHA
+        env:
+          EXPECTED_SHA: ${{ needs.changed-modules.outputs.head_sha }}
+        run: .github/scripts/verify-head.sh
+      - name: Scope gate — only run for Appbase#3078 N03 fixture changes
+        id: scope
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.event_name }}" != pull_request ]]; then
+            echo relevant=true >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          base="${{ github.event.pull_request.base.sha }}"
+          if git diff --name-only "$base...$VERIFY_REF" -- spikes/P053-E3078/fixtures/n03-compat-matrix | grep -q .; then
+            echo relevant=true >> "$GITHUB_OUTPUT"
+          else
+            echo relevant=false >> "$GITHUB_OUTPUT"
+          fi
+      - name: Set up Temurin JDK 25 (N03 frozen row)
+        if: steps.scope.outputs.relevant == 'true'
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Run the 4 fixtures and capture dependency/compile/ABI evidence
+        if: steps.scope.outputs.relevant == 'true'
+        run: bash .github/scripts/n03-compat-matrix-run.sh "$RUNNER_TEMP/n03-evidence"
+      - name: Fail closed if any expected row or artifact is missing or empty
+        if: steps.scope.outputs.relevant == 'true'
+        run: bash .github/scripts/n03-compat-matrix-verify.sh "$RUNNER_TEMP/n03-evidence"
+      - name: Upload raw evidence
+        if: steps.scope.outputs.relevant == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: n03-compat-matrix-evidence-${{ needs.changed-modules.outputs.head_sha }}
+          path: ${{ runner.temp }}/n03-evidence
+          if-no-files-found: error
+          retention-days: 30
+
   summary:
-    needs: [changed-modules, maven-compile, api-inventory, maven-unit-tests, offline-shell-suites, config-wizard-console, emulator, stacktest, live-l04-kafka-zookeeper, release-profile-rehearsal, live-l10-config-wizard-playwright]
+    needs: [changed-modules, maven-compile, api-inventory, maven-unit-tests, offline-shell-suites, config-wizard-console, emulator, stacktest, live-l04-kafka-zookeeper, release-profile-rehearsal, live-l10-config-wizard-playwright, n03-compat-matrix-evidence]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -1098,6 +1156,7 @@ jobs:
               'live-l04-kafka-zookeeper': os.environ['RUN_L04'] == 'true',
               'release-profile-rehearsal': os.environ['RUN_RELEASE'] == 'true',
               'live-l10-config-wizard-playwright': os.environ['RUN_L10'] == 'true',
+              'n03-compat-matrix-evidence': True,
           }
           failed = {name: data['result'] for name, data in needs.items()
                     if data['result'] != ('success' if selected[name] else 'skipped')}
