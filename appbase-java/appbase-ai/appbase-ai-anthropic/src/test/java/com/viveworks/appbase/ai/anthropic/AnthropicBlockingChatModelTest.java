@@ -95,7 +95,8 @@ class AnthropicBlockingChatModelTest {
         when(block.text()).thenReturn(Optional.of(text));
         when(text.text()).thenReturn("hello back");
         when(message.stopReason()).thenReturn(Optional.of(StopReason.END_TURN));
-        when(message.usage()).thenReturn(usage());
+        final Usage usage = usage();
+        when(message.usage()).thenReturn(usage);
         return message;
     }
 
@@ -107,7 +108,8 @@ class AnthropicBlockingChatModelTest {
         final RawMessageStreamEvent event = emptyEvent();
         final RawMessageStartEvent start = mock(RawMessageStartEvent.class);
         final Message message = mock(Message.class);
-        when(message.usage()).thenReturn(usage());
+        final Usage usage = usage();
+        when(message.usage()).thenReturn(usage);
         when(start.message()).thenReturn(message);
         when(event.messageStart()).thenReturn(Optional.of(start));
         return event;
@@ -140,7 +142,8 @@ class AnthropicBlockingChatModelTest {
 
     private static RawMessageStreamEvent stopEvent() {
         final RawMessageStreamEvent event = emptyEvent();
-        when(event.messageStop()).thenReturn(Optional.of(mock(RawMessageStopEvent.class)));
+        final RawMessageStopEvent stop = mock(RawMessageStopEvent.class);
+        when(event.messageStop()).thenReturn(Optional.of(stop));
         return event;
     }
 

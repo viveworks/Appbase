@@ -86,7 +86,8 @@ class OpenAiBlockingChatModelTest {
         when(choice.messageOrThrow()).thenReturn(message);
         when(message.content()).thenReturn(Optional.of("hello back"));
         when(choice.finishReasonOrThrow()).thenReturn(ChatCompletion.Choice.FinishReason.STOP);
-        when(completion.usageOrThrow()).thenReturn(usage());
+        final CompletionUsage usage = usage();
+        when(completion.usageOrThrow()).thenReturn(usage);
         return completion;
     }
 
@@ -108,7 +109,8 @@ class OpenAiBlockingChatModelTest {
         when(terminalDelta.content()).thenReturn(Optional.empty());
         when(terminalChoice.finishReason()).thenReturn(
                 Optional.of(ChatCompletionChunk.Choice.FinishReason.STOP));
-        when(terminal.usage()).thenReturn(Optional.of(usage()));
+        final CompletionUsage usage = usage();
+        when(terminal.usage()).thenReturn(Optional.of(usage));
         return List.of(content, terminal);
     }
 
