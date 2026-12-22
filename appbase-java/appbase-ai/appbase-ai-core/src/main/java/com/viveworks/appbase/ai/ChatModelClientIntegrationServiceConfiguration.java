@@ -16,6 +16,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 package com.viveworks.appbase.ai;
 
 import com.viveworks.appbase.client.core.AppbaseClientIntegrationServiceConfiguration;
@@ -30,11 +31,17 @@ import java.time.Duration;
  * @since 2.0.0
  */
 public interface ChatModelClientIntegrationServiceConfiguration
-        extends AppbaseClientIntegrationServiceConfiguration {
+        extends AppbaseClientIntegrationServiceConfiguration
+{
     String getDeploymentName();
+
     String getProvider();
+
     String getModel();
+
     URI getEndpoint();
+
     String getCredentialsReference();
+
     Duration getRequestTimeout();
 }

@@ -16,6 +16,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 package com.viveworks.appbase.ai;
 
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
@@ -39,7 +40,8 @@ import java.util.Set;
 @JsonDeserialize(builder = DefaultChatModelClientServiceConfiguration.Builder.class)
 public final class DefaultChatModelClientServiceConfiguration
         extends AbstractAppbaseClientServiceConfiguration<DefaultChatModelClientServiceConfiguration.Builder>
-        implements ChatModelClientServiceConfiguration {
+        implements ChatModelClientServiceConfiguration
+{
     private final DefaultChatModelClientIntegrationServiceConfiguration defaultConfiguration;
     private final Set<DefaultChatModelClientIntegrationServiceConfiguration> keyedConfigurations;
     private final Map<String, DefaultChatModelClientIntegrationServiceConfiguration> byDeployment;
@@ -100,6 +102,7 @@ public final class DefaultChatModelClientServiceConfiguration
         return defaultConfiguration.equals(that.defaultConfiguration) &&
                 keyedConfigurations.equals(that.keyedConfigurations);
     }
+
     @Override
     public int hashCode() {
         return Objects.hash(super.hashCode(), defaultConfiguration, keyedConfigurations);

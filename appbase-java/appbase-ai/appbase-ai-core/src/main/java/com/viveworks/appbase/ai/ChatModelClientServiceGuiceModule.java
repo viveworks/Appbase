@@ -33,23 +33,19 @@ import java.lang.annotation.Annotation;
 public final class ChatModelClientServiceGuiceModule
         extends AbstractGenericGuiceModule<ChatModelClientIntegrationService>
 {
-    public ChatModelClientServiceGuiceModule()
-    {
+    public ChatModelClientServiceGuiceModule() {
         super(ChatModelClientIntegrationService.class, DefaultChatModelClientIntegrationService.class);
     }
 
-    public ChatModelClientServiceGuiceModule(final Annotation qualifier)
-    {
+    public ChatModelClientServiceGuiceModule(final Annotation qualifier) {
         super(ChatModelClientIntegrationService.class, DefaultChatModelClientIntegrationService.class, qualifier);
     }
 
-    public ChatModelClientServiceGuiceModule(final String qualifier)
-    {
+    public ChatModelClientServiceGuiceModule(final String qualifier) {
         super(ChatModelClientIntegrationService.class, DefaultChatModelClientIntegrationService.class, qualifier);
     }
 
-    public ChatModelClientServiceGuiceModule(final ChatModelClientIntegrationService service)
-    {
+    public ChatModelClientServiceGuiceModule(final ChatModelClientIntegrationService service) {
         super(ChatModelClientIntegrationService.class, service);
     }
 
