@@ -23,7 +23,6 @@ import com.anthropic.core.http.AsyncStreamResponse;
 import com.anthropic.errors.AnthropicIoException;
 import com.anthropic.errors.AnthropicRetryableException;
 import com.anthropic.errors.AnthropicServiceException;
-import com.anthropic.models.messages.ContentBlock;
 import com.anthropic.models.messages.Message;
 import com.anthropic.models.messages.MessageCreateParams;
 import com.anthropic.models.messages.RawMessageStreamEvent;
@@ -32,13 +31,11 @@ import com.anthropic.models.messages.Usage;
 import com.viveworks.appbase.ai.ChatCapability;
 import com.viveworks.appbase.ai.ChatChunk;
 import com.viveworks.appbase.ai.ChatErrorCode;
-import com.viveworks.appbase.ai.ChatMessage;
 import com.viveworks.appbase.ai.ChatModel;
 import com.viveworks.appbase.ai.ChatModelCapabilities;
 import com.viveworks.appbase.ai.ChatProviderException;
 import com.viveworks.appbase.ai.ChatRequest;
 import com.viveworks.appbase.ai.ChatResponse;
-import com.viveworks.appbase.ai.ChatRole;
 import com.viveworks.appbase.ai.ChatValidationException;
 import com.viveworks.appbase.ai.FinishReason;
 import com.viveworks.appbase.ai.RetryDirective;
@@ -176,40 +173,11 @@ public final class AnthropicChatModel implements ChatModel {
     }
 
     private MessageCreateParams toParams(final ChatRequest request) {
-        final MessageCreateParams.Builder builder = MessageCreateParams.builder()
-                .model(capabilities.model())
-                .maxTokens(maxOutputTokens);
-        final StringBuilder system = new StringBuilder();
-        for (ChatMessage message : request.messages()) {
-            if (message.role() == ChatRole.SYSTEM) {
-                if (!system.isEmpty()) {
-                    system.append("\n\n");
-                }
-                system.append(message.content());
-            } else if (message.role() == ChatRole.USER) {
-                builder.addUserMessage(message.content());
-            } else {
-                builder.addAssistantMessage(message.content());
-            }
-        }
-        if (!system.isEmpty()) {
-            builder.system(system.toString());
-        }
-        return builder.build();
+        return AnthropicWireMapper.toParams(request, capabilities.model(), maxOutputTokens);
     }
 
     private ChatResponse toResponse(final ChatRequest request, final Message message) {
-        final StringBuilder content = new StringBuilder();
-        for (ContentBlock block : message.content()) {
-            block.text().ifPresent(text -> content.append(text.text()));
-        }
-        if (content.isEmpty()) {
-            throw invalidResponse();
-        }
-        final StopReason stop = message.stopReason().orElseThrow(this::invalidResponse);
-        return new ChatResponse(request.requestId(),
-                new ChatMessage(ChatRole.ASSISTANT, content.toString(), Map.of()),
-                finishReason(stop.value()), tokenUsage(message.usage()), Map.of());
+        return AnthropicWireMapper.toResponse(request, message);
     }
 
     private void translateEvent(final ChatRequest request, final RawMessageStreamEvent event,
@@ -243,26 +211,15 @@ public final class AnthropicChatModel implements ChatModel {
     }
 
     private TokenUsage tokenUsage(final Usage usage) {
-        return new TokenUsage(totalInputTokens(usage), usage.outputTokens());
+        return AnthropicWireMapper.tokenUsage(usage);
     }
 
     private long totalInputTokens(final Usage usage) {
-        try {
-            return Math.addExact(usage.inputTokens(),
-                    Math.addExact(usage.cacheCreationInputTokens().orElse(0L),
-                            usage.cacheReadInputTokens().orElse(0L)));
-        } catch (ArithmeticException exception) {
-            throw invalidResponse();
-        }
+        return AnthropicWireMapper.totalInputTokens(usage);
     }
 
     private FinishReason finishReason(final StopReason.Value value) {
-        return switch (value) {
-            case END_TURN, STOP_SEQUENCE -> FinishReason.STOP;
-            case MAX_TOKENS -> FinishReason.LENGTH;
-            case REFUSAL -> FinishReason.CONTENT_FILTER;
-            default -> FinishReason.OTHER;
-        };
+        return AnthropicWireMapper.finishReason(value);
     }
 
     private RuntimeException mapFailure(final Throwable failure) {

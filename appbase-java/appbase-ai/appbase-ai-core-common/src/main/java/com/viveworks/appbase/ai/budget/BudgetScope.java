@@ -20,7 +20,7 @@
 package com.viveworks.appbase.ai.budget;
 
 /**
- * Identifies one independent budget bucket: a tenant/principal pair operating under a named
+ * Identifies one style-neutral budget bucket: a tenant/principal pair operating under a named
  * scope (for example, a product area or cost center). {@link BudgetLedger} tracks and enforces
  * one budget limit per distinct {@code BudgetScope}.
  *

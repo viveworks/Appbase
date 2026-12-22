@@ -16,17 +16,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-/**
- * Pre-I/O budget authorization and single reconciliation for the reactive {@code ChatModel} SPI.
- * {@link com.viveworks.appbase.ai.budget.BudgetingChatModel} decorates a {@code ChatModel} so
- * every call estimates and atomically reserves budget before any provider I/O, then reconciles
- * that one reservation exactly once from the delegate's real, terminal outcome -- a response's
- * reported usage, a release on a known-non-billable failure, or an ambiguous outcome otherwise.
- * {@link com.viveworks.appbase.ai.budget.InMemoryBudgetLedger} is this package's deterministic,
- * thread-safe reference {@link com.viveworks.appbase.ai.budget.BudgetLedger}.
- *
- * @author Navaneeth Mysore G
- * @since 2.0.0
- */
 
+/** Native synchronous budget enforcement for the blocking chat SPI. */
 package com.viveworks.appbase.ai.budget;

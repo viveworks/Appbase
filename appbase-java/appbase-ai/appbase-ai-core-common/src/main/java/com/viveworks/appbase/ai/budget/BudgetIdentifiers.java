@@ -22,7 +22,7 @@ package com.viveworks.appbase.ai.budget;
 import com.viveworks.appbase.ai.ChatValidationException;
 
 /**
- * Bounded, trust-boundary identifier discipline shared by every caller-controlled identity field
+ * Bounded, style-neutral trust-boundary discipline shared by every caller-controlled identity field
  * in this package: {@link BudgetScope}'s tenant/principal/scope, {@link BudgetKey}'s request id,
  * and {@link BudgetReservation}'s reservation id. These values become long-lived concurrent-map
  * keys and appear verbatim in policy-exception payloads, so a merely-nonblank check is not enough

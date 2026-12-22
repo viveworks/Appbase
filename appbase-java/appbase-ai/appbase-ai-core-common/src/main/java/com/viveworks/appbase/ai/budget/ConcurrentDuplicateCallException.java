@@ -23,7 +23,7 @@ import java.io.Serial;
 
 /**
  * A reservation was requested for a {@link BudgetKey} that already has another reservation
- * actively in flight through this same {@link BudgetingChatModel} instance. Unlike {@link
+ * actively in flight through a governing model instance. Unlike {@link
  * DuplicateReservationException}, the prior reservation for this key has not reconciled yet -- it
  * is a genuinely concurrent duplicate call racing the first, not a replay of an already-settled
  * request identity. Refusing it before any provider I/O is what keeps a concurrently duplicated

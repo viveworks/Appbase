@@ -26,18 +26,15 @@ import com.openai.errors.OpenAIServiceException;
 import com.openai.models.chat.completions.ChatCompletion;
 import com.openai.models.chat.completions.ChatCompletionChunk;
 import com.openai.models.chat.completions.ChatCompletionCreateParams;
-import com.openai.models.chat.completions.ChatCompletionStreamOptions;
 import com.openai.models.completions.CompletionUsage;
 import com.viveworks.appbase.ai.ChatCapability;
 import com.viveworks.appbase.ai.ChatChunk;
 import com.viveworks.appbase.ai.ChatErrorCode;
-import com.viveworks.appbase.ai.ChatMessage;
 import com.viveworks.appbase.ai.ChatModel;
 import com.viveworks.appbase.ai.ChatModelCapabilities;
 import com.viveworks.appbase.ai.ChatProviderException;
 import com.viveworks.appbase.ai.ChatRequest;
 import com.viveworks.appbase.ai.ChatResponse;
-import com.viveworks.appbase.ai.ChatRole;
 import com.viveworks.appbase.ai.ChatValidationException;
 import com.viveworks.appbase.ai.FinishReason;
 import com.viveworks.appbase.ai.RetryDirective;
@@ -48,7 +45,6 @@ import reactor.core.publisher.Mono;
 import java.net.SocketTimeoutException;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -176,35 +172,11 @@ public final class OpenAiChatModel implements ChatModel {
     private ChatCompletionCreateParams toParams(final ChatRequest request,
                                                  final boolean streaming)
     {
-        final ChatCompletionCreateParams.Builder builder = ChatCompletionCreateParams.builder()
-                .model(capabilities.model())
-                .maxCompletionTokens(maxOutputTokens);
-        for (ChatMessage message : request.messages()) {
-            if (message.role() == ChatRole.SYSTEM) {
-                builder.addSystemMessage(message.content());
-            } else if (message.role() == ChatRole.USER) {
-                builder.addUserMessage(message.content());
-            } else {
-                builder.addAssistantMessage(message.content());
-            }
-        }
-        if (streaming) {
-            builder.streamOptions(ChatCompletionStreamOptions.builder().includeUsage(true).build());
-        }
-        return builder.build();
+        return OpenAiWireMapper.toParams(request, capabilities.model(), maxOutputTokens, streaming);
     }
 
     private ChatResponse toResponse(final ChatRequest request, final ChatCompletion completion) {
-        final List<ChatCompletion.Choice> choices = completion.choicesOrThrow();
-        if (choices.size() != 1) {
-            throw invalidResponse();
-        }
-        final ChatCompletion.Choice choice = choices.getFirst();
-        final String content = choice.messageOrThrow().content().orElseThrow(this::invalidResponse);
-        return new ChatResponse(request.requestId(),
-                new ChatMessage(ChatRole.ASSISTANT, content, Map.of()),
-                finishReason(choice.finishReasonOrThrow().value()),
-                tokenUsage(completion.usageOrThrow()), Map.of());
+        return OpenAiWireMapper.toResponse(request, completion);
     }
 
     private void translateChunk(final ChatRequest request, final ChatCompletionChunk chunk,
@@ -228,18 +200,11 @@ public final class OpenAiChatModel implements ChatModel {
     }
 
     private TokenUsage tokenUsage(final CompletionUsage usage) {
-        final long input = usage.promptTokens().orElseThrow(this::invalidResponse);
-        final long output = usage.completionTokens().orElseThrow(this::invalidResponse);
-        return new TokenUsage(input, output);
+        return OpenAiWireMapper.tokenUsage(usage);
     }
 
     private FinishReason finishReason(final ChatCompletion.Choice.FinishReason.Value value) {
-        return switch (value) {
-            case STOP -> FinishReason.STOP;
-            case LENGTH -> FinishReason.LENGTH;
-            case CONTENT_FILTER -> FinishReason.CONTENT_FILTER;
-            default -> FinishReason.OTHER;
-        };
+        return OpenAiWireMapper.finishReason(value);
     }
 
     private FinishReason finishReason(final ChatCompletionChunk.Choice.FinishReason.Value value) {

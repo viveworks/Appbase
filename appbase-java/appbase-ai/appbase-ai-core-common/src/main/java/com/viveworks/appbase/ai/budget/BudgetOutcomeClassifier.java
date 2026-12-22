@@ -22,7 +22,7 @@ package com.viveworks.appbase.ai.budget;
 import com.viveworks.appbase.ai.ChatProviderException;
 
 /**
- * Classifies a failed or cancelled provider call into the {@link BudgetOutcome} its reservation
+ * Classifies a failed or cancelled call from either API style into the {@link BudgetOutcome} its reservation
  * should reconcile from.
  *
  * @author Navaneeth Mysore G

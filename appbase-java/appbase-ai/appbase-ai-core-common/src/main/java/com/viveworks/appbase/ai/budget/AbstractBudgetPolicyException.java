@@ -24,7 +24,7 @@ import com.viveworks.appbase.ai.ChatValidationException;
 import java.io.Serial;
 
 /**
- * A {@link BudgetLedger} refused a reservation or reconciliation as a matter of policy. Unlike
+ * A style-neutral {@link BudgetLedger} refused a reservation or reconciliation as a matter of policy. Unlike
  * {@link ChatValidationException}, this is never a malformed-argument problem; the argument
  * shapes are valid, and a ledger business rule is what refuses them.
  *

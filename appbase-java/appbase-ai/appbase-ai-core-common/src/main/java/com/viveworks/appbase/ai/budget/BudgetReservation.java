@@ -22,7 +22,7 @@ package com.viveworks.appbase.ai.budget;
 import com.viveworks.appbase.ai.ChatValidationException;
 
 /**
- * Immutable receipt returned by {@link BudgetLedger#reserve}. Callers must present this exact
+ * Immutable, style-neutral receipt returned by {@link BudgetLedger#reserve}. Callers must present this exact
  * instance back to {@link BudgetLedger#reconcile} unchanged; its {@code version} is the ledger's
  * optimistic-concurrency token, and is what makes a stale or duplicate reconciliation attempt
  * fail instead of silently double-applying.

@@ -27,8 +27,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
- * Deterministic, thread-safe in-memory {@link BudgetLedger}. Serves both as the reference
- * implementation {@link com.viveworks.appbase.ai.budget.BudgetingChatModel} is built against and
+ * Deterministic, thread-safe in-memory {@link BudgetLedger}. Serves as the reference
+ * implementation both API styles' governing decorators are built against and
  * as the fixture the shared budget contract test suite runs against.
  *
  * <p>Each {@link BudgetScope} is given a fixed limit at construction and is never auto-created.

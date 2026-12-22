@@ -23,7 +23,7 @@ import com.viveworks.appbase.ai.ChatValidationException;
 import com.viveworks.appbase.ai.TokenUsage;
 
 /**
- * The real-world result a reservation reconciles from, exactly once, via
+ * The style-neutral real-world result a reservation reconciles from, exactly once, via
  * {@link BudgetLedger#reconcile}.
  *
  * <p>{@link Actual} charges the ledger for exactly the provider-reported usage. {@link Released}

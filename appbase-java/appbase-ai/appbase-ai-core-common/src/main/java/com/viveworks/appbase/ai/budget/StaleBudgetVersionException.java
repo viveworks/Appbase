@@ -22,25 +22,26 @@ package com.viveworks.appbase.ai.budget;
 import java.io.Serial;
 
 /**
- * A reservation was requested for a {@link BudgetKey} whose prior reservation already
- * reconciled. This is a genuine replay of an already-settled request identity, refused before
- * any provider I/O rather than silently re-authorized.
+ * A style-neutral reconciliation was attempted with a {@link BudgetReservation} whose optimistic-concurrency
+ * version no longer matches the ledger's current record for that reservation -- whether because
+ * it was already reconciled once (a duplicate reconciliation attempt) or because the reservation
+ * is otherwise unknown to the ledger. Either way, the attempt is refused rather than applied.
  *
  * @author Navaneeth Mysore G
  * @since 2.0.0
  */
-public final class DuplicateReservationException extends AbstractBudgetPolicyException {
+public final class StaleBudgetVersionException extends AbstractBudgetPolicyException {
 
     @Serial
     private static final long serialVersionUID = 1L;
 
     /**
-     * Creates a duplicate-reservation refusal.
+     * Creates a stale-version refusal.
      *
-     * @param key budget identity, already reconciled, the refusal applies to
+     * @param key budget identity the refusal applies to
      */
-    public DuplicateReservationException(final BudgetKey key) {
-        super("request identity already reconciled; a settled reservation cannot be " +
-                "re-authorized", key);
+    public StaleBudgetVersionException(final BudgetKey key) {
+        super("reservation version is stale or already reconciled; refusing to apply it again",
+                key);
     }
 }

@@ -635,7 +635,8 @@
       "evidence": "Release 2.0.0, Phase-01 epic P01-E01 (navaneeth-mysore/Appbase#3069), accepted Spec+Plan navaneeth-mysore/Appbase#3079: the provider-neutral ChatModel SPI is the published contract later AI epics and provider leaves build against (test: com.viveworks.appbase.ai.ChatModelApiTest#publicApiUsesOnlyReactiveReturnTypes asserts the public surface is reactive-only and reflectively enumerated). N03 governance and safe telemetry are planning task #3294 under the same accepted Spec+Plan.",
       "entry_points": [
         "`ChatModel`, `ChatRequest`, `ChatResponse`, `ChatChunk`, `ChatMessage`, `ChatRole`, `TokenUsage`, `FinishReason`, `ChatModelCapabilities`, `ChatCapability`, `ChatLimits`, `ChatValidationException`, `ChatProviderException`, `ChatErrorCode`, `RetryDirective`, `RetryDisposition`, and the `com.viveworks.appbase.ai.testing` shared provider-conformance kit",
-        "`com.viveworks.appbase.ai.governance.GovernedChatModel` is the reactive request/response/stream redaction and content-free telemetry enforcement boundary"
+        "`com.viveworks.appbase.ai.governance.GovernedChatModel` and `com.viveworks.appbase.ai.budget.BudgetingChatModel` enforce reactive redaction, content-free telemetry, and pre-I/O budget authorization/reconciliation",
+        "`ChatModelClientServiceConfiguration`, `DefaultChatModelClientServiceConfiguration`, `ChatModelClientServiceGuiceModule`, `ChatModelClientIntegrationService`, `DefaultChatModelClientIntegrationService`, `ChatModelClientIntegrationServiceConfiguration`, and `DefaultChatModelClientIntegrationServiceConfiguration` provide the reactive configuration, wiring, and lifecycle tier"
       ],
       "backend": "None of its own; a reactive contract provider leaves (`appbase-ai-openai`, `appbase-ai-anthropic`, N04) implement against",
       "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
@@ -646,11 +647,12 @@
       "support": "supported-public",
       "evidence": "Release 2.0.0, Phase-01 epic P01-E01 (navaneeth-mysore/Appbase#3069), accepted Spec+Plan navaneeth-mysore/Appbase#3079 plus the owner-merged dual-API Plan+Spec amendment (navaneeth-mysore/Appbase#4044, develop): the owner-required provider-neutral synchronous sibling of ChatModel is a published contract in its own right (test: com.viveworks.appbase.ai.blocking.BlockingChatModelApiTest#publicApiUsesOnlyBlockingReturnTypes asserts the public surface is blocking-only and reflectively enumerated).",
       "entry_points": [
-        "`BlockingChatModel`, and the `com.viveworks.appbase.ai.blocking.testing` shared provider-conformance kit; reuses `appbase-ai-core`'s `ChatRequest`, `ChatResponse`, `ChatChunk`, `ChatMessage`, `ChatModelCapabilities`, `ChatProviderException`, and related neutral models rather than duplicating them"
+        "`BlockingChatModel`, `com.viveworks.appbase.ai.budget.BlockingBudgetingChatModel`, `com.viveworks.appbase.ai.governance.BlockingGovernedChatModel`, and the `com.viveworks.appbase.ai.blocking.testing` shared provider-conformance kit",
+        "`BlockingChatModelClientServiceConfiguration`, `DefaultBlockingChatModelClientServiceConfiguration`, `BlockingChatModelClientServiceGuiceModule`, `BlockingChatModelClientIntegrationService`, `DefaultBlockingChatModelClientIntegrationService`, `BlockingChatModelClientIntegrationServiceConfiguration`, and `DefaultBlockingChatModelClientIntegrationServiceConfiguration` provide the native synchronous configuration, wiring, and lifecycle tier"
       ],
       "backend": "None of its own; a synchronous contract provider leaves implement against, mirroring appbase-ai-core's reactive ChatModel",
       "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
-      "limitations": "At this stage (N01 dual-API amendment) this artifact ships only the neutral-model-reusing synchronous SPI and module-boundary tests, mirroring appbase-ai-core's own N01 scope. The full governed call chain (BudgetLedger authorization/reconciliation, redaction, native synchronous provider-leaf invocation, and the ChatModelClientServiceConfiguration/Guice-module tier) is explicitly N06's job per the amendment, blocked by N01-N04 and not reopening N01-N05 -- this artifact alone is not yet a usable end-to-end chat client."
+      "limitations": "The synchronous SPI, budget authorization/reconciliation, redaction/telemetry decorator, and Config/Guice/IntegrationService tier are native blocking implementations and do not resolve Reactor or the reactive ChatModel. Provider I/O remains in the separately selected OpenAI or Anthropic leaf."
     },
     "com.viveworks.appbase:appbase-ai-core-common": {
       "family": "ai",
@@ -658,7 +660,8 @@
       "evidence": "Release 2.0.0, Phase-01 epic P01-E01 (navaneeth-mysore/Appbase#3069), split out of appbase-ai-core during PR#52's round-2 H1 review fix (PR#52, not yet merged as of this entry): the neutral request/response/error-taxonomy models both appbase-ai-core and appbase-ai-core-blocking publish as part of their own contracts now ship from this module, so a blocking-only consumer never pulls in Reactor transitively (test: com.viveworks.appbase.ai.blocking.BlockingChatModelApiTest#resolvedRuntimeClasspathNeverContainsReactor proves the resolved classpath, not just the literal pom, is Reactor-free). N03 governance and safe telemetry are planning task #3294 under accepted Spec+Plan navaneeth-mysore/Appbase#3079.",
       "entry_points": [
         "`ChatRequest`, `ChatResponse`, `ChatChunk`, `ChatMessage`, `ChatRole`, `TokenUsage`, `FinishReason`, `ChatModelCapabilities`, `ChatCapability`, `ChatLimits`, `ChatValidationException`, `ChatProviderException`, `ChatErrorCode`, `RetryDirective`, `RetryDisposition` -- the same package (`com.viveworks.appbase.ai`) as appbase-ai-core, a deliberate split-package-across-jars so no consumer import changes",
-        "`com.viveworks.appbase.ai.governance.ChatRedactor`, `ChatStreamRedactor`, `DefaultChatRedactor`, `ChatRedactionException`, `ChatTelemetry`, and `ChatTelemetryEvent` provide the Reactor-free governance and observation contracts"
+        "`com.viveworks.appbase.ai.governance.ChatRedactor`, `ChatStreamRedactor`, `DefaultChatRedactor`, `ChatRedactionException`, `ChatTelemetry`, and `ChatTelemetryEvent` provide the Reactor-free governance and observation contracts",
+        "`com.viveworks.appbase.ai.budget.BudgetLedger`, `InMemoryBudgetLedger`, `BudgetScope`, `BudgetKey`, `BudgetReservation`, `BudgetOutcome`, `BudgetEstimator`, `BudgetOutcomeClassifier`, and policy exceptions provide one Reactor-free budget contract shared across both API styles"
       ],
       "backend": "None of its own; depended on by both appbase-ai-core (reactive) and appbase-ai-core-blocking (synchronous) as their shared, Reactor-free neutral-model layer",
       "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
@@ -669,22 +672,22 @@
       "support": "supported-public",
       "evidence": "Release 2.0.0, Phase-01 epic P01-E01 task N04 (navaneeth-mysore/Appbase#3295), accepted Spec+Plan navaneeth-mysore/Appbase#3079: official OpenAI SDK 5.2.0 provider leaf with injected async transport, neutral wire translation, cancellation, failure/retry mapping, and actual-usage extraction (test: com.viveworks.appbase.ai.openai.OpenAiChatModelTest#passesIdenticalProviderLeafConformance).",
       "entry_points": [
-        "`OpenAiChatModel`, `OpenAiAsyncTransport`, and `OpenAiSdkAsyncTransport`"
+        "`OpenAiChatModel`, `OpenAiAsyncTransport`, and `OpenAiSdkAsyncTransport` for reactive calls; `OpenAiBlockingChatModel`, `OpenAiBlockingTransport`, and `OpenAiSdkBlockingTransport` for native synchronous calls"
       ],
-      "backend": "An externally configured official `OpenAIClientAsync`; endpoint and credential resolution remain outside the leaf and credential values never enter neutral models.",
+      "backend": "An externally configured official `OpenAIClientAsync` or `OpenAIClient`; endpoint and credential resolution remain outside the leaves and credential values never enter neutral models.",
       "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
-      "limitations": "Reactive OpenAI chat completion/streaming leaf only. Governed budget/redaction composition lands in N05, and the native synchronous sibling remains the owner-approved N06 scope."
+      "limitations": "Reactive and native synchronous OpenAI completion/streaming leaves share neutral-to-SDK wire mapping. Governance is composed explicitly through the matching style's budget and redaction decorators."
     },
     "com.viveworks.appbase:appbase-ai-anthropic": {
       "family": "ai",
       "support": "supported-public",
       "evidence": "Release 2.0.0, Phase-01 epic P01-E01 task N04 (navaneeth-mysore/Appbase#3295), accepted Spec+Plan navaneeth-mysore/Appbase#3079: official Anthropic SDK 3.17.0 provider leaf with injected async transport, neutral wire translation, cancellation, failure/retry mapping, and actual-usage extraction (test: com.viveworks.appbase.ai.anthropic.AnthropicChatModelTest#passesIdenticalProviderLeafConformance).",
       "entry_points": [
-        "`AnthropicChatModel`, `AnthropicAsyncTransport`, and `AnthropicSdkAsyncTransport`"
+        "`AnthropicChatModel`, `AnthropicAsyncTransport`, and `AnthropicSdkAsyncTransport` for reactive calls; `AnthropicBlockingChatModel`, `AnthropicBlockingTransport`, and `AnthropicSdkBlockingTransport` for native synchronous calls"
       ],
-      "backend": "An externally configured official `AnthropicClientAsync`; endpoint and credential resolution remain outside the leaf and credential values never enter neutral models.",
+      "backend": "An externally configured official `AnthropicClientAsync` or `AnthropicClient`; endpoint and credential resolution remain outside the leaves and credential values never enter neutral models.",
       "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
-      "limitations": "Reactive Anthropic Messages completion/streaming leaf only. Governed budget/redaction composition lands in N05, and the native synchronous sibling remains the owner-approved N06 scope."
+      "limitations": "Reactive and native synchronous Anthropic Messages completion/streaming leaves share neutral-to-SDK wire mapping. Governance is composed explicitly through the matching style's budget and redaction decorators."
     }
   },
   "packages": [

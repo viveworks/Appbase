@@ -19,29 +19,24 @@
 
 package com.viveworks.appbase.ai.budget;
 
-import java.io.Serial;
+import com.viveworks.appbase.ai.ChatValidationException;
 
 /**
- * A reconciliation was attempted with a {@link BudgetReservation} whose optimistic-concurrency
- * version no longer matches the ledger's current record for that reservation -- whether because
- * it was already reconciled once (a duplicate reconciliation attempt) or because the reservation
- * is otherwise unknown to the ledger. Either way, the attempt is refused rather than applied.
+ * Style-neutral identity for one budget reservation/reconciliation: a {@link BudgetScope} bucket plus the
+ * caller-generated request identity being authorized within it.
  *
  * @author Navaneeth Mysore G
+ * @param scope budget bucket this request is authorized against
+ * @param requestId stable caller-generated request identity, reused verbatim from the chat request
  * @since 2.0.0
  */
-public final class StaleBudgetVersionException extends AbstractBudgetPolicyException {
+public record BudgetKey(BudgetScope scope, String requestId) {
 
-    @Serial
-    private static final long serialVersionUID = 1L;
-
-    /**
-     * Creates a stale-version refusal.
-     *
-     * @param key budget identity the refusal applies to
-     */
-    public StaleBudgetVersionException(final BudgetKey key) {
-        super("reservation version is stale or already reconciled; refusing to apply it again",
-                key);
+    /** Validates both components. */
+    public BudgetKey {
+        if (scope == null) {
+            throw new ChatValidationException("scope must not be null");
+        }
+        requestId = BudgetIdentifiers.requireIdentifier(requestId, "requestId");
     }
 }

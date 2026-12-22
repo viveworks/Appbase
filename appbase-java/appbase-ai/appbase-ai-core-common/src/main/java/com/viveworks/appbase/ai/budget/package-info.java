@@ -16,27 +16,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-package com.viveworks.appbase.ai.budget;
-
-import com.viveworks.appbase.ai.ChatValidationException;
-
 /**
- * Full identity for one budget reservation/reconciliation: a {@link BudgetScope} bucket plus the
- * caller-generated request identity being authorized within it.
+ * Style-neutral pre-I/O budget authorization and single reconciliation shared by the reactive and
+ * blocking chat SPIs. Each style's native decorator estimates and atomically reserves budget
+ * before any provider I/O, then reconciles
+ * that one reservation exactly once from the delegate's real, terminal outcome -- a response's
+ * reported usage, a release on a known-non-billable failure, or an ambiguous outcome otherwise.
+ * {@link com.viveworks.appbase.ai.budget.InMemoryBudgetLedger} is this package's deterministic,
+ * thread-safe reference {@link com.viveworks.appbase.ai.budget.BudgetLedger}.
  *
  * @author Navaneeth Mysore G
- * @param scope budget bucket this request is authorized against
- * @param requestId stable caller-generated request identity, reused verbatim from the chat request
  * @since 2.0.0
  */
-public record BudgetKey(BudgetScope scope, String requestId) {
 
-    /** Validates both components. */
-    public BudgetKey {
-        if (scope == null) {
-            throw new ChatValidationException("scope must not be null");
-        }
-        requestId = BudgetIdentifiers.requireIdentifier(requestId, "requestId");
-    }
-}
+package com.viveworks.appbase.ai.budget;

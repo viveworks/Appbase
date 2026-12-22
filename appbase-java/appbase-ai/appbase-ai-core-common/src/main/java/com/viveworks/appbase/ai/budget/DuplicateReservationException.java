@@ -19,24 +19,28 @@
 
 package com.viveworks.appbase.ai.budget;
 
-import com.viveworks.appbase.ai.ChatRequest;
+import java.io.Serial;
 
 /**
- * Estimates the units a {@link ChatRequest} will cost, strictly before any provider I/O. Pricing
- * and tokenization are provider-specific and deliberately left outside this provider-neutral
- * core; a leaf or governing layer supplies the real implementation.
+ * A style-neutral reservation was requested for a {@link BudgetKey} whose prior reservation already
+ * reconciled. This is a genuine replay of an already-settled request identity, refused before
+ * any provider I/O rather than silently re-authorized.
  *
  * @author Navaneeth Mysore G
  * @since 2.0.0
  */
-@FunctionalInterface
-public interface BudgetEstimator {
+public final class DuplicateReservationException extends AbstractBudgetPolicyException {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     /**
-     * Returns a non-negative pre-I/O estimate for {@code request}.
+     * Creates a duplicate-reservation refusal.
      *
-     * @param request request about to be authorized
-     * @return non-negative estimated units
+     * @param key budget identity, already reconciled, the refusal applies to
      */
-    long estimateUnits(ChatRequest request);
+    public DuplicateReservationException(final BudgetKey key) {
+        super("request identity already reconciled; a settled reservation cannot be " +
+                "re-authorized", key);
+    }
 }

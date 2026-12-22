@@ -22,7 +22,7 @@ package com.viveworks.appbase.ai.budget;
 import java.io.Serial;
 
 /**
- * A reservation was refused because its estimate exceeds the remaining budget in its scope.
+ * A style-neutral reservation was refused because its estimate exceeds the remaining budget in its scope.
  * Thrown before any provider I/O: refusing here must leave the ledger, and every other scope,
  * completely unchanged.
  *

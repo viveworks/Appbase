@@ -20,7 +20,7 @@
 package com.viveworks.appbase.ai.budget;
 
 /**
- * Atomic budget authorization and single reconciliation contract. Implementations must estimate
+ * Style-neutral atomic budget authorization and single reconciliation contract. Implementations must estimate
  * and reserve strictly before any provider I/O, and must reconcile each reservation exactly once
  * from its real outcome -- actual usage, a release, or an ambiguous result -- keyed by the
  * reservation's tenant/principal + scope + request identity.
