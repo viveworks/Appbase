@@ -141,23 +141,33 @@ public final class BlockingGovernedChatModel implements BlockingChatModel {
     public Stream<ChatChunk> stream(final ChatRequest request) {
         final Observation observation = new Observation(ChatTelemetryEvent.Operation.STREAM);
         final ChatStreamRedactor streamRedactor;
-        final ChatRequest safeRequest;
-        final Stream<ChatChunk> providerStream;
         try {
             streamRedactor = safeStreamRedactor();
-            safeRequest = safeRequest(request);
-            providerStream = delegate.stream(safeRequest);
-            if (providerStream == null) {
-                throw new ChatRedactionException();
-            }
         } catch (final RuntimeException failure) {
             observation.outcome.set(ChatTelemetryEvent.Outcome.ERROR);
             observation.finish();
             throw safeFailure(failure);
         }
 
+        final ChatRequest safeRequest;
+        final Stream<ChatChunk> providerStream;
+        final Iterator<ChatChunk> provider;
+        try {
+            safeRequest = safeRequest(request);
+            providerStream = delegate.stream(safeRequest);
+            if (providerStream == null) {
+                throw new ChatRedactionException();
+            }
+            provider = providerStream.iterator();
+        } catch (final RuntimeException failure) {
+            safeCancel(streamRedactor);
+            observation.outcome.set(ChatTelemetryEvent.Outcome.ERROR);
+            observation.finish();
+            throw safeFailure(failure);
+        }
+
         final GovernedSpliterator spliterator = new GovernedSpliterator(
-                providerStream.iterator(), providerStream, safeRequest, streamRedactor, observation);
+                provider, providerStream, safeRequest, streamRedactor, observation);
         return StreamSupport.stream(spliterator, false).onClose(spliterator::close);
     }
 
@@ -190,6 +200,14 @@ public final class BlockingGovernedChatModel implements BlockingChatModel {
             throw new ChatRedactionException();
         }
         return List.copyOf(chunks);
+    }
+
+    private static void safeCancel(final ChatStreamRedactor streamRedactor) {
+        try {
+            streamRedactor.cancel();
+        } catch (final RuntimeException ignored) {
+            // Redactor cleanup must not hide the caller's result.
+        }
     }
 
     private static ChatChunk requireMatchingRequest(
@@ -272,6 +290,7 @@ public final class BlockingGovernedChatModel implements BlockingChatModel {
         private final Deque<ChatChunk> pending = new ArrayDeque<>();
         private final AtomicBoolean closed = new AtomicBoolean();
         private boolean providerDone;
+        private boolean exhausted;
 
         private GovernedSpliterator(
                 final Iterator<ChatChunk> provider,
@@ -293,6 +312,7 @@ public final class BlockingGovernedChatModel implements BlockingChatModel {
             try {
                 fillPending();
                 if (pending.isEmpty()) {
+                    exhausted = true;
                     observation.finish();
                     return false;
                 }
@@ -326,18 +346,21 @@ public final class BlockingGovernedChatModel implements BlockingChatModel {
 
         private void close() {
             if (closed.compareAndSet(false, true)) {
-                if (!providerDone) {
+                if (!exhausted) {
                     observation.outcome.set(ChatTelemetryEvent.Outcome.CANCELLED);
                 }
+                RuntimeException closeFailure = null;
                 try {
                     providerStream.close();
+                } catch (final RuntimeException failure) {
+                    observation.outcome.set(ChatTelemetryEvent.Outcome.ERROR);
+                    closeFailure = safeFailure(failure);
                 } finally {
-                    try {
-                        streamRedactor.cancel();
-                    } catch (final RuntimeException ignored) {
-                        // Redactor cleanup must not hide the caller's result.
-                    }
+                    safeCancel(streamRedactor);
                     observation.finish();
+                }
+                if (closeFailure != null) {
+                    throw closeFailure;
                 }
             }
         }

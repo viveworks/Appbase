@@ -124,7 +124,18 @@ public final class AnthropicBlockingChatModel implements BlockingChatModel {
         } catch (final RuntimeException failure) {
             throw mapFailure(failure);
         }
-        final EventSpliterator spliterator = new EventSpliterator(request, response.stream().iterator());
+        final Iterator<RawMessageStreamEvent> events;
+        try {
+            events = response.stream().iterator();
+        } catch (final RuntimeException failure) {
+            try {
+                response.close();
+            } catch (final RuntimeException ignored) {
+                // Preserve the original stream-creation failure.
+            }
+            throw mapFailure(failure);
+        }
+        final EventSpliterator spliterator = new EventSpliterator(request, events);
         return StreamSupport.stream(spliterator, false).onClose(response::close);
     }
 

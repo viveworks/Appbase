@@ -124,7 +124,18 @@ public final class OpenAiBlockingChatModel implements BlockingChatModel {
         } catch (final RuntimeException failure) {
             throw mapFailure(failure);
         }
-        final ChunkSpliterator spliterator = new ChunkSpliterator(request, response.stream().iterator());
+        final Iterator<ChatCompletionChunk> chunks;
+        try {
+            chunks = response.stream().iterator();
+        } catch (final RuntimeException failure) {
+            try {
+                response.close();
+            } catch (final RuntimeException ignored) {
+                // Preserve the original stream-creation failure.
+            }
+            throw mapFailure(failure);
+        }
+        final ChunkSpliterator spliterator = new ChunkSpliterator(request, chunks);
         return StreamSupport.stream(spliterator, false).onClose(response::close);
     }
 

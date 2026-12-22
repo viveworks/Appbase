@@ -113,8 +113,21 @@ public final class BlockingBudgetingChatModel implements BlockingChatModel {
             throw failure;
         }
 
+        final Iterator<ChatChunk> iterator;
+        try {
+            iterator = stream.iterator();
+        } catch (final RuntimeException failure) {
+            try {
+                stream.close();
+            } catch (final RuntimeException ignored) {
+                // Preserve the original stream-creation failure.
+            }
+            reconcileOnce(reconciled, reservation, classifier.classify(failure));
+            throw failure;
+        }
+
         final ReconciledSpliterator spliterator = new ReconciledSpliterator(
-                stream.iterator(), reservation, reconciled, terminalUsage);
+                iterator, reservation, reconciled, terminalUsage);
         return StreamSupport.stream(spliterator, false).onClose(() -> {
             try {
                 stream.close();
