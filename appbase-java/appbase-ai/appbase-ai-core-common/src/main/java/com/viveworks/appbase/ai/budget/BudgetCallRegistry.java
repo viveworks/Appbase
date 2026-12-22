@@ -40,9 +40,6 @@ final class BudgetCallRegistry {
         final ConcurrentMap<BudgetKey, Boolean> keys = IN_FLIGHT_KEYS_BY_LEDGER.get(ledger);
         if (keys != null) {
             keys.remove(key);
-            if (keys.isEmpty()) {
-                IN_FLIGHT_KEYS_BY_LEDGER.remove(ledger, keys);
-            }
         }
     }
 }
