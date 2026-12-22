@@ -16,6 +16,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 package com.viveworks.appbase.ai;
 
 import com.viveworks.appbase.core.util.di.guice.AbstractGenericGuiceModule;
@@ -30,17 +31,25 @@ import java.lang.annotation.Annotation;
  * @since 2.0.0
  */
 public final class ChatModelClientServiceGuiceModule
-        extends AbstractGenericGuiceModule<ChatModelClientIntegrationService> {
-    public ChatModelClientServiceGuiceModule() {
+        extends AbstractGenericGuiceModule<ChatModelClientIntegrationService>
+{
+    public ChatModelClientServiceGuiceModule()
+    {
         super(ChatModelClientIntegrationService.class, DefaultChatModelClientIntegrationService.class);
     }
-    public ChatModelClientServiceGuiceModule(final Annotation qualifier) {
+
+    public ChatModelClientServiceGuiceModule(final Annotation qualifier)
+    {
         super(ChatModelClientIntegrationService.class, DefaultChatModelClientIntegrationService.class, qualifier);
     }
-    public ChatModelClientServiceGuiceModule(final String qualifier) {
+
+    public ChatModelClientServiceGuiceModule(final String qualifier)
+    {
         super(ChatModelClientIntegrationService.class, DefaultChatModelClientIntegrationService.class, qualifier);
     }
-    public ChatModelClientServiceGuiceModule(final ChatModelClientIntegrationService service) {
+
+    public ChatModelClientServiceGuiceModule(final ChatModelClientIntegrationService service)
+    {
         super(ChatModelClientIntegrationService.class, service);
     }
 
@@ -51,7 +60,8 @@ public final class ChatModelClientServiceGuiceModule
      * @param qualifier binding qualifier
      */
     public ChatModelClientServiceGuiceModule(
-            final ChatModelClientIntegrationService service, final Annotation qualifier) {
+            final ChatModelClientIntegrationService service, final Annotation qualifier)
+    {
         super(ChatModelClientIntegrationService.class, service, qualifier);
     }
 
@@ -62,11 +72,14 @@ public final class ChatModelClientServiceGuiceModule
      * @param qualifier binding name
      */
     public ChatModelClientServiceGuiceModule(
-            final ChatModelClientIntegrationService service, final String qualifier) {
+            final ChatModelClientIntegrationService service, final String qualifier)
+    {
         super(ChatModelClientIntegrationService.class, service, qualifier);
     }
+
     public ChatModelClientServiceGuiceModule(
-            final Provider<? extends ChatModelClientIntegrationService> provider) {
+            final Provider<? extends ChatModelClientIntegrationService> provider)
+    {
         super(ChatModelClientIntegrationService.class, provider);
     }
 
@@ -78,7 +91,8 @@ public final class ChatModelClientServiceGuiceModule
      */
     public ChatModelClientServiceGuiceModule(
             final Provider<? extends ChatModelClientIntegrationService> provider,
-            final Annotation qualifier) {
+            final Annotation qualifier)
+    {
         super(ChatModelClientIntegrationService.class, provider, qualifier);
     }
 
@@ -90,7 +104,8 @@ public final class ChatModelClientServiceGuiceModule
      */
     public ChatModelClientServiceGuiceModule(
             final Provider<? extends ChatModelClientIntegrationService> provider,
-            final String qualifier) {
+            final String qualifier)
+    {
         super(ChatModelClientIntegrationService.class, provider, qualifier);
     }
 }

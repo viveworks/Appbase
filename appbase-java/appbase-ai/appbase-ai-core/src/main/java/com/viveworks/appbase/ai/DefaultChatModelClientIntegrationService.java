@@ -16,6 +16,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 package com.viveworks.appbase.ai;
 
 import javax.inject.Inject;
@@ -29,7 +30,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * @since 2.0.0
  */
 public final class DefaultChatModelClientIntegrationService
-        implements ChatModelClientIntegrationService {
+        implements ChatModelClientIntegrationService
+{
     private final ChatModel client;
     private final DefaultChatModelClientIntegrationServiceConfiguration configuration;
     private final Runnable closeAction;
@@ -42,13 +44,6 @@ public final class DefaultChatModelClientIntegrationService
      * @param configuration matching deployment configuration
      */
     @Inject
-    /**
-     * Creates a reactive integration-service lifecycle holder with explicit cleanup.
-     *
-     * @param client configured reactive model
-     * @param configuration matching deployment configuration
-     * @param closeAction cleanup invoked at most once
-     */
     public DefaultChatModelClientIntegrationService(
             final ChatModel client,
             final DefaultChatModelClientIntegrationServiceConfiguration configuration)
@@ -57,6 +52,13 @@ public final class DefaultChatModelClientIntegrationService
         });
     }
 
+    /**
+     * Creates a reactive integration-service lifecycle holder with explicit cleanup.
+     *
+     * @param client configured reactive model
+     * @param configuration matching deployment configuration
+     * @param closeAction cleanup invoked at most once
+     */
     public DefaultChatModelClientIntegrationService(
             final ChatModel client,
             final DefaultChatModelClientIntegrationServiceConfiguration configuration,

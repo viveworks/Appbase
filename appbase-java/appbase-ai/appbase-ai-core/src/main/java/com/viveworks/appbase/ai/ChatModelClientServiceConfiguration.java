@@ -16,6 +16,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 package com.viveworks.appbase.ai;
 
 import com.viveworks.appbase.client.core.AppbaseClientServiceConfiguration;
@@ -31,7 +32,9 @@ import java.util.Set;
 public interface ChatModelClientServiceConfiguration extends AppbaseClientServiceConfiguration {
     DefaultChatModelClientIntegrationServiceConfiguration
     getDefaultDefaultChatModelClientIntegrationServiceConfiguration();
+
     Set<DefaultChatModelClientIntegrationServiceConfiguration>
     getKeyedDefaultChatModelClientIntegrationServiceConfigurations();
+
     ChatModelClientIntegrationServiceConfiguration configurationFor(String deploymentName);
 }
