@@ -64,22 +64,27 @@ if [[ "$dep_tree_status" -ne 0 ]]; then
 fi
 # --- Fail closed, per EA-EAP-Appbase's 2026-12-22T00:18:00Z review: a WARNING that silently
 # lets the build go green with incomplete resolved-dependency metadata is not acceptable. Each
-# of the 4 expected coordinates is checked individually so a genuinely missing one fails this
-# job, not just prints a warning next to an otherwise-PASS build. ---
+# of the 5 expected coordinates is checked individually, at its exact pinned version (per the
+# 2026-12-22T00:24:00Z follow-up: any digit-leading version was previously accepted instead of
+# the fixture's own pinned versions, confirmed directly against pom.xml's kotlin.version/
+# coroutines.version/reactor.version/jmh.version properties, and kotlinx-coroutines-reactor was
+# missing from this check entirely), so a genuinely missing or mismatched one fails this job, not
+# just prints a warning next to an otherwise-PASS build. ---
 resolved_deps_status=0
 resolved_deps_summary="$out/jmh/metadata.txt"
 {
   echo "=== N05 resolved dependency versions (grepped from the real dependency:tree above) ==="
 } | tee -a "$resolved_deps_summary"
-for coordinate in \
-  'org\.jetbrains\.kotlin:kotlin-stdlib' \
-  'org\.jetbrains\.kotlinx:kotlinx-coroutines-core' \
-  'io\.projectreactor:reactor-core' \
-  'org\.openjdk\.jmh:jmh-core'
+for coordinate_version in \
+  'org\.jetbrains\.kotlin:kotlin-stdlib:jar:2\.5\.0:' \
+  'org\.jetbrains\.kotlinx:kotlinx-coroutines-core:jar:1\.11\.0:' \
+  'org\.jetbrains\.kotlinx:kotlinx-coroutines-reactor:jar:1\.11\.0:' \
+  'io\.projectreactor:reactor-core:jar:3\.6\.8:' \
+  'org\.openjdk\.jmh:jmh-core:jar:1\.37:'
 do
-  line="$(grep -E "$coordinate" "$dependency_tree" || true)"
+  line="$(grep -E "$coordinate_version" "$dependency_tree" || true)"
   if [[ -z "$line" ]]; then
-    echo "FATAL: expected dependency coordinate matching /$coordinate/ not found in dependency:tree output" | tee -a "$resolved_deps_summary" >&2
+    echo "FATAL: expected dependency coordinate+version matching /$coordinate_version/ not found in dependency:tree output" | tee -a "$resolved_deps_summary" >&2
     resolved_deps_status=1
   else
     echo "$line" | tee -a "$resolved_deps_summary"

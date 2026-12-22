@@ -45,35 +45,122 @@ if [[ ! -s "$metadata_file" ]]; then
   echo "FATAL: N05 JMH evidence incomplete: jmh/metadata.txt missing or empty" >&2
   exit 1
 fi
-for section in \
-  '\-\-\- jdk \-\-\-' \
-  '\-\-\- maven \-\-\-' \
-  '\-\-\- os-release \-\-\-' \
-  '\-\-\- uname -a \-\-\-' \
-  '\-\-\- lscpu \(CPU model/topology\) \-\-\-' \
-  '\-\-\- logical_cpus \(nproc\) \-\-\-' \
-  '=== N05 resolved dependency versions'
-do
-  if ! grep -qE "$section" "$metadata_file"; then
-    echo "FATAL: N05 JMH evidence incomplete: jmh/metadata.txt missing expected section matching /$section/" >&2
-    exit 1
-  fi
-done
+# --- Parse metadata.txt's sections for the actual expected values, not just that the section
+# heading is present -- per EA-EAP-Appbase's 2026-12-22T00:24:00Z review: a section heading with
+# an empty or WARNING-only body must not pass. Each of JDK 25, Maven 3.9.11, a non-empty OS
+# identity, real CPU model/topology, and a numeric logical CPU count is checked against the
+# section's actual body text. ---
+metadata_values_status=0
+python3 - "$metadata_file" <<'PY' || metadata_values_status=$?
+import re
+import sys
+from pathlib import Path
+
+metadata_path = Path(sys.argv[1])
+lines = metadata_path.read_text().splitlines()
+
+
+def section(heading_regex):
+    start = None
+    for i, line in enumerate(lines):
+        if re.search(heading_regex, line):
+            start = i + 1
+            break
+    if start is None:
+        return None
+    end = len(lines)
+    for i in range(start, len(lines)):
+        if re.match(r'^(---|===)', lines[i]):
+            end = i
+            break
+    return lines[start:end]
+
+
+errors = []
+
+jdk_lines = section(r'^--- jdk ---$')
+if jdk_lines is None:
+    errors.append("jmh/metadata.txt missing '--- jdk ---' section")
+elif not any(re.search(r'version "25(?:\.\d+)*"', line) for line in jdk_lines):
+    errors.append("jmh/metadata.txt 'jdk' section does not show JDK 25 (no 'version \"25...\"' line)")
+
+maven_lines = section(r'^--- maven ---$')
+if maven_lines is None:
+    errors.append("jmh/metadata.txt missing '--- maven ---' section")
+elif not any(re.match(r'Apache Maven 3\.9\.11', line) for line in maven_lines):
+    errors.append("jmh/metadata.txt 'maven' section does not show Apache Maven 3.9.11")
+
+os_lines = section(r'^--- os-release ---$')
+if os_lines is None:
+    errors.append("jmh/metadata.txt missing '--- os-release ---' section")
+else:
+    real = [line for line in os_lines if line.strip() and not line.startswith("WARNING:")]
+    if not any(re.match(r'(NAME|PRETTY_NAME)=.+', line) for line in real):
+        errors.append(
+            "jmh/metadata.txt 'os-release' section has no non-empty NAME/PRETTY_NAME identity "
+            "(or only the WARNING fallback)"
+        )
+
+uname_lines = section(r'^--- uname -a ---$')
+if uname_lines is None:
+    errors.append("jmh/metadata.txt missing '--- uname -a ---' section")
+elif not any(line.strip() for line in uname_lines):
+    errors.append("jmh/metadata.txt 'uname -a' section is empty")
+
+lscpu_lines = section(r'^--- lscpu \(CPU model/topology\) ---$')
+if lscpu_lines is None:
+    errors.append("jmh/metadata.txt missing '--- lscpu (CPU model/topology) ---' section")
+else:
+    real = [line for line in lscpu_lines if line.strip() and not line.startswith("WARNING:")]
+    if not any(re.match(r'(Model name|CPU\(s\)):', line) for line in real):
+        errors.append(
+            "jmh/metadata.txt 'lscpu' section has no 'Model name:'/'CPU(s):' line "
+            "(or only the WARNING fallback)"
+        )
+
+nproc_lines = section(r'^--- logical_cpus \(nproc\) ---$')
+if nproc_lines is None:
+    errors.append("jmh/metadata.txt missing '--- logical_cpus (nproc) ---' section")
+else:
+    real = [line for line in nproc_lines if line.strip()]
+    if not (real and re.match(r'^[1-9][0-9]*$', real[0].strip())):
+        errors.append(
+            "jmh/metadata.txt 'logical_cpus (nproc)' section does not contain a numeric logical CPU count"
+        )
+
+dep_header_lines = section(r'^=== N05 resolved dependency versions')
+if dep_header_lines is None:
+    errors.append("jmh/metadata.txt missing '=== N05 resolved dependency versions' section")
+
+if errors:
+    for message in errors:
+        print(f"FATAL: {message}", file=sys.stderr)
+    sys.exit(1)
+PY
+if [[ "$metadata_values_status" -ne 0 ]]; then
+  exit 1
+fi
 
 dependency_tree_file="$evidence/jmh/dependency-tree.txt"
 if [[ ! -s "$dependency_tree_file" ]]; then
   echo "FATAL: N05 JMH evidence incomplete: jmh/dependency-tree.txt missing or empty" >&2
   exit 1
 fi
+# --- Exact frozen resolved coordinates+versions, per EA-EAP-Appbase's 2026-12-22T00:24:00Z
+# review: any digit-leading version was previously accepted, not just the fixture's own pinned
+# versions (confirmed directly against pom.xml's kotlin.version/coroutines.version/
+# reactor.version/jmh.version properties, not assumed). kotlinx-coroutines-reactor was also
+# missing from this check entirely -- it is now included as the 5th required coordinate. ---
 resolved_deps_missing=0
-for coordinate in \
-  'org\.jetbrains\.kotlin:kotlin-stdlib' \
-  'org\.jetbrains\.kotlinx:kotlinx-coroutines-core' \
-  'io\.projectreactor:reactor-core' \
-  'org\.openjdk\.jmh:jmh-core'
+for coordinate_version in \
+  'org\.jetbrains\.kotlin:kotlin-stdlib:jar:2\.5\.0:' \
+  'org\.jetbrains\.kotlinx:kotlinx-coroutines-core:jar:1\.11\.0:' \
+  'org\.jetbrains\.kotlinx:kotlinx-coroutines-reactor:jar:1\.11\.0:' \
+  'io\.projectreactor:reactor-core:jar:3\.6\.8:' \
+  'org\.openjdk\.jmh:jmh-core:jar:1\.37:'
 do
-  if ! grep -qE "${coordinate}:jar:[0-9][^:]*:" "$dependency_tree_file"; then
-    echo "FATAL: N05 JMH evidence incomplete: jmh/dependency-tree.txt has no resolved /${coordinate}/ coordinate with a version" >&2
+  if ! grep -qE "${coordinate_version}" "$dependency_tree_file"; then
+    echo "FATAL: N05 JMH evidence incomplete: jmh/dependency-tree.txt has no resolved /${coordinate_version}/ coordinate at its exact pinned version" >&2
     resolved_deps_missing=1
   fi
 done
