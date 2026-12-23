@@ -22,6 +22,7 @@ readonly OPENAI_MODULE="appbase-java/appbase-ai/appbase-ai-openai"
 readonly ANTHROPIC_MODULE="appbase-java/appbase-ai/appbase-ai-anthropic"
 readonly OPENAI_SOURCE_DIR="${OPENAI_MODULE}/src/main/java/com/viveworks/appbase/ai/openai"
 readonly OPENAI_SOURCE="${OPENAI_SOURCE_DIR}/OpenAiChatModel.java"
+readonly OPENAI_WIRE_MAPPER_SOURCE="${OPENAI_SOURCE_DIR}/OpenAiWireMapper.java"
 readonly ANTHROPIC_SOURCE_DIR="${ANTHROPIC_MODULE}/src/main/java/com/viveworks/appbase/ai/anthropic"
 readonly ANTHROPIC_SOURCE="${ANTHROPIC_SOURCE_DIR}/AnthropicChatModel.java"
 
@@ -118,7 +119,8 @@ run_leaf_test "${OPENAI_MODULE}" OpenAiSdkHttpStubTest
 run_leaf_test "${ANTHROPIC_MODULE}" AnthropicSdkHttpStubTest
 
 run_mutant openai-chunk-content "${OPENAI_SOURCE}" "${OPENAI_MODULE}" OpenAiSdkHttpStubTest
-run_mutant openai-token-usage "${OPENAI_SOURCE}" "${OPENAI_MODULE}" OpenAiSdkHttpStubTest
+run_mutant openai-token-usage \
+  "${OPENAI_WIRE_MAPPER_SOURCE}" "${OPENAI_MODULE}" OpenAiSdkHttpStubTest
 run_mutant openai-auth-error "${OPENAI_SOURCE}" "${OPENAI_MODULE}" OpenAiSdkHttpStubTest
 run_mutant anthropic-chunk-content \
   "${ANTHROPIC_SOURCE}" "${ANTHROPIC_MODULE}" AnthropicSdkHttpStubTest
