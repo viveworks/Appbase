@@ -123,6 +123,15 @@ public final class ServerlessFunctionLifecycle<I, O> implements Closeable {
         long start = System.nanoTime();
         try {
             AppbaseFunction<I, O> instance = factory.get();
+            if (Thread.currentThread().isInterrupted()) {
+                // The factory may have caught its own InterruptedException and returned a value
+                // anyway (restoring the flag per convention); a result produced during a requested
+                // cancellation is never trustworthy enough to cache, so this fails closed exactly
+                // like a thrown exception would, instead of handing back a function built on top
+                // of a bootstrap that was told to stop partway through.
+                throw new FunctionBootstrapException(
+                        "Bootstrap initialization was interrupted -- failing closed", null);
+            }
             if (instance == null) {
                 throw new FunctionBootstrapException(
                         "Bootstrap factory returned null -- failing closed", null);
