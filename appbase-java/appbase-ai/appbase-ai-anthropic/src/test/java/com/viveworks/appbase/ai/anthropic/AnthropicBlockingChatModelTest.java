@@ -166,7 +166,8 @@ class AnthropicBlockingChatModelTest {
     }
 
     private record FakeStream(List<RawMessageStreamEvent> values, AtomicBoolean closed)
-            implements StreamResponse<RawMessageStreamEvent> {
+            implements StreamResponse<RawMessageStreamEvent>
+    {
         @Override
         public Stream<RawMessageStreamEvent> stream() {
             return values.stream();
