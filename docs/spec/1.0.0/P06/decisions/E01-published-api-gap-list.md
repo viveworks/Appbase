@@ -40,10 +40,10 @@ Members are public methods/constructors (interface methods included), found stat
 | work item 1406 | wizard-frontend | 1 | 106 | 0 | 0 | 0 | 0 | 0 |
 | — | config-wizard | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | — | stacktest | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| work item 3069 | ai | 5 | 65 | 0 | 39 | 0 | 156 | 156 |
+| work item 3069 | ai | 5 | 65 | 0 | 38 | 0 | 152 | 152 |
 | — | unassigned | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 
-**Total estimate: 15272 added lines over classified supported-public packages; upper bound 15272 once every still-unclassified package is counted as supported-public.**
+**Total estimate: 15268 added lines over classified supported-public packages; upper bound 15268 once every still-unclassified package is counted as supported-public.**
 
 **Javadoc generation:** `release-profile` must generate cleanly for **48** supported-public jar artifacts.
 ## Javadoc configuration baseline
