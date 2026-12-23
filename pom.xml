@@ -108,6 +108,7 @@
         <module>appbase-java</module>
         <module>appbase-config-wizard</module>
         <module>appbase-stacktest</module>
+        <module>appbase-solutions</module>
         <module>appbase-bom</module>
     </modules>
 
