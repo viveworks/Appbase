@@ -30,7 +30,12 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Shared, provider-neutral contract every {@link ObjectStoreAccessor} leaf must pass, published
@@ -65,6 +70,94 @@ public abstract class ObjectStoreAccessorContractTest {
         final InputStream result = accessor.get("get", "k1").block(Duration.ofSeconds(5));
         Assertions.assertNotNull(result);
         Assertions.assertDoesNotThrow(() -> Assertions.assertEquals("hello world", readAll(result)));
+    }
+
+    @Test
+    void putIfAbsentSucceedsOnlyWhenTheKeyDoesNotAlreadyExist() {
+        final ObjectStoreAccessor accessor = accessor();
+
+        StepVerifier.create(accessor.put("put", "k-absent", bodyOf("first"), PutCondition.ifAbsent()))
+                .expectComplete().verify(Duration.ofSeconds(5));
+
+        StepVerifier.create(accessor.put("put", "k-absent", bodyOf("second"), PutCondition.ifAbsent()))
+                .expectErrorMatches(ObjectStoreException.class::isInstance)
+                .verify(Duration.ofSeconds(5));
+
+        final InputStream result = accessor.get("get", "k-absent").block(Duration.ofSeconds(5));
+        Assertions.assertDoesNotThrow(() -> Assertions.assertEquals("first", readAll(result)));
+    }
+
+    @Test
+    void putIfMatchSucceedsOnlyWhenTheCurrentEtagMatches() {
+        final ObjectStoreAccessor accessor = accessor();
+        accessor.put("put", "k-match", bodyOf("original")).block(Duration.ofSeconds(5));
+        final String currentEtag = accessor.list("list", "k-match")
+                .blockFirst(Duration.ofSeconds(5)).getEtag();
+
+        StepVerifier.create(accessor.put("put", "k-match", bodyOf("wrong etag"), PutCondition.ifMatch("not-the-real-etag")))
+                .expectErrorMatches(ObjectStoreException.class::isInstance)
+                .verify(Duration.ofSeconds(5));
+
+        StepVerifier.create(accessor.put("put", "k-match", bodyOf("replaced"), PutCondition.ifMatch(currentEtag)))
+                .expectComplete().verify(Duration.ofSeconds(5));
+
+        final InputStream result = accessor.get("get", "k-match").block(Duration.ofSeconds(5));
+        Assertions.assertDoesNotThrow(() -> Assertions.assertEquals("replaced", readAll(result)));
+    }
+
+    @Test
+    void putIfMatchFailsWhenTheKeyDoesNotExistAtAll() {
+        StepVerifier.create(accessor().put("put", "k-match-missing", bodyOf("x"), PutCondition.ifMatch("any-etag")))
+                .expectErrorMatches(ObjectStoreException.class::isInstance)
+                .verify(Duration.ofSeconds(5));
+    }
+
+    @Test
+    void concurrentPutIfAbsentAllowsExactlyOneWriterAndPreservesItsContent() throws Exception {
+        final ObjectStoreAccessor accessor = accessor();
+        final CountDownLatch ready = new CountDownLatch(2);
+        final CountDownLatch start = new CountDownLatch(1);
+        final CompletableFuture<Optional<String>> first = racedPut(
+                accessor, "k-absent-race", "first", PutCondition.ifAbsent(), ready, start);
+        final CompletableFuture<Optional<String>> second = racedPut(
+                accessor, "k-absent-race", "second", PutCondition.ifAbsent(), ready, start);
+
+        Assertions.assertTrue(ready.await(5, TimeUnit.SECONDS));
+        start.countDown();
+        final List<String> winners = Stream.of(first.get(5, TimeUnit.SECONDS), second.get(5, TimeUnit.SECONDS))
+                .filter(Optional::isPresent)
+                .map(Optional::get)
+                .collect(Collectors.toList());
+
+        Assertions.assertEquals(1, winners.size());
+        final InputStream stored = accessor.get("get", "k-absent-race").block(Duration.ofSeconds(5));
+        Assertions.assertEquals(winners.get(0), readAll(stored));
+    }
+
+    @Test
+    void concurrentPutIfMatchAllowsExactlyOneWriterAndPreservesItsContent() throws Exception {
+        final ObjectStoreAccessor accessor = accessor();
+        accessor.put("put", "k-match-race", bodyOf("original")).block(Duration.ofSeconds(5));
+        final String originalEtag = accessor.list("list", "k-match-race")
+                .blockFirst(Duration.ofSeconds(5)).getEtag();
+        final CountDownLatch ready = new CountDownLatch(2);
+        final CountDownLatch start = new CountDownLatch(1);
+        final PutCondition staleAfterWinner = PutCondition.ifMatch(originalEtag);
+        final CompletableFuture<Optional<String>> first = racedPut(
+                accessor, "k-match-race", "first", staleAfterWinner, ready, start);
+        final CompletableFuture<Optional<String>> second = racedPut(
+                accessor, "k-match-race", "second", staleAfterWinner, ready, start);
+
+        Assertions.assertTrue(ready.await(5, TimeUnit.SECONDS));
+        start.countDown();
+        final List<String> winners = Stream.of(first.get(5, TimeUnit.SECONDS), second.get(5, TimeUnit.SECONDS))
+                .filter(Optional::isPresent)
+                .map(Optional::get)
+                .collect(Collectors.toList());
+
+        Assertions.assertEquals(1, winners.size());
+        final InputStream stored = accessor.get("get", "k-match-race").block(Duration.ofSeconds(5));
+        Assertions.assertEquals(winners.get(0), readAll(stored));
     }
 
     @Test
@@ -130,6 +223,63 @@ public abstract class ObjectStoreAccessorContractTest {
     }
 
     @Test
+    void listPageReturnsAtMostPageSizeBlobsAndACursorToContinue() {
+        final ObjectStoreAccessor accessor = accessor();
+        accessor.put("put", "p/1", bodyOf("x")).block(Duration.ofSeconds(5));
+        accessor.put("put", "p/2", bodyOf("yy")).block(Duration.ofSeconds(5));
+        accessor.put("put", "p/3", bodyOf("zzz")).block(Duration.ofSeconds(5));
+
+        final ListPage firstPage = accessor.listPage("list", "p/", Optional.empty(), 2).block(Duration.ofSeconds(5));
+        Assertions.assertEquals(2, firstPage.getBlobs().size());
+        Assertions.assertTrue(firstPage.getNextCursor().isPresent());
+
+        final ListPage secondPage = accessor.listPage("list", "p/", firstPage.getNextCursor(), 2)
+                .block(Duration.ofSeconds(5));
+        Assertions.assertEquals(1, secondPage.getBlobs().size());
+        Assertions.assertTrue(secondPage.getNextCursor().isEmpty());
+
+        final List<String> keysAcrossBothPages = Stream
+                .concat(firstPage.getBlobs().stream(), secondPage.getBlobs().stream())
+                .map(Blob::getKey)
+                .sorted()
+                .collect(Collectors.toList());
+        Assertions.assertEquals(List.of("p/1", "p/2", "p/3"), keysAcrossBothPages);
+    }
+
+    @Test
+    void listPageOnAnEmptyMatchReturnsAnEmptyLastPage() {
+        final ListPage page = accessor().listPage("list", "does-not-exist/", Optional.empty(), 10)
+                .block(Duration.ofSeconds(5));
+        Assertions.assertTrue(page.getBlobs().isEmpty());
+        Assertions.assertTrue(page.getNextCursor().isEmpty());
+    }
+
+    @Test
+    void listPageRejectsAnOutOfRangePageSize() {
+        final ObjectStoreAccessor accessor = accessor();
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> accessor.listPage("list", "p/", Optional.empty(), 0));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> accessor.listPage("list", "p/", Optional.empty(), ObjectStoreAccessor.MAX_PAGE_SIZE + 1));
+    }
+
+    @Test
+    void listAssembledFromPaginationMatchesListReturnsOnlyBlobsMatchingThePrefix() {
+        final ObjectStoreAccessor accessor = accessor();
+        accessor.put("put", "q/1", bodyOf("x")).block(Duration.ofSeconds(5));
+        accessor.put("put", "q/2", bodyOf("yy")).block(Duration.ofSeconds(5));
+        accessor.put("put", "q/3", bodyOf("zzz")).block(Duration.ofSeconds(5));
+
+        final List<String> keys = accessor.list("list", "q/")
+                .map(Blob::getKey)
+                .collectList()
+                .block(Duration.ofSeconds(5))
+                .stream().sorted().collect(Collectors.toList());
+
+        Assertions.assertEquals(List.of("q/1", "q/2", "q/3"), keys);
+    }
+
+    @Test
     void deleteRemovesTheKeyAndIsIdempotentOnAMissingOne() {
         final ObjectStoreAccessor accessor = accessor();
         accessor.put("put", "k4", bodyOf("gone soon")).block(Duration.ofSeconds(5));
@@ -173,5 +323,30 @@ public abstract class ObjectStoreAccessorContractTest {
         Assertions.assertThrows(IllegalArgumentException.class,
                 () -> accessor.put("put", withControlChar, bodyOf("x")));
         Assertions.assertThrows(IllegalArgumentException.class, () -> accessor.get("get", withControlChar));
+    }
+
+    private static CompletableFuture<Optional<String>> racedPut(
+            final ObjectStoreAccessor accessor,
+            final String key,
+            final String value,
+            final PutCondition condition,
+            final CountDownLatch ready,
+            final CountDownLatch start)
+    {
+        return CompletableFuture.supplyAsync(() -> {
+            ready.countDown();
+            try {
+                if (!start.await(5, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("concurrent put start was not released");
+                }
+                accessor.put("put", key, bodyOf(value), condition).block(Duration.ofSeconds(5));
+                return Optional.of(value);
+            } catch (final ObjectStoreException rejected) {
+                return Optional.empty();
+            } catch (final InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("concurrent put interrupted", interrupted);
+            }
+        });
     }
 }

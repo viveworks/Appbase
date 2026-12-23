@@ -88,6 +88,12 @@ jobs:
             Apache-2.0, BSD-2-Clause, BSD-3-Clause, CC0-1.0, CDDL-1.0, CDDL-1.1,
             EPL-1.0, EPL-2.0, ISC, LicenseRef-Public-Domain, MIT, MIT-0, MPL-1.1,
             MPL-2.0, W3C
+          # N05's non-published benchmark fixture uses these exact JMH 1.37 coordinates under
+          # GPL-2.0-only WITH Classpath-exception-2.0. Keep the exception coordinate/version
+          # bounded instead of widening the repository-wide licence allow-list.
+          allow-dependencies-licenses: >-
+            pkg:maven/org.openjdk.jmh/jmh-core@1.37,
+            pkg:maven/org.openjdk.jmh/jmh-generator-annprocess@1.37
       - name: Determine the fail-closed verdict
         id: verdict
         if: always()

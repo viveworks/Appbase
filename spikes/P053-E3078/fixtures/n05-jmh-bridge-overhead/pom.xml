@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  P053-E3078 N05 JMH bridge-overhead fixture (Maven). Standalone: not a module of the root
+  Appbase reactor (no module entry anywhere references this file — see ../../ISOLATION.md), not
+  installed, not deployed, not published. groupId is com.viveworks.appbase.spike, same
+  non-colliding convention as N01-N04.
+
+  Pins PROTOCOL.md section 6's FROZEN toolchain Current row exactly: Kotlin 2.5.0,
+  kotlinx-coroutines-reactor 1.11.0, reactor-core 3.6.8, JDK 25 — same as the N02 fixture, since
+  this measures the overhead of the same real bridge functions N02 already proves correct.
+  jmh.version 1.37 is the real latest release on Maven Central as of this fixture's authoring
+  (fetched directly from repo1.maven.org's maven-metadata.xml, not guessed).
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.viveworks.appbase.spike</groupId>
+    <artifactId>p053-e3078-n05-jmh-bridge-overhead</artifactId>
+    <version>0.0.0-spike</version>
+    <packaging>jar</packaging>
+
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <maven.compiler.release>25</maven.compiler.release>
+        <!-- PROTOCOL.md section 6 frozen Current row, not independently re-chosen here. -->
+        <kotlin.version>2.5.0</kotlin.version>
+        <kotlin.jvm.target>25</kotlin.jvm.target>
+        <coroutines.version>1.11.0</coroutines.version>
+        <reactor.version>3.6.8</reactor.version>
+        <jmh.version>1.37</jmh.version>
+        <maven-shade-plugin.version>3.6.2</maven-shade-plugin.version>
+        <!-- Real latest stable release on Maven Central (4.0.0-beta-5 is newer but a beta,
+             not pinned here) — fetched directly from repo1.maven.org's maven-metadata.xml. -->
+        <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.jetbrains.kotlin</groupId>
+            <artifactId>kotlin-stdlib</artifactId>
+            <version>${kotlin.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.jetbrains.kotlinx</groupId>
+            <artifactId>kotlinx-coroutines-core</artifactId>
+            <version>${coroutines.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.jetbrains.kotlinx</groupId>
+            <artifactId>kotlinx-coroutines-reactor</artifactId>
+            <version>${coroutines.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.jetbrains.kotlinx</groupId>
+            <artifactId>kotlinx-coroutines-reactive</artifactId>
+            <version>${coroutines.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.projectreactor</groupId>
+            <artifactId>reactor-core</artifactId>
+            <version>${reactor.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.openjdk.jmh</groupId>
+            <artifactId>jmh-core</artifactId>
+            <version>${jmh.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.openjdk.jmh</groupId>
+            <artifactId>jmh-generator-annprocess</artifactId>
+            <version>${jmh.version}</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>benchmarks-raw</finalName>
+        <plugins>
+            <!-- Kotlin compiles first (process-sources), so the Java benchmark classes'
+                 default-compile (the "compile" phase) can see BridgeInvocations' already-compiled
+                 classes on the classpath — the documented mixed-source ordering, same reasoning
+                 as the N04 example fixture's pom.xml. Explicit sourceDirs: this fixture has
+                 exactly one Kotlin file and must not widen to compile anything else. -->
+            <plugin>
+                <groupId>org.jetbrains.kotlin</groupId>
+                <artifactId>kotlin-maven-plugin</artifactId>
+                <version>${kotlin.version}</version>
+                <configuration>
+                    <jvmTarget>${kotlin.jvm.target}</jvmTarget>
+                    <sourceDirs>
+                        <sourceDir>${project.basedir}/src/main/kotlin</sourceDir>
+                    </sourceDirs>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>kotlin-compile</id>
+                        <phase>process-sources</phase>
+                        <goals><goal>compile</goal></goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>${maven-compiler-plugin.version}</version>
+                <configuration>
+                    <release>25</release>
+                    <!-- JMH's bytecode generator runs as a javac annotation processor: it reads
+                         every @Benchmark/@State/@BenchmarkMode-annotated class and writes
+                         META-INF/BenchmarkList + META-INF/CompilerHints into target/classes,
+                         which the shaded jar below packages directly — no separate generation
+                         step is needed. -->
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.openjdk.jmh</groupId>
+                            <artifactId>jmh-generator-annprocess</artifactId>
+                            <version>${jmh.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
+            <!-- Produces one executable benchmarks-raw.jar whose main class is JMH's own CLI
+                 entry point — the run script invokes it directly with the frozen protocol's
+                 exact flags, no custom Main class needed. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-shade-plugin</artifactId>
+                <version>${maven-shade-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <phase>package</phase>
+                        <goals><goal>shade</goal></goals>
+                        <configuration>
+                            <finalName>benchmarks</finalName>
+                            <transformers>
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                                    <mainClass>org.openjdk.jmh.Main</mainClass>
+                                </transformer>
+                            </transformers>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

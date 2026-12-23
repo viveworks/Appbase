@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  P053-E3078 N01 baseline fixture (Maven). Standalone: not a module of the root Appbase reactor
+  (no <module> entry anywhere references this file — see ../../ISOLATION.md), not installed,
+  not deployed, not published. groupId is intentionally com.viveworks.appbase.spike, never
+  com.viveworks.appbase, so it can never collide with or be mistaken for a real release
+  coordinate. This fixture answers N01's question only (does a representative Kotlin consumer
+  compile against the real Java API, and what friction shows up) — it is NOT the N03
+  min/current compatibility matrix fixture, which pins the frozen toolchain rows from
+  PROTOCOL.md §6 once those close.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.viveworks.appbase.spike</groupId>
+    <artifactId>p053-e3078-maven-baseline</artifactId>
+    <version>0.0.0-spike</version>
+    <packaging>jar</packaging>
+
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <kotlin.version>2.2.21</kotlin.version>
+        <!-- Baseline-only JVM target; N03's own fixture pins PROTOCOL.md §6's min/current rows. -->
+        <kotlin.jvm.target>21</kotlin.jvm.target>
+        <jdk.version>25</jdk.version>
+        <!-- Must match the real Appbase reactor's current SNAPSHOT version exactly. -->
+        <appbase.version>2.0.0-SNAPSHOT</appbase.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.jetbrains.kotlin</groupId>
+            <artifactId>kotlin-stdlib</artifactId>
+            <version>${kotlin.version}</version>
+        </dependency>
+
+        <!-- The 4 named real Appbase API groups, PROTOCOL.md §2. -->
+        <dependency>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-client-r2dbc</artifactId>
+            <version>${appbase.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-client-redis</artifactId>
+            <version>${appbase.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-client-zookeeper</artifactId>
+            <version>${appbase.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-bootstrap-reactor-netty</artifactId>
+            <version>${appbase.version}</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <sourceDirectory>src/main/kotlin</sourceDirectory>
+        <plugins>
+            <plugin>
+                <groupId>org.jetbrains.kotlin</groupId>
+                <artifactId>kotlin-maven-plugin</artifactId>
+                <version>${kotlin.version}</version>
+                <configuration>
+                    <jvmTarget>${kotlin.jvm.target}</jvmTarget>
+                    <args>
+                        <!-- Treat Appbase's javax.annotation.Nullable as JSR-305, matching
+                             FRICTION-LEDGER.md F002's real annotation model, so the baseline
+                             compile surfaces platform-type warnings honestly instead of hiding
+                             them. -->
+                        <arg>-Xjsr305=strict</arg>
+                    </args>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>compile</id>
+                        <phase>compile</phase>
+                        <goals><goal>compile</goal></goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

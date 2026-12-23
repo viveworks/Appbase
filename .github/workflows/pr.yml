@@ -47,7 +47,7 @@ jobs:
   build-unit-coverage:
     name: build + unit tests + coverage
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       # No explicit `ref:` here -- actions/checkout's own default on a pull_request event is the
       # synthetic PR MERGE ref (base + head merged), not the raw PR head SHA. That is the right
@@ -70,3 +70,9 @@ jobs:
 
       - name: build.sh --mode develop (unit tests + coverage gate)
         run: ./build.sh --mode develop
+
+      - name: Prove chunk, usage, and error assertions kill semantic mutants
+        run: bash scripts/ci/ai-provider-mapping-mutation-test.sh
+
+      - name: Prove redaction and telemetry assertions kill boundary mutants
+        run: bash scripts/ci/ai-governance-mutation-test.sh

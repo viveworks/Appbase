@@ -33,9 +33,12 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 
 /**
  * The neutral fake every real leaf's {@code ObjectStoreAccessorContractTest} extension also
@@ -51,18 +54,45 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
 
     @Override
     public Mono<Void> put(final String op, final String key, final Flux<ByteBuffer> content) {
+        return put(op, key, content, PutCondition.always());
+    }
+
+    @Override
+    public Mono<Void> put(
+            final String op, final String key, final Flux<ByteBuffer> content, final PutCondition condition)
+    {
         SafeIdentifiers.require(op, "op");
         ObjectKeys.requireValid(key);
         AppbaseUtil.notNull(content, "content");
+        AppbaseUtil.notNull(condition, "condition");
         return content
                 .collect(ByteArrayOutputStream::new, (out, buffer) -> {
                     final byte[] bytes = new byte[buffer.remaining()];
                     buffer.get(bytes);
                     out.write(bytes, 0, bytes.length);
                 })
-                .doOnNext(out -> objects.put(
-                        key, new StoredObject(out.toByteArray(), etagOf(out.toByteArray()), Instant.now())))
-                .then();
+                .flatMap(out -> {
+                    final byte[] bytes = out.toByteArray();
+                    final StoredObject candidate = new StoredObject(bytes, etagOf(bytes), Instant.now());
+                    final AtomicBoolean preconditionFailed = new AtomicBoolean(false);
+                    objects.compute(key, (ignoredKey, existing) -> {
+                        if (condition.isIfAbsent() && existing != null) {
+                            preconditionFailed.set(true);
+                            return existing;
+                        }
+                        if (condition.getExpectedEtag().isPresent() &&
+                                (existing == null || !existing.getEtag().equals(condition.getExpectedEtag().get())))
+                        {
+                            preconditionFailed.set(true);
+                            return existing;
+                        }
+                        return candidate;
+                    });
+                    if (preconditionFailed.get()) {
+                        return Mono.<Void>error(ObjectStoreException.preconditionFailed(op, key));
+                    }
+                    return Mono.empty();
+                });
     }
 
     @Override
@@ -101,17 +131,53 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
     }
 
     @Override
-    public Flux<Blob> list(final String op, final String prefix) {
+    public Mono<ListPage> listPage(
+            final String op, final String prefix, final Optional<ListCursor> cursor, final int pageSize)
+    {
         SafeIdentifiers.require(op, "op");
         AppbaseUtil.notNull(prefix, "prefix");
-        return Flux.fromIterable(objects.entrySet())
-                .filter(entry -> entry.getKey().startsWith(prefix))
-                .map(entry -> new Blob(
-                        entry.getKey(),
-                        entry.getValue().getContent().length,
-                        entry.getValue().getEtag(),
-                        Optional.empty(),
-                        entry.getValue().getLastModified()));
+        AppbaseUtil.notNull(cursor, "cursor");
+        if (pageSize < 1 || pageSize > ObjectStoreAccessor.MAX_PAGE_SIZE) {
+            throw new IllegalArgumentException(
+                    "pageSize must be between 1 and " + ObjectStoreAccessor.MAX_PAGE_SIZE + " inclusive: " + pageSize);
+        }
+        return Mono.defer(() -> {
+            final List<Map.Entry<String, StoredObject>> sortedMatchingEntries = objects.entrySet().stream()
+                    .filter(entry -> entry.getKey().startsWith(prefix))
+                    .sorted(Map.Entry.comparingByKey())
+                    .collect(Collectors.toList());
+            final String resumeAfter = cursor.map(ListCursor::getToken).orElse(null);
+            final List<Map.Entry<String, StoredObject>> remainingEntries = resumeAfter == null ?
+                    sortedMatchingEntries :
+                    sortedMatchingEntries.stream()
+                            .filter(entry -> entry.getKey().compareTo(resumeAfter) > 0)
+                            .collect(Collectors.toList());
+            final List<Map.Entry<String, StoredObject>> pageEntries = remainingEntries.stream()
+                    .limit(pageSize)
+                    .collect(Collectors.toList());
+            final List<Blob> blobs = pageEntries.stream()
+                    .map(entry -> new Blob(
+                            entry.getKey(),
+                            entry.getValue().getContent().length,
+                            entry.getValue().getEtag(),
+                            Optional.empty(),
+                            entry.getValue().getLastModified()))
+                    .collect(Collectors.toList());
+            final Optional<ListCursor> nextCursor = pageEntries.size() < remainingEntries.size() ?
+                    Optional.of(ListCursor.of(pageEntries.get(pageEntries.size() - 1).getKey())) :
+                    Optional.empty();
+            return Mono.just(new ListPage(blobs, nextCursor));
+        });
+    }
+
+    @Override
+    public Flux<Blob> list(final String op, final String prefix) {
+        return listPage(op, prefix, Optional.empty(), ObjectStoreAccessor.MAX_PAGE_SIZE)
+                .expand(page -> page.getNextCursor()
+                        .map(next -> listPage(
+                                op, prefix, Optional.of(next), ObjectStoreAccessor.MAX_PAGE_SIZE))
+                        .orElseGet(Mono::empty))
+                .concatMap(page -> Flux.fromIterable(page.getBlobs()));
     }
 
     @Override
@@ -154,4 +220,5 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
             return lastModified;
         }
     }
+
 }

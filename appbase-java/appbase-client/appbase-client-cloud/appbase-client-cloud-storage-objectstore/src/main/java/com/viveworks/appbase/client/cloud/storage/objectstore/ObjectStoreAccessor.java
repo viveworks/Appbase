@@ -24,6 +24,10 @@ import reactor.core.publisher.Mono;
 
 import java.io.InputStream;
 import java.nio.ByteBuffer;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * Provider-neutral object-store SPI (architecture doc §2.1): one leaf per provider
@@ -40,12 +44,7 @@ import java.nio.ByteBuffer;
  * obtained, same as any other JDK stream, but obtaining it (opening the connection, resolving
  * ranges/conditions) is the part this SPI makes reactive.
  *
- * <p>Known gap, deliberately left for the next increment of this task: conditional/versioned
- * put, pagination cursors, and multipart upload are all named in T02's scope but not yet part
- * of this interface -- adding them to a half-finished contract under time pressure risked
- * getting the shape wrong where getting it right mattered more than finishing fast. This
- * increment's five operations (put/get/get-range/list/delete) are each fully specified and
- * fully tested rather than left as a larger, partially-thought-through surface.
+ * <p>Conditional/versioned put and cursor pagination are provider-neutral contracts.
  *
  * <p>Every {@code op} argument below is held to
  * {@link com.viveworks.appbase.client.cloud.core.SafeIdentifiers#SAFE_IDENTIFIER} (round-3
@@ -67,7 +66,17 @@ import java.nio.ByteBuffer;
 public interface ObjectStoreAccessor {
 
     /**
-     * Streams {@code content} to {@code key}, overwriting whatever was there (no condition).
+     * The most blobs {@link #listPage} may return in one page, and the page size {@link #list}
+     * uses internally. S3's {@code ListObjectsV2} hard-caps {@code MaxKeys} at this same value
+     * regardless of what is requested; this SPI holds every leaf to the same bound rather than
+     * letting leaves silently diverge on how large a page can get.
+     */
+    int MAX_PAGE_SIZE = 1000;
+
+    /**
+     * Streams {@code content} to {@code key}, overwriting whatever was there, unconditionally
+     * (equivalent to {@link #put(String, String, Flux, PutCondition)} with {@link
+     * PutCondition#always()}).
      *
      * @param op operation name, for metrics/tracing/failure reporting (same convention as every
      *           reactive accessor's own {@code op} argument)
@@ -76,6 +85,36 @@ public interface ObjectStoreAccessor {
      * @return completes once the write is durable
      */
     Mono<Void> put(String op, String key, Flux<ByteBuffer> content);
+
+    /**
+     * Streams {@code content} to {@code key}, only if {@code condition} holds -- fails with
+     * {@link ObjectStoreException} (never partially writes, never overwrites) if it does not.
+     * The default preserves source and binary compatibility for implementations of the original
+     * SPI: it delegates {@link PutCondition#always()} to the original three-argument method and
+     * rejects other conditions. Implementations advertising conditional writes override this
+     * method with one atomic provider operation.
+     *
+     * @param op operation name, for metrics/tracing/failure reporting
+     * @param key the object key
+     * @param content the upload body
+     * @param condition the precondition the write must satisfy
+     * @return completes once the write is durable
+     * @throws IllegalArgumentException when {@code condition} is {@code null}
+     * @throws UnsupportedOperationException when a legacy implementation has not added
+     *         conditional-write support and {@code condition} is not {@link PutCondition#always()}
+     */
+    default Mono<Void> put(
+            final String op, final String key, final Flux<ByteBuffer> content, final PutCondition condition)
+    {
+        if (condition == null) {
+            throw new IllegalArgumentException("condition must not be null");
+        }
+        if (PutCondition.always().equals(condition)) {
+            return put(op, key, content);
+        }
+        return Mono.error(new UnsupportedOperationException(
+                "This object-store implementation does not support conditional put"));
+    }
 
     /**
      * The whole object's content, from the start.
@@ -104,7 +143,47 @@ public interface ObjectStoreAccessor {
     Mono<InputStream> get(String op, String key, ByteRange range);
 
     /**
-     * Every {@link Blob} whose key starts with {@code prefix}.
+     * One page of the {@link Blob}s whose key starts with {@code prefix}, continuation-token
+     * based the same way every real provider's own list API already works (S3 {@code
+     * ContinuationToken}/{@code NextContinuationToken}, GCS {@code pageToken}, Azure Blob
+     * {@code continuationToken}) -- so a caller that needs to pause and resume a listing
+     * (checkpointed sync jobs, a paginated UI) can do so across calls, which handing back a
+     * single unbounded {@link Flux} cannot express: a {@code Flux} can be backpressured within
+     * one subscription, but gives the caller nothing serializable to resume from in a later one.
+     * The default is a compatibility adapter for implementations of the original SPI: it sorts
+     * their existing {@link #list} result and uses the last key as its bounded cursor. Provider
+     * leaves override this method to use their native continuation token.
+     *
+     * @param op operation name, for metrics/tracing/failure reporting
+     * @param prefix the key prefix to list
+     * @param cursor where to resume from; empty starts from the beginning
+     * @param pageSize the most blobs this page may contain, 1 to {@link #MAX_PAGE_SIZE} inclusive
+     * @return one page of matching blobs plus the cursor to request the next page, if any
+     * @throws IllegalArgumentException if {@code pageSize} is outside {@code [1, MAX_PAGE_SIZE]}
+     */
+    default Mono<ListPage> listPage(
+            final String op, final String prefix, final Optional<ListCursor> cursor, final int pageSize)
+    {
+        if (cursor == null) {
+            throw new IllegalArgumentException("cursor must not be null");
+        }
+        if (pageSize < 1 || pageSize > MAX_PAGE_SIZE) {
+            throw new IllegalArgumentException(
+                    "pageSize must be between 1 and " + MAX_PAGE_SIZE + " inclusive: " + pageSize);
+        }
+        return list(op, prefix)
+                .sort(Comparator.comparing(Blob::getKey))
+                .filter(blob -> cursor.map(value -> blob.getKey().compareTo(value.getToken()) > 0).orElse(true))
+                .take((long) pageSize + 1L)
+                .collectList()
+                .map(remaining -> legacyPage(remaining, pageSize));
+    }
+
+    /**
+     * Every {@link Blob} whose key starts with {@code prefix}. This original SPI method remains
+     * abstract so source and binary implementations compiled before pagination continue to
+     * satisfy the same contract unchanged. New implementations may assemble it by repeatedly
+     * calling their native {@link #listPage} implementation.
      *
      * @param op operation name, for metrics/tracing/failure reporting
      * @param prefix the key prefix to list
@@ -120,4 +199,11 @@ public interface ObjectStoreAccessor {
      * @return completes once the delete is durable
      */
     Mono<Void> delete(String op, String key);
+
+    private static ListPage legacyPage(final List<Blob> remaining, final int pageSize) {
+        final List<Blob> page = remaining.stream().limit(pageSize).collect(Collectors.toList());
+        final Optional<ListCursor> nextCursor = page.size() < remaining.size() ?
+                Optional.of(ListCursor.of(page.get(page.size() - 1).getKey())) : Optional.empty();
+        return new ListPage(page, nextCursor);
+    }
 }

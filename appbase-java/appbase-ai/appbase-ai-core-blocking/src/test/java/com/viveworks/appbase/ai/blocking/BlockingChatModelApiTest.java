@@ -257,6 +257,8 @@ class BlockingChatModelApiTest {
 
     private Set<DependencyCoordinate> allowedDependencies() {
         return Set.of(
+                new DependencyCoordinate("com.viveworks.appbase", "appbase-client-core", "compile",
+                        false, "jar", ""),
                 new DependencyCoordinate("com.viveworks.appbase", "appbase-ai-core-common", "compile",
                         false, "jar", ""));
     }

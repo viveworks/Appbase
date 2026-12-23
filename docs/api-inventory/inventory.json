@@ -5,14 +5,14 @@
   "package_classification": {
     "explicit": 14,
     "package_rule": "owner-approved rule-based default recorded on 2026-09-27",
-    "rule": 275
+    "rule": 284
   },
   "schema": 1,
   "summary": {
     "deferred-unsupported": 5,
     "generated-only": 1,
     "internal-implementation": 9,
-    "supported-public": 48
+    "supported-public": 50
   },
   "artifacts": [
    {
@@ -58,22 +58,47 @@
     "version": "2.0.0-SNAPSHOT"
    },
    {
+    "artifact_id": "appbase-ai-anthropic",
+    "backend": "An externally configured official `AnthropicClientAsync` or `AnthropicClient`; endpoint and credential resolution remain outside the leaves and credential values never enter neutral models.",
+    "doc_issue": 3069,
+    "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
+    "entry_points": ["`AnthropicChatModel`, `AnthropicAsyncTransport`, and `AnthropicSdkAsyncTransport` for reactive calls; `AnthropicBlockingChatModel`, `AnthropicBlockingTransport`, and `AnthropicSdkBlockingTransport` for native synchronous calls"],
+    "evidence": "Release 2.0.0, Phase-01 epic P01-E01 task N04 (navaneeth-mysore/Appbase#3295), accepted Spec+Plan navaneeth-mysore/Appbase#3079: official Anthropic SDK 3.17.0 provider leaf with injected async transport, neutral wire translation, cancellation, failure/retry mapping, and actual-usage extraction (test: com.viveworks.appbase.ai.anthropic.AnthropicChatModelTest#passesIdenticalProviderLeafConformance).",
+    "exported_by_bom": true,
+    "family": "ai",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-ai-anthropic",
+    "limitations": "Reactive and native synchronous Anthropic Messages completion/streaming leaves share neutral-to-SDK wire mapping. Governance is composed explicitly through the matching style's budget and redaction decorators.",
+    "module_group": "ai",
+    "module_path": "appbase-java/appbase-ai/appbase-ai-anthropic",
+    "owning_module": "appbase-java/appbase-ai/appbase-ai-anthropic",
+    "packages": [
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai.anthropic", "public_members": 18, "public_type_count": 6, "public_types": ["AnthropicAsyncTransport", "AnthropicBlockingChatModel", "AnthropicBlockingTransport", "AnthropicChatModel", "AnthropicSdkAsyncTransport", "AnthropicSdkBlockingTransport"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 3, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "supported-public",
+    "type": "maven-jar",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
     "artifact_id": "appbase-ai-core",
     "backend": "None of its own; a reactive contract provider leaves (`appbase-ai-openai`, `appbase-ai-anthropic`, N04) implement against",
     "doc_issue": 3069,
     "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
-    "entry_points": ["`ChatModel`, `ChatRequest`, `ChatResponse`, `ChatChunk`, `ChatMessage`, `ChatRole`, `TokenUsage`, `FinishReason`, `ChatModelCapabilities`, `ChatCapability`, `ChatLimits`, `ChatValidationException`, `ChatProviderException`, `ChatErrorCode`, `RetryDirective`, `RetryDisposition`, and the `com.viveworks.appbase.ai.testing` shared provider-conformance kit"],
-    "evidence": "Release 2.0.0, Phase-01 epic P01-E01 (navaneeth-mysore/Appbase#3069), accepted Spec+Plan navaneeth-mysore/Appbase#3079: the provider-neutral ChatModel SPI is the published contract later AI epics and provider leaves build against (test: com.viveworks.appbase.ai.ChatModelApiTest#publicApiUsesOnlyReactiveReturnTypes asserts the public surface is reactive-only and reflectively enumerated).",
+    "entry_points": ["`ChatModel`, `ChatRequest`, `ChatResponse`, `ChatChunk`, `ChatMessage`, `ChatRole`, `TokenUsage`, `FinishReason`, `ChatModelCapabilities`, `ChatCapability`, `ChatLimits`, `ChatValidationException`, `ChatProviderException`, `ChatErrorCode`, `RetryDirective`, `RetryDisposition`, and the `com.viveworks.appbase.ai.testing` shared provider-conformance kit", "`com.viveworks.appbase.ai.governance.GovernedChatModel` and `com.viveworks.appbase.ai.budget.BudgetingChatModel` enforce reactive redaction, content-free telemetry, and pre-I/O budget authorization/reconciliation", "`ChatModelClientServiceConfiguration`, `DefaultChatModelClientServiceConfiguration`, `ChatModelClientServiceGuiceModule`, `ChatModelClientIntegrationService`, `DefaultChatModelClientIntegrationService`, `ChatModelClientIntegrationServiceConfiguration`, and `DefaultChatModelClientIntegrationServiceConfiguration` provide the reactive configuration, wiring, and lifecycle tier"],
+    "evidence": "Release 2.0.0, Phase-01 epic P01-E01 (navaneeth-mysore/Appbase#3069), accepted Spec+Plan navaneeth-mysore/Appbase#3079: the provider-neutral ChatModel SPI is the published contract later AI epics and provider leaves build against (test: com.viveworks.appbase.ai.ChatModelApiTest#publicApiUsesOnlyReactiveReturnTypes asserts the public surface is reactive-only and reflectively enumerated). N03 governance and safe telemetry are planning task #3294 under the same accepted Spec+Plan.",
     "exported_by_bom": true,
     "family": "ai",
     "group_id": "com.viveworks.appbase",
     "id": "com.viveworks.appbase:appbase-ai-core",
-    "limitations": "This task (N01) ships only the neutral models, SPI, and module-boundary tests. Budget authorization (N02), redaction/telemetry (N03), and the provider leaves themselves (N04) land in later tasks of the same epic -- this artifact alone is not yet a usable end-to-end chat client.",
+    "limitations": "N03's streaming boundary uses bounded per-subscription state: it may delay a possible sensitive suffix and reshape provider chunk boundaries/timing until content is provably safe, while preserving content order, backpressure, and cancellation. Candidate overflow, redactor failure, and a stream ending without a terminal chunk fail closed. Provider leaves themselves (N04) remain separate, so this artifact alone is not a usable end-to-end chat client.",
     "module_group": "ai",
     "module_path": "appbase-java/appbase-ai/appbase-ai-core",
     "owning_module": "appbase-java/appbase-ai/appbase-ai-core",
     "packages": [
-      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai", "public_members": 3, "public_type_count": 1, "public_types": ["ChatModel"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai", "public_members": 41, "public_type_count": 8, "public_types": ["ChatModel", "ChatModelClientIntegrationService", "ChatModelClientIntegrationServiceConfiguration", "ChatModelClientServiceConfiguration", "ChatModelClientServiceGuiceModule", "DefaultChatModelClientIntegrationService", "DefaultChatModelClientIntegrationServiceConfiguration", "DefaultChatModelClientServiceConfiguration"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 16, "undocumented_types": 0},
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai.budget", "public_members": 4, "public_type_count": 1, "public_types": ["BudgetingChatModel"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai.governance", "public_members": 5, "public_type_count": 1, "public_types": ["GovernedChatModel"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "supported-public",
@@ -85,18 +110,20 @@
     "backend": "None of its own; a synchronous contract provider leaves implement against, mirroring appbase-ai-core's reactive ChatModel",
     "doc_issue": 3069,
     "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
-    "entry_points": ["`BlockingChatModel`, and the `com.viveworks.appbase.ai.blocking.testing` shared provider-conformance kit; reuses `appbase-ai-core`'s `ChatRequest`, `ChatResponse`, `ChatChunk`, `ChatMessage`, `ChatModelCapabilities`, `ChatProviderException`, and related neutral models rather than duplicating them"],
+    "entry_points": ["`BlockingChatModel`, `com.viveworks.appbase.ai.budget.BlockingBudgetingChatModel`, `com.viveworks.appbase.ai.governance.BlockingGovernedChatModel`, and the `com.viveworks.appbase.ai.blocking.testing` shared provider-conformance kit", "`BlockingChatModelClientServiceConfiguration`, `DefaultBlockingChatModelClientServiceConfiguration`, `BlockingChatModelClientServiceGuiceModule`, `BlockingChatModelClientIntegrationService`, `DefaultBlockingChatModelClientIntegrationService`, `BlockingChatModelClientIntegrationServiceConfiguration`, and `DefaultBlockingChatModelClientIntegrationServiceConfiguration` provide the native synchronous configuration, wiring, and lifecycle tier"],
     "evidence": "Release 2.0.0, Phase-01 epic P01-E01 (navaneeth-mysore/Appbase#3069), accepted Spec+Plan navaneeth-mysore/Appbase#3079 plus the owner-merged dual-API Plan+Spec amendment (navaneeth-mysore/Appbase#4044, develop): the owner-required provider-neutral synchronous sibling of ChatModel is a published contract in its own right (test: com.viveworks.appbase.ai.blocking.BlockingChatModelApiTest#publicApiUsesOnlyBlockingReturnTypes asserts the public surface is blocking-only and reflectively enumerated).",
     "exported_by_bom": true,
     "family": "ai",
     "group_id": "com.viveworks.appbase",
     "id": "com.viveworks.appbase:appbase-ai-core-blocking",
-    "limitations": "At this stage (N01 dual-API amendment) this artifact ships only the neutral-model-reusing synchronous SPI and module-boundary tests, mirroring appbase-ai-core's own N01 scope. The full governed call chain (BudgetLedger authorization/reconciliation, redaction, native synchronous provider-leaf invocation, and the ChatModelClientServiceConfiguration/Guice-module tier) is explicitly N06's job per the amendment, blocked by N01-N04 and not reopening N01-N05 -- this artifact alone is not yet a usable end-to-end chat client.",
+    "limitations": "The synchronous SPI, budget authorization/reconciliation, redaction/telemetry decorator, and Config/Guice/IntegrationService tier are native blocking implementations and do not resolve Reactor or the reactive ChatModel. Provider I/O remains in the separately selected OpenAI or Anthropic leaf.",
     "module_group": "ai",
     "module_path": "appbase-java/appbase-ai/appbase-ai-core-blocking",
     "owning_module": "appbase-java/appbase-ai/appbase-ai-core-blocking",
     "packages": [
-      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai.blocking", "public_members": 3, "public_type_count": 1, "public_types": ["BlockingChatModel"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai.blocking", "public_members": 41, "public_type_count": 8, "public_types": ["BlockingChatModel", "BlockingChatModelClientIntegrationService", "BlockingChatModelClientIntegrationServiceConfiguration", "BlockingChatModelClientServiceConfiguration", "BlockingChatModelClientServiceGuiceModule", "DefaultBlockingChatModelClientIntegrationService", "DefaultBlockingChatModelClientIntegrationServiceConfiguration", "DefaultBlockingChatModelClientServiceConfiguration"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 16, "undocumented_types": 0},
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai.budget", "public_members": 4, "public_type_count": 1, "public_types": ["BlockingBudgetingChatModel"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai.governance", "public_members": 5, "public_type_count": 1, "public_types": ["BlockingGovernedChatModel"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "supported-public",
@@ -131,18 +158,43 @@
     "backend": "None of its own; depended on by both appbase-ai-core (reactive) and appbase-ai-core-blocking (synchronous) as their shared, Reactor-free neutral-model layer",
     "doc_issue": 3069,
     "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
-    "entry_points": ["`ChatRequest`, `ChatResponse`, `ChatChunk`, `ChatMessage`, `ChatRole`, `TokenUsage`, `FinishReason`, `ChatModelCapabilities`, `ChatCapability`, `ChatLimits`, `ChatValidationException`, `ChatProviderException`, `ChatErrorCode`, `RetryDirective`, `RetryDisposition` -- the same package (`com.viveworks.appbase.ai`) as appbase-ai-core, a deliberate split-package-across-jars so no consumer import changes"],
-    "evidence": "Release 2.0.0, Phase-01 epic P01-E01 (navaneeth-mysore/Appbase#3069), split out of appbase-ai-core during PR#52's round-2 H1 review fix (PR#52, not yet merged as of this entry): the neutral request/response/error-taxonomy models both appbase-ai-core and appbase-ai-core-blocking publish as part of their own contracts now ship from this module, so a blocking-only consumer never pulls in Reactor transitively (test: com.viveworks.appbase.ai.blocking.BlockingChatModelApiTest#resolvedRuntimeClasspathNeverContainsReactor proves the resolved classpath, not just the literal pom, is Reactor-free).",
+    "entry_points": ["`ChatRequest`, `ChatResponse`, `ChatChunk`, `ChatMessage`, `ChatRole`, `TokenUsage`, `FinishReason`, `ChatModelCapabilities`, `ChatCapability`, `ChatLimits`, `ChatValidationException`, `ChatProviderException`, `ChatErrorCode`, `RetryDirective`, `RetryDisposition` -- the same package (`com.viveworks.appbase.ai`) as appbase-ai-core, a deliberate split-package-across-jars so no consumer import changes", "`com.viveworks.appbase.ai.governance.ChatRedactor`, `ChatStreamRedactor`, `DefaultChatRedactor`, `ChatRedactionException`, `ChatTelemetry`, and `ChatTelemetryEvent` provide the Reactor-free governance and observation contracts", "`com.viveworks.appbase.ai.budget.BudgetLedger`, `InMemoryBudgetLedger`, `BudgetScope`, `BudgetKey`, `BudgetReservation`, `BudgetOutcome`, `BudgetEstimator`, `BudgetOutcomeClassifier`, and policy exceptions provide one Reactor-free budget contract shared across both API styles"],
+    "evidence": "Release 2.0.0, Phase-01 epic P01-E01 (navaneeth-mysore/Appbase#3069), split out of appbase-ai-core during PR#52's round-2 H1 review fix (PR#52, not yet merged as of this entry): the neutral request/response/error-taxonomy models both appbase-ai-core and appbase-ai-core-blocking publish as part of their own contracts now ship from this module, so a blocking-only consumer never pulls in Reactor transitively (test: com.viveworks.appbase.ai.blocking.BlockingChatModelApiTest#resolvedRuntimeClasspathNeverContainsReactor proves the resolved classpath, not just the literal pom, is Reactor-free). N03 governance and safe telemetry are planning task #3294 under accepted Spec+Plan navaneeth-mysore/Appbase#3079.",
     "exported_by_bom": true,
     "family": "ai",
     "group_id": "com.viveworks.appbase",
     "id": "com.viveworks.appbase:appbase-ai-core-common",
-    "limitations": "Pure model/validation/error-taxonomy layer -- no SPI of its own. The reactive and synchronous SPIs that consume it (ChatModel, BlockingChatModel) live in their own sibling modules, each with its own entry in this file.",
+    "limitations": "The default N03 detector selectively redacts caller-facing PII and credential forms while retaining non-sensitive content. `ChatStreamRedactor` is explicitly per-subscription and stateful so sensitive values split across arbitrary chunk boundaries are not released as fragments; bounded candidate overflow fails closed. Telemetry contracts expose only closed structural dimensions, latency, and optional token usage, never raw prompts, completions, errors, secrets, headers, metadata, or request identifiers. Reactive and synchronous model SPIs remain in sibling modules.",
     "module_group": "ai",
     "module_path": "appbase-java/appbase-ai/appbase-ai-core-common",
     "owning_module": "appbase-java/appbase-ai/appbase-ai-core-common",
     "packages": [
-      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai", "public_members": 13, "public_type_count": 14, "public_types": ["ChatCapability", "ChatChunk", "ChatErrorCode", "ChatMessage", "ChatModelCapabilities", "ChatProviderException", "ChatRequest", "ChatResponse", "ChatRole", "ChatValidationException", "FinishReason", "RetryDirective", "RetryDisposition", "TokenUsage"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai", "public_members": 13, "public_type_count": 14, "public_types": ["ChatCapability", "ChatChunk", "ChatErrorCode", "ChatMessage", "ChatModelCapabilities", "ChatProviderException", "ChatRequest", "ChatResponse", "ChatRole", "ChatValidationException", "FinishReason", "RetryDirective", "RetryDisposition", "TokenUsage"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai.budget", "public_members": 19, "public_type_count": 13, "public_types": ["AbstractBudgetPolicyException", "BudgetEstimator", "BudgetKey", "BudgetLedger", "BudgetOutcome", "BudgetOutcomeClassifier", "BudgetOverrunException", "BudgetReservation", "BudgetScope", "ConcurrentDuplicateCallException", "DuplicateReservationException", "InMemoryBudgetLedger", "StaleBudgetVersionException"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai.governance", "public_members": 18, "public_type_count": 6, "public_types": ["ChatRedactionException", "ChatRedactor", "ChatStreamRedactor", "ChatTelemetry", "ChatTelemetryEvent", "DefaultChatRedactor"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "supported-public",
+    "type": "maven-jar",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-ai-openai",
+    "backend": "An externally configured official `OpenAIClientAsync` or `OpenAIClient`; endpoint and credential resolution remain outside the leaves and credential values never enter neutral models.",
+    "doc_issue": 3069,
+    "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
+    "entry_points": ["`OpenAiChatModel`, `OpenAiAsyncTransport`, and `OpenAiSdkAsyncTransport` for reactive calls; `OpenAiBlockingChatModel`, `OpenAiBlockingTransport`, and `OpenAiSdkBlockingTransport` for native synchronous calls"],
+    "evidence": "Release 2.0.0, Phase-01 epic P01-E01 task N04 (navaneeth-mysore/Appbase#3295), accepted Spec+Plan navaneeth-mysore/Appbase#3079: official OpenAI SDK 5.2.0 provider leaf with injected async transport, neutral wire translation, cancellation, failure/retry mapping, and actual-usage extraction (test: com.viveworks.appbase.ai.openai.OpenAiChatModelTest#passesIdenticalProviderLeafConformance).",
+    "exported_by_bom": true,
+    "family": "ai",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-ai-openai",
+    "limitations": "Reactive and native synchronous OpenAI completion/streaming leaves share neutral-to-SDK wire mapping. Governance is composed explicitly through the matching style's budget and redaction decorators.",
+    "module_group": "ai",
+    "module_path": "appbase-java/appbase-ai/appbase-ai-openai",
+    "owning_module": "appbase-java/appbase-ai/appbase-ai-openai",
+    "packages": [
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai.openai", "public_members": 18, "public_type_count": 6, "public_types": ["OpenAiAsyncTransport", "OpenAiBlockingChatModel", "OpenAiBlockingTransport", "OpenAiChatModel", "OpenAiSdkAsyncTransport", "OpenAiSdkBlockingTransport"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 3, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "supported-public",
@@ -193,16 +245,16 @@
    },
    {
     "artifact_id": "appbase-bootstrap-core",
-    "backend": "YAML bootstrap configuration; the backends are whatever clients the configuration enables",
+    "backend": "YAML bootstrap configuration; the backends are whatever clients the configuration enables. `AppbaseChatTelemetry` uses the existing `MetricService` Micrometer registry, `TracerService` OpenTracing tracer, and `LogService` SLF4J logger.",
     "doc_issue": 1400,
     "docs_destination": "stack-test configuration `appbase-stacktest/src/main/resources/appbase-stacktest-bootstrap.yaml`; Javadoc is not published yet (internal work item 1400)",
-    "entry_points": ["`AppbaseCoreServiceFactory`, `AppbaseClientCoreFactory`, `AppbaseClientServiceFactory`, `AppbaseServiceFactory`, `AppbaseWebServer`, `AppbaseCoreServicesConfiguration`"],
-    "evidence": "§5.7 bootstrap/runtime implementations; §5.3 representative bootstrap paths — Release 1.0 Lean Requirements baseline (reconciled 2026-08-28)",
+    "entry_points": ["`AppbaseCoreServiceFactory`, `AppbaseClientCoreFactory`, `AppbaseClientServiceFactory`, `AppbaseServiceFactory`, `AppbaseWebServer`, `AppbaseCoreServicesConfiguration`", "`com.viveworks.appbase.bootstrap.core.ai.AppbaseChatTelemetry` bridges content-free `ChatTelemetryEvent` observations into bootstrap-managed metrics, tracing, and logging"],
+    "evidence": "§5.7 bootstrap/runtime implementations; §5.3 representative bootstrap paths — Release 1.0 Lean Requirements baseline (reconciled 2026-08-28). The N03 AI telemetry bridge is Phase-01 epic P01-E01 (navaneeth-mysore/Appbase#3069), planning task #3294, under the accepted Spec+Plan navaneeth-mysore/Appbase#3079.",
     "exported_by_bom": true,
     "family": "bootstrap",
     "group_id": "com.viveworks.appbase",
     "id": "com.viveworks.appbase:appbase-bootstrap-core",
-    "limitations": "Pulls in several client modules transitively (Aerospike, AWS, Cassandra, and others). Release coordinate: `1.0.0`.",
+    "limitations": "Pulls in several client modules transitively (Aerospike, AWS, Cassandra, and others). N03 telemetry is deliberately low-cardinality: provider/model values require finite allowlists and otherwise become `other`; prompts, completions, errors, metadata, headers, credentials, and request identifiers are not telemetry fields. Tracing is the repository's existing OpenTracing integration, not OpenTelemetry. Release coordinate: `1.0.0`.",
     "module_group": "bootstrap",
     "module_path": "appbase-java/appbase-bootstrap/appbase-bootstrap-core",
     "owning_module": "appbase-java/appbase-bootstrap/appbase-bootstrap-core",
@@ -210,6 +262,7 @@
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.bootstrap.client", "public_members": 13, "public_type_count": 4, "public_types": ["AppbaseClientCoreFactory", "AppbaseClientServiceFactory", "AppbaseClientServices", "ClientServiceOrder"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.bootstrap.client.factory", "public_members": 187, "public_type_count": 22, "public_types": ["AerospikeClientServiceFactory", "AwsSdkAsyncHttpClientServiceFactory", "AwsSdkHttpClientServiceFactory", "CassandraClientServiceFactory", "ClamAVClientServiceFactory", "DruidSqlClientServiceFactory", "ElasticsearchClientServiceFactory", "ElasticsearchRestClientFactory", "FirebaseAppClientServiceFactory", "FirebaseAuthClientServiceFactory", "JasyncClientServiceFactory", "JpaClientServiceFactory", "KafkaConsumerClientServiceFactory", "KafkaProducerClientServiceFactory", "RedisClientServiceFactory", "S3ClientsServiceFactory", "SmtpClientServiceFactory", "SparkClientServiceFactory", "VitessGrpcClientServiceFactory", "VitessJdbcClientServiceFactory", "VitessJdbiClientServiceFactory", "ZooKeeperClientServiceFactory"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.bootstrap.core", "public_members": 37, "public_type_count": 4, "public_types": ["AppbaseCoreServiceFactory", "AppbaseCoreServices", "AppbaseCoreServicesConfiguration", "CoreServiceOrder"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.bootstrap.core.ai", "public_members": 2, "public_type_count": 1, "public_types": ["AppbaseChatTelemetry"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.bootstrap.core.factory", "public_members": 52, "public_type_count": 13, "public_types": ["ConfigurationServiceFactory", "ExceptionServiceFactory", "JmxServiceFactory", "LogServiceFactory", "LuceneServiceFactory", "MediatorServiceFactory", "MetricServiceFactory", "MicroprofileConfigurationServiceFactory", "MicroprofileServiceRegistryFactory", "ReactorServiceFactory", "ServiceRegistryFactory", "TracerServiceFactory", "ValidationServiceFactory"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.bootstrap.guice", "public_members": 3, "public_type_count": 3, "public_types": ["AppbaseClientServicesModule", "AppbaseCoreServicesModule", "AppbaseServicesModule"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.bootstrap.server", "public_members": 4, "public_type_count": 1, "public_types": ["AppbaseWebServer"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
@@ -603,12 +656,12 @@
     "family": "client",
     "group_id": "com.viveworks.appbase",
     "id": "com.viveworks.appbase:appbase-client-cloud-storage-objectstore",
-    "limitations": "SPI contract (put/get/ranged-get/list/delete) and neutral fake only in this increment -- conditional/versioned put, pagination, multipart upload, and the AWS/GCP/Azure leaf implementations are this task's own disclosed remaining scope (see this module's README). Release coordinate: `2.0.0`.",
+    "limitations": "SPI contract (put/get/ranged-get/list/delete) and neutral fake only in this increment. Conditional/versioned put and cursor pagination are delivered here; multipart/cancellation, AWS/GCP/Azure leaves, cross-leaf conformance, and migration proof are authorized successor work tracked by navaneeth-mysore/Appbase#4085 (see this module's README). Release coordinate: `2.0.0`.",
     "module_group": "cloud",
     "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-storage-objectstore",
     "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-storage-objectstore",
     "packages": [
-      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.storage.objectstore", "public_members": 28, "public_type_count": 5, "public_types": ["Blob", "ByteRange", "InMemoryObjectStoreAccessor", "ObjectStoreAccessor", "ObjectStoreException"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 7, "undocumented_types": 0}
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.storage.objectstore", "public_members": 52, "public_type_count": 8, "public_types": ["Blob", "ByteRange", "InMemoryObjectStoreAccessor", "ListCursor", "ListPage", "ObjectStoreAccessor", "ObjectStoreException", "PutCondition"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 11, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "supported-public",
