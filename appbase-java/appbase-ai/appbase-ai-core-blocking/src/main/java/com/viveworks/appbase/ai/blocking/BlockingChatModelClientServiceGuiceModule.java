@@ -16,6 +16,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 package com.viveworks.appbase.ai.blocking;
 
 import com.viveworks.appbase.core.util.di.guice.AbstractGenericGuiceModule;
@@ -30,21 +31,26 @@ import java.lang.annotation.Annotation;
  * @since 2.0.0
  */
 public final class BlockingChatModelClientServiceGuiceModule
-        extends AbstractGenericGuiceModule<BlockingChatModelClientIntegrationService> {
+        extends AbstractGenericGuiceModule<BlockingChatModelClientIntegrationService>
+{
     public BlockingChatModelClientServiceGuiceModule() {
         super(BlockingChatModelClientIntegrationService.class,
                 DefaultBlockingChatModelClientIntegrationService.class);
     }
+
     public BlockingChatModelClientServiceGuiceModule(final Annotation qualifier) {
         super(BlockingChatModelClientIntegrationService.class,
                 DefaultBlockingChatModelClientIntegrationService.class, qualifier);
     }
+
     public BlockingChatModelClientServiceGuiceModule(final String qualifier) {
         super(BlockingChatModelClientIntegrationService.class,
                 DefaultBlockingChatModelClientIntegrationService.class, qualifier);
     }
+
     public BlockingChatModelClientServiceGuiceModule(
-            final BlockingChatModelClientIntegrationService service) {
+            final BlockingChatModelClientIntegrationService service)
+    {
         super(BlockingChatModelClientIntegrationService.class, service);
     }
 
@@ -55,7 +61,8 @@ public final class BlockingChatModelClientServiceGuiceModule
      * @param qualifier binding qualifier
      */
     public BlockingChatModelClientServiceGuiceModule(
-            final BlockingChatModelClientIntegrationService service, final Annotation qualifier) {
+            final BlockingChatModelClientIntegrationService service, final Annotation qualifier)
+    {
         super(BlockingChatModelClientIntegrationService.class, service, qualifier);
     }
 
@@ -66,11 +73,14 @@ public final class BlockingChatModelClientServiceGuiceModule
      * @param qualifier binding name
      */
     public BlockingChatModelClientServiceGuiceModule(
-            final BlockingChatModelClientIntegrationService service, final String qualifier) {
+            final BlockingChatModelClientIntegrationService service, final String qualifier)
+    {
         super(BlockingChatModelClientIntegrationService.class, service, qualifier);
     }
+
     public BlockingChatModelClientServiceGuiceModule(
-            final Provider<? extends BlockingChatModelClientIntegrationService> provider) {
+            final Provider<? extends BlockingChatModelClientIntegrationService> provider)
+    {
         super(BlockingChatModelClientIntegrationService.class, provider);
     }
 
@@ -82,7 +92,8 @@ public final class BlockingChatModelClientServiceGuiceModule
      */
     public BlockingChatModelClientServiceGuiceModule(
             final Provider<? extends BlockingChatModelClientIntegrationService> provider,
-            final Annotation qualifier) {
+            final Annotation qualifier)
+    {
         super(BlockingChatModelClientIntegrationService.class, provider, qualifier);
     }
 
@@ -94,7 +105,8 @@ public final class BlockingChatModelClientServiceGuiceModule
      */
     public BlockingChatModelClientServiceGuiceModule(
             final Provider<? extends BlockingChatModelClientIntegrationService> provider,
-            final String qualifier) {
+            final String qualifier)
+    {
         super(BlockingChatModelClientIntegrationService.class, provider, qualifier);
     }
 }

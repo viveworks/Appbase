@@ -16,6 +16,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 package com.viveworks.appbase.ai.blocking;
 
 /**
@@ -26,6 +27,8 @@ package com.viveworks.appbase.ai.blocking;
  */
 public interface BlockingChatModelClientIntegrationService extends AutoCloseable {
     BlockingChatModel getClient();
+
     BlockingChatModelClientIntegrationServiceConfiguration getConfiguration();
+
     @Override void close();
 }

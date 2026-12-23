@@ -16,6 +16,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 package com.viveworks.appbase.ai.blocking;
 
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
@@ -35,7 +36,8 @@ import java.util.Objects;
 @Immutable
 @JsonDeserialize(builder = DefaultBlockingChatModelClientIntegrationServiceConfiguration.Builder.class)
 public final class DefaultBlockingChatModelClientIntegrationServiceConfiguration
-        implements BlockingChatModelClientIntegrationServiceConfiguration {
+        implements BlockingChatModelClientIntegrationServiceConfiguration
+{
     private static final Duration DEFAULT_REQUEST_TIMEOUT = Duration.ofSeconds(30);
 
     private final String deploymentName;

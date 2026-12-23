@@ -16,6 +16,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 package com.viveworks.appbase.ai.blocking;
 
 import javax.inject.Inject;
@@ -29,7 +30,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * @since 2.0.0
  */
 public final class DefaultBlockingChatModelClientIntegrationService
-        implements BlockingChatModelClientIntegrationService {
+        implements BlockingChatModelClientIntegrationService
+{
     private final BlockingChatModel client;
     private final DefaultBlockingChatModelClientIntegrationServiceConfiguration configuration;
     private final Runnable closeAction;
@@ -42,13 +44,6 @@ public final class DefaultBlockingChatModelClientIntegrationService
      * @param configuration matching deployment configuration
      */
     @Inject
-    /**
-     * Creates a blocking integration-service lifecycle holder with explicit cleanup.
-     *
-     * @param client configured blocking model
-     * @param configuration matching deployment configuration
-     * @param closeAction cleanup invoked at most once
-     */
     public DefaultBlockingChatModelClientIntegrationService(
             final BlockingChatModel client,
             final DefaultBlockingChatModelClientIntegrationServiceConfiguration configuration)
@@ -57,6 +52,13 @@ public final class DefaultBlockingChatModelClientIntegrationService
         });
     }
 
+    /**
+     * Creates a blocking integration-service lifecycle holder with explicit cleanup.
+     *
+     * @param client configured blocking model
+     * @param configuration matching deployment configuration
+     * @param closeAction cleanup invoked at most once
+     */
     public DefaultBlockingChatModelClientIntegrationService(
             final BlockingChatModel client,
             final DefaultBlockingChatModelClientIntegrationServiceConfiguration configuration,

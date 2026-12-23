@@ -16,6 +16,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 package com.viveworks.appbase.ai.blocking;
 
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
@@ -39,7 +40,8 @@ import java.util.Set;
 @JsonDeserialize(builder = DefaultBlockingChatModelClientServiceConfiguration.Builder.class)
 public final class DefaultBlockingChatModelClientServiceConfiguration
         extends AbstractAppbaseClientServiceConfiguration<DefaultBlockingChatModelClientServiceConfiguration.Builder>
-        implements BlockingChatModelClientServiceConfiguration {
+        implements BlockingChatModelClientServiceConfiguration
+{
     private final DefaultBlockingChatModelClientIntegrationServiceConfiguration defaultConfiguration;
     private final Set<DefaultBlockingChatModelClientIntegrationServiceConfiguration> keyedConfigurations;
     private final Map<String, DefaultBlockingChatModelClientIntegrationServiceConfiguration> byDeployment;
@@ -102,6 +104,7 @@ public final class DefaultBlockingChatModelClientServiceConfiguration
         return defaultConfiguration.equals(that.defaultConfiguration) &&
                 keyedConfigurations.equals(that.keyedConfigurations);
     }
+
     @Override
     public int hashCode() {
         return Objects.hash(super.hashCode(), defaultConfiguration, keyedConfigurations);
