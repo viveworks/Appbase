@@ -73,3 +73,6 @@ jobs:
 
       - name: Prove chunk, usage, and error assertions kill semantic mutants
         run: bash scripts/ci/ai-provider-mapping-mutation-test.sh
+
+      - name: Prove redaction and telemetry assertions kill boundary mutants
+        run: bash scripts/ci/ai-governance-mutation-test.sh
