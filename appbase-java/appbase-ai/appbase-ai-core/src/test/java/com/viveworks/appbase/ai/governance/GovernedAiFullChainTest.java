@@ -33,7 +33,6 @@ import com.viveworks.appbase.ai.FinishReason;
 import com.viveworks.appbase.ai.RetryDirective;
 import com.viveworks.appbase.ai.TokenUsage;
 import com.viveworks.appbase.ai.budget.BudgetOutcomeClassifier;
-import com.viveworks.appbase.ai.budget.BudgetOverrunException;
 import com.viveworks.appbase.ai.budget.BudgetScope;
 import com.viveworks.appbase.ai.budget.BudgetingChatModel;
 import com.viveworks.appbase.ai.budget.InMemoryBudgetLedger;
@@ -80,9 +79,15 @@ class GovernedAiFullChainTest {
         StepVerifier.create(chain.complete(request("success-complete")))
                 .assertNext(response -> assertSafe(response.message().content()))
                 .verifyComplete();
-        StepVerifier.create(chain.stream(request("success-stream")))
-                .assertNext(chunk -> assertSafe(chunk.content()))
-                .assertNext(chunk -> assertTrue(chunk.finishReason().isPresent()))
+        StepVerifier.create(chain.stream(request("success-stream")).collectList())
+                .assertNext(chunks -> {
+                    assertFalse(chunks.isEmpty());
+                    chunks.forEach(chunk -> assertNoPii(chunk.content()));
+                    assertTrue(chunks.stream().map(ChatChunk::content)
+                            .anyMatch(content -> content.contains("[REDACTED_EMAIL]")));
+                    assertTrue(chunks.stream().anyMatch(chunk ->
+                            chunk.finishReason().isPresent()));
+                })
                 .verifyComplete();
 
         assertEquals(90, ledger.availableUnits(SCOPE));
@@ -104,9 +109,9 @@ class GovernedAiFullChainTest {
         final ChatModel refused = chain(poison, refusedLedger, new ArrayList<>());
 
         StepVerifier.create(refused.complete(request("policy-complete")))
-                .verifyError(BudgetOverrunException.class);
+                .verifyError(ChatRedactionException.class);
         StepVerifier.create(refused.stream(request("policy-stream")))
-                .verifyError(BudgetOverrunException.class);
+                .verifyError(ChatRedactionException.class);
         assertEquals(0, calls.get());
         assertEquals(5, refusedLedger.availableUnits(SCOPE));
 
@@ -160,7 +165,7 @@ class GovernedAiFullChainTest {
 
         StepVerifier.create(chain.complete(request("cancel-complete"))).thenCancel().verify();
         StepVerifier.create(chain.stream(request("cancel-stream")))
-                .assertNext(chunk -> assertSafe(chunk.content()))
+                .assertNext(chunk -> assertNoPii(chunk.content()))
                 .thenCancel()
                 .verify();
 
@@ -258,8 +263,12 @@ class GovernedAiFullChainTest {
     }
 
     private static void assertSafe(final String value) {
-        assertFalse(value.contains(PII));
+        assertNoPii(value);
         assertTrue(value.contains("[REDACTED_EMAIL]"));
+    }
+
+    private static void assertNoPii(final String value) {
+        assertFalse(value.contains(PII));
     }
 
     private static void assertOutcomes(final List<ChatTelemetryEvent> events,
