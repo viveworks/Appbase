@@ -556,7 +556,7 @@
     "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-aws/appbase-client-cloud-aws-bedrock",
     "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-aws/appbase-client-cloud-aws-bedrock",
     "packages": [
-      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.aws.bedrock", "public_members": 7, "public_type_count": 2, "public_types": ["BedrockChatModel", "BedrockEmbeddingModel"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.aws.bedrock", "public_members": 7, "public_type_count": 3, "public_types": ["BedrockChatModel", "BedrockEmbeddingModel", "BedrockRetryClassifier"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "supported-public",
