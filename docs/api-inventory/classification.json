@@ -197,6 +197,17 @@
       "support": "internal-implementation",
       "evidence": "aggregator (packaging=pom); per appbase-bom/pom.xml it 'produces no artifact of its own and is not a consumable dependency'."
     },
+    "com.viveworks.appbase:appbase-client-cloud-aws-bedrock": {
+      "family": "ai",
+      "support": "supported-public",
+      "evidence": "Release 2.0.0, Phase-01 epic P01-E03 (navaneeth-mysore/Appbase#3071 N02, navaneeth-mysore/Appbase#3350): AWS Bedrock ChatModel/EmbeddingModel leaf over Converse/ConverseStream and Amazon Titan Text Embeddings' InvokeModel, composed around appbase-ai-core-cloud's N01 boundary. Lives under appbase-client-cloud-aws rather than appbase-ai because CloudBoundaryDependencyConventionTest forbids a software.amazon.awssdk.services.* source reference or a software.amazon.awssdk POM dependency anywhere under the appbase-ai reactor (test: com.viveworks.appbase.client.cloud.aws.bedrock.BedrockChatModelTest, BedrockEmbeddingModelTest).",
+      "entry_points": [
+        "`BedrockChatModel`, `BedrockEmbeddingModel`, `BedrockRetryClassifier`"
+      ],
+      "backend": "An injected `AiCloudClientScope<BedrockRuntimeAsyncClient>`; the leaf never discovers credentials or constructs a raw Bedrock client itself.",
+      "docs_destination": "module README; Javadoc is not published yet (internal work item 1400)",
+      "limitations": "Chat maps Converse/ConverseStream only (no InvokeModel chat path). Embedding recognizes only the Amazon Titan Text Embeddings family (model id containing `titan-embed`); a model without that marker fails every call with `EmbeddingErrorCode.UNSUPPORTED_CAPABILITY` rather than attempting a doomed wire call. Bedrock throttling responses are not known to carry a documented retry-after value, so THROTTLED always reports a retryable delay as unknown rather than a guessed figure. The stream() success content-delta dispatch path is reviewed and compiled this increment but not exercised by an executed test."
+    },
     "com.viveworks.appbase:appbase-client-cloud-aws-common": {
       "family": "client",
       "support": "supported-public",
@@ -681,7 +692,7 @@
       ],
       "backend": "None of its own; composes appbase-client-cloud-core's CloudClientFactory/CloudCredentialReference (the Cloud-side client) with appbase-ai-core's ChatModel/ChatProviderException (the AI-side contract)",
       "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
-      "limitations": "This task (N01) ships only the boundary adapters, dependency-enforcement tests, and shared contract test kit -- no provider leaf exists yet. N02 (Bedrock), N03 (Vertex AI), and N04 (Azure OpenAI) are the leaves that consume this module; this artifact alone is not yet a usable end-to-end chat client."
+      "limitations": "This task (N01) ships only the boundary adapters, dependency-enforcement tests, and shared contract test kit; this artifact alone is not yet a usable end-to-end chat client. N02 (Bedrock, appbase-client-cloud-aws-bedrock) is the first leaf that consumes this module; N03 (Vertex AI) and N04 (Azure OpenAI) remain outstanding."
     },
     "com.viveworks.appbase:appbase-ai-openai": {
       "family": "ai",

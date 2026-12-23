@@ -5,14 +5,14 @@
   "package_classification": {
     "explicit": 14,
     "package_rule": "owner-approved rule-based default recorded on 2026-09-27",
-    "rule": 284
+    "rule": 285
   },
   "schema": 1,
   "summary": {
     "deferred-unsupported": 5,
     "generated-only": 1,
     "internal-implementation": 9,
-    "supported-public": 50
+    "supported-public": 51
   },
   "artifacts": [
    {
@@ -96,7 +96,7 @@
     "module_path": "appbase-java/appbase-ai/appbase-ai-core",
     "owning_module": "appbase-java/appbase-ai/appbase-ai-core",
     "packages": [
-      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai", "public_members": 41, "public_type_count": 8, "public_types": ["ChatModel", "ChatModelClientIntegrationService", "ChatModelClientIntegrationServiceConfiguration", "ChatModelClientServiceConfiguration", "ChatModelClientServiceGuiceModule", "DefaultChatModelClientIntegrationService", "DefaultChatModelClientIntegrationServiceConfiguration", "DefaultChatModelClientServiceConfiguration"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 16, "undocumented_types": 0},
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai", "public_members": 43, "public_type_count": 9, "public_types": ["ChatModel", "ChatModelClientIntegrationService", "ChatModelClientIntegrationServiceConfiguration", "ChatModelClientServiceConfiguration", "ChatModelClientServiceGuiceModule", "DefaultChatModelClientIntegrationService", "DefaultChatModelClientIntegrationServiceConfiguration", "DefaultChatModelClientServiceConfiguration", "EmbeddingModel"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 16, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai.budget", "public_members": 4, "public_type_count": 1, "public_types": ["BudgetingChatModel"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai.governance", "public_members": 5, "public_type_count": 1, "public_types": ["GovernedChatModel"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
     ],
@@ -141,7 +141,7 @@
     "family": "ai",
     "group_id": "com.viveworks.appbase",
     "id": "com.viveworks.appbase:appbase-ai-core-cloud",
-    "limitations": "This task (N01) ships only the boundary adapters, dependency-enforcement tests, and shared contract test kit -- no provider leaf exists yet. N02 (Bedrock), N03 (Vertex AI), and N04 (Azure OpenAI) are the leaves that consume this module; this artifact alone is not yet a usable end-to-end chat client.",
+    "limitations": "This task (N01) ships only the boundary adapters, dependency-enforcement tests, and shared contract test kit; this artifact alone is not yet a usable end-to-end chat client. N02 (Bedrock, appbase-client-cloud-aws-bedrock) is the first leaf that consumes this module; N03 (Vertex AI) and N04 (Azure OpenAI) remain outstanding.",
     "module_group": "ai",
     "module_path": "appbase-java/appbase-ai/appbase-ai-core-cloud",
     "owning_module": "appbase-java/appbase-ai/appbase-ai-core-cloud",
@@ -169,7 +169,7 @@
     "module_path": "appbase-java/appbase-ai/appbase-ai-core-common",
     "owning_module": "appbase-java/appbase-ai/appbase-ai-core-common",
     "packages": [
-      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai", "public_members": 13, "public_type_count": 14, "public_types": ["ChatCapability", "ChatChunk", "ChatErrorCode", "ChatMessage", "ChatModelCapabilities", "ChatProviderException", "ChatRequest", "ChatResponse", "ChatRole", "ChatValidationException", "FinishReason", "RetryDirective", "RetryDisposition", "TokenUsage"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai", "public_members": 21, "public_type_count": 22, "public_types": ["ChatCapability", "ChatChunk", "ChatErrorCode", "ChatMessage", "ChatModelCapabilities", "ChatProviderException", "ChatRequest", "ChatResponse", "ChatRole", "ChatValidationException", "EmbeddingCapability", "EmbeddingErrorCode", "EmbeddingModelCapabilities", "EmbeddingProviderException", "EmbeddingRequest", "EmbeddingResponse", "EmbeddingValidationException", "EmbeddingVector", "FinishReason", "RetryDirective", "RetryDisposition", "TokenUsage"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai.budget", "public_members": 19, "public_type_count": 13, "public_types": ["AbstractBudgetPolicyException", "BudgetEstimator", "BudgetKey", "BudgetLedger", "BudgetOutcome", "BudgetOutcomeClassifier", "BudgetOverrunException", "BudgetReservation", "BudgetScope", "ConcurrentDuplicateCallException", "DuplicateReservationException", "InMemoryBudgetLedger", "StaleBudgetVersionException"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai.governance", "public_members": 18, "public_type_count": 6, "public_types": ["ChatRedactionException", "ChatRedactor", "ChatStreamRedactor", "ChatTelemetry", "ChatTelemetryEvent", "DefaultChatRedactor"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
     ],
@@ -538,6 +538,29 @@
     "reactor_profile": null,
     "support": "internal-implementation",
     "type": "maven-pom",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-client-cloud-aws-bedrock",
+    "backend": "An injected `AiCloudClientScope<BedrockRuntimeAsyncClient>`; the leaf never discovers credentials or constructs a raw Bedrock client itself.",
+    "doc_issue": 1404,
+    "docs_destination": "module README; Javadoc is not published yet (internal work item 1400)",
+    "entry_points": ["`BedrockChatModel`, `BedrockEmbeddingModel`, `BedrockRetryClassifier`"],
+    "evidence": "Release 2.0.0, Phase-01 epic P01-E03 (navaneeth-mysore/Appbase#3071 N02, navaneeth-mysore/Appbase#3350): AWS Bedrock ChatModel/EmbeddingModel leaf over Converse/ConverseStream and Amazon Titan Text Embeddings' InvokeModel, composed around appbase-ai-core-cloud's N01 boundary. Lives under appbase-client-cloud-aws rather than appbase-ai because CloudBoundaryDependencyConventionTest forbids a software.amazon.awssdk.services.* source reference or a software.amazon.awssdk POM dependency anywhere under the appbase-ai reactor (test: com.viveworks.appbase.client.cloud.aws.bedrock.BedrockChatModelTest, BedrockEmbeddingModelTest).",
+    "exported_by_bom": true,
+    "family": "ai",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-client-cloud-aws-bedrock",
+    "limitations": "Chat maps Converse/ConverseStream only (no InvokeModel chat path). Embedding recognizes only the Amazon Titan Text Embeddings family (model id containing `titan-embed`); a model without that marker fails every call with `EmbeddingErrorCode.UNSUPPORTED_CAPABILITY` rather than attempting a doomed wire call. Bedrock throttling responses are not known to carry a documented retry-after value, so THROTTLED always reports a retryable delay as unknown rather than a guessed figure. The stream() success content-delta dispatch path is reviewed and compiled this increment but not exercised by an executed test.",
+    "module_group": "cloud",
+    "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-aws/appbase-client-cloud-aws-bedrock",
+    "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-aws/appbase-client-cloud-aws-bedrock",
+    "packages": [
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.aws.bedrock", "public_members": 7, "public_type_count": 2, "public_types": ["BedrockChatModel", "BedrockEmbeddingModel"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "supported-public",
+    "type": "maven-jar",
     "version": "2.0.0-SNAPSHOT"
    },
    {

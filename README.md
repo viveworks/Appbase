@@ -258,6 +258,7 @@ Published to Maven Central; the latest released version is 1.0.0.
 | `com.viveworks.appbase:appbase-bootstrap-servlet-undertow` | bootstrap |
 | `com.viveworks.appbase:appbase-client-aerospike` | client |
 | `com.viveworks.appbase:appbase-client-cassandra` | client |
+| `com.viveworks.appbase:appbase-client-cloud-aws-bedrock` | ai |
 | `com.viveworks.appbase:appbase-client-cloud-aws-common` | client |
 | `com.viveworks.appbase:appbase-client-cloud-aws-httpclient` | client |
 | `com.viveworks.appbase:appbase-client-cloud-aws-s3` | client |

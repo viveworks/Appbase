@@ -245,7 +245,14 @@
              below instead. -->
         <aerospike-client.version>8.1.5</aerospike-client.version>
         <aerospike-reactor-client.version>8.1.2</aerospike-reactor-client.version>
-        <aws-java-sdk.version>2.17.290</aws-java-sdk.version>
+        <!-- Raised from 2.17.290 for P01-E03-T02/N02 (Appbase#3350): software.amazon.awssdk:bedrockruntime
+             does not exist before 2.20.157, and the Converse/ConverseStream API N02's AC requires
+             (provider/model-neutral chat+stream mapping) needs 2.25.63, the first release containing
+             ConverseRequest/ConverseResponse/ConverseStreamRequest/ConverseStreamResponseHandler
+             (2.25.62 does not). One shared property, one AWS SDK vintage repo-wide: existing
+             S3/httpclient consumers are re-verified by hosted CI against this converged version, not
+             given a second, isolated pin (EA architecture ruling, 2026-12-23T22:18:39Z). -->
+        <aws-java-sdk.version>2.25.63</aws-java-sdk.version>
         <calcite-avatica.version>1.25.0</calcite-avatica.version>
         <cassandra-client.version>4.17.0</cassandra-client.version>
         <curation.version>5.1.0</curation.version>
@@ -1289,6 +1296,16 @@
             <dependency>
                 <groupId>software.amazon.awssdk</groupId>
                 <artifactId>http-client-spi</artifactId>
+                <version>${aws-java-sdk.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>software.amazon.awssdk</groupId>
+                <artifactId>aws-core</artifactId>
+                <version>${aws-java-sdk.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>software.amazon.awssdk</groupId>
+                <artifactId>bedrockruntime</artifactId>
                 <version>${aws-java-sdk.version}</version>
             </dependency>
 
