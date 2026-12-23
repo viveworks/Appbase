@@ -11,7 +11,7 @@
   "summary": {
     "deferred-unsupported": 5,
     "generated-only": 1,
-    "internal-implementation": 9,
+    "internal-implementation": 10,
     "supported-public": 49
   },
   "artifacts": [
@@ -621,6 +621,29 @@
     "support": "supported-public",
     "type": "maven-jar",
     "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-client-cloud-serverless-runtime",
+    "backend": null,
+    "doc_issue": 1404,
+    "docs_destination": null,
+    "entry_points": null,
+    "evidence": "P02-E03 N01 (Appbase#3074 / #3391): initial container-free serverless handler contract and bootstrap lifecycle. Mid-epic — N02-N05 (provider adapters, GraalVM decision, close gates) are not yet landed, and no Release-1.0.0 baseline section or owner support ruling exists yet for this capability. Held internal-implementation until the epic completes and a supported-public classification is recorded with that evidence.",
+    "exported_by_bom": true,
+    "family": "client",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-client-cloud-serverless-runtime",
+    "limitations": null,
+    "module_group": "cloud",
+    "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-serverless-runtime",
+    "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-serverless-runtime",
+    "packages": [
+      {"basis": "artifact", "classification": "implementation-detail", "package": "com.viveworks.appbase.client.cloud.serverless", "public_members": 14, "public_type_count": 5, "reason": "artifact is internal-implementation", "undocumented_members": 10, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "internal-implementation",
+    "type": "maven-jar",
+    "version": "1.0.0-SNAPSHOT"
    },
    {
     "artifact_id": "appbase-client-cloud-storage-objectstore",
