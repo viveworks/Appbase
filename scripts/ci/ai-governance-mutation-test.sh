@@ -72,6 +72,10 @@ mutations = {
         "return safeFailure(failure).flatMap(safe -> Mono.error(safe));",
         "return Mono.error(failure);",
     ),
+    "stream-failure-redaction-bypass": (
+        "return safeFailure(failure).flatMapMany(safe -> Flux.error(safe));",
+        "return Flux.error(failure);",
+    ),
     "telemetry-allowlist-bypass": (
         "return allowlist.contains(value) ? value : OTHER_DIMENSION;",
         "return value;",
@@ -123,9 +127,11 @@ run_mutant stream-redaction-bypass "${GOVERNED_SOURCE}" "${CORE_MODULE}" \
   GovernedAiFullChainTest
 run_mutant failure-redaction-bypass "${GOVERNED_SOURCE}" "${CORE_MODULE}" \
   GovernedChatModelTest
+run_mutant stream-failure-redaction-bypass "${GOVERNED_SOURCE}" "${CORE_MODULE}" \
+  GovernedChatModelTest
 run_mutant telemetry-allowlist-bypass "${TELEMETRY_SOURCE}" "${BOOTSTRAP_MODULE}" \
   AppbaseChatTelemetryTest
 run_mutant telemetry-mdc-bypass "${TELEMETRY_SOURCE}" "${BOOTSTRAP_MODULE}" \
   AppbaseChatTelemetryTest
 
-echo "Mutation receipt: 6/6 governance boundary mutants killed"
+echo "Mutation receipt: 7/7 governance boundary mutants killed"
