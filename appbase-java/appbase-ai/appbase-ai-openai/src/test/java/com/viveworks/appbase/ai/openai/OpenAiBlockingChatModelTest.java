@@ -122,7 +122,8 @@ class OpenAiBlockingChatModelTest {
     }
 
     private record FakeStream(List<ChatCompletionChunk> values, AtomicBoolean closed)
-            implements StreamResponse<ChatCompletionChunk> {
+            implements StreamResponse<ChatCompletionChunk>
+    {
         @Override
         public Stream<ChatCompletionChunk> stream() {
             return values.stream();
