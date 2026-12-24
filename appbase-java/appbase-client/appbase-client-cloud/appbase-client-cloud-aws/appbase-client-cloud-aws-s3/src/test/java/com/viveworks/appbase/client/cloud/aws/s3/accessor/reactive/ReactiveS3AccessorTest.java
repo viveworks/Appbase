@@ -81,17 +81,18 @@ class ReactiveS3AccessorTest {
      * recording).
      */
     private static final class CoreFixtures {
-        final AppbaseCore appbaseCore;
-        final Timer timer;
-        final Timer.Context timerContext;
-        final MetricRegistry metricRegistry;
-        final Tracer tracer;
-        final Span span;
-        final Mediator mediator;
+        private final AppbaseCore appbaseCore;
+        private final Timer timer;
+        private final Timer.Context timerContext;
+        private final MetricRegistry metricRegistry;
+        private final Tracer tracer;
+        private final Span span;
+        private final Mediator mediator;
 
         private CoreFixtures(final AppbaseCore appbaseCore, final Timer timer, final Timer.Context timerContext,
                               final MetricRegistry metricRegistry, final Tracer tracer, final Span span,
-                              final Mediator mediator) {
+                              final Mediator mediator)
+        {
             this.appbaseCore = appbaseCore;
             this.timer = timer;
             this.timerContext = timerContext;
@@ -141,7 +142,8 @@ class ReactiveS3AccessorTest {
 
     @SuppressWarnings("unchecked")
     private static AppbaseClientIntegrationService<S3Clients, ClusterIdValue> mockIntegrationService(
-            final S3Clients s3Clients) {
+            final S3Clients s3Clients)
+    {
         final AppbaseClientIntegrationService<S3Clients, ClusterIdValue> integrationService =
                 Mockito.mock(AppbaseClientIntegrationService.class);
         Mockito.when(integrationService.getClient()).thenReturn(s3Clients);
@@ -164,7 +166,8 @@ class ReactiveS3AccessorTest {
     private static ReactiveS3Accessor accessor(
             final CoreFixtures core,
             final DefaultReactiveOperationConfiguration configuration,
-            final Supplier<AppbaseClientIntegrationService<S3Clients, ClusterIdValue>> borrow) {
+            final Supplier<AppbaseClientIntegrationService<S3Clients, ClusterIdValue>> borrow)
+    {
         return new ReactiveS3Accessor(core.appbaseCore, mockReactorService(), configuration, borrow);
     }
 
@@ -186,7 +189,8 @@ class ReactiveS3AccessorTest {
     void readObjectAsBytesEmitsBytes() {
         final byte[] payload = {1, 2, 3};
         final S3AsyncClient s3AsyncClient = Mockito.mock(S3AsyncClient.class);
-        Mockito.when(s3AsyncClient.getObject(Mockito.any(GetObjectRequest.class), Mockito.any(AsyncResponseTransformer.class)))
+        Mockito.when(s3AsyncClient.getObject(
+                        Mockito.any(GetObjectRequest.class), Mockito.any(AsyncResponseTransformer.class)))
                 .thenReturn(CompletableFuture.completedFuture(responseBytes(payload)));
         final AppbaseClientIntegrationService<S3Clients, ClusterIdValue> integrationService =
                 mockIntegrationService(mockS3Clients(s3AsyncClient));
@@ -215,7 +219,7 @@ class ReactiveS3AccessorTest {
                 .verifyComplete();
 
         Mockito.verify(s3AsyncClient).putObject(
-                PutObjectRequest.builder().bucket("my-bucket").key("object-1").build(),
+                Mockito.eq(PutObjectRequest.builder().bucket("my-bucket").key("object-1").build()),
                 Mockito.any(AsyncRequestBody.class));
         Mockito.verify(integrationService).finalizeOperation();
     }
@@ -272,7 +276,8 @@ class ReactiveS3AccessorTest {
     @SuppressWarnings("unchecked")
     void failedFutureSurfacesS3AccessorException() {
         final S3AsyncClient s3AsyncClient = Mockito.mock(S3AsyncClient.class);
-        Mockito.when(s3AsyncClient.getObject(Mockito.any(GetObjectRequest.class), Mockito.any(AsyncResponseTransformer.class)))
+        Mockito.when(s3AsyncClient.getObject(
+                        Mockito.any(GetObjectRequest.class), Mockito.any(AsyncResponseTransformer.class)))
                 .thenReturn(CompletableFuture.failedFuture(
                         (S3Exception) S3Exception.builder().message("missing").build()));
         final AppbaseClientIntegrationService<S3Clients, ClusterIdValue> integrationService =
@@ -351,7 +356,8 @@ class ReactiveS3AccessorTest {
     @SuppressWarnings("unchecked")
     void timerRecordedForSuccessfulOperation() {
         final S3AsyncClient s3AsyncClient = Mockito.mock(S3AsyncClient.class);
-        Mockito.when(s3AsyncClient.getObject(Mockito.any(GetObjectRequest.class), Mockito.any(AsyncResponseTransformer.class)))
+        Mockito.when(s3AsyncClient.getObject(
+                        Mockito.any(GetObjectRequest.class), Mockito.any(AsyncResponseTransformer.class)))
                 .thenReturn(CompletableFuture.completedFuture(responseBytes(new byte[] {1})));
         final AppbaseClientIntegrationService<S3Clients, ClusterIdValue> integrationService =
                 mockIntegrationService(mockS3Clients(s3AsyncClient));

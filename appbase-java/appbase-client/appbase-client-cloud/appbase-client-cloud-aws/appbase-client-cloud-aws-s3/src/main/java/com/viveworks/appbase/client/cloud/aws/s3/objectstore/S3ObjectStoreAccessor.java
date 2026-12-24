@@ -57,6 +57,8 @@ import java.util.stream.Collectors;
  */
 public final class S3ObjectStoreAccessor implements ObjectStoreAccessor {
 
+    private static final int HTTP_NOT_FOUND = 404;
+
     private final ReactiveS3Accessor delegate;
     private final String bucket;
 
@@ -170,7 +172,7 @@ public final class S3ObjectStoreAccessor implements ObjectStoreAccessor {
             return failure;
         }
         final S3Exception s3Failure = findS3Failure(failure);
-        if (s3Failure != null && s3Failure.statusCode() == 404) {
+        if (s3Failure != null && s3Failure.statusCode() == HTTP_NOT_FOUND) {
             return ObjectStoreException.notFound(op, key);
         }
         return ObjectStoreException.operationFailed(op, key, failure);

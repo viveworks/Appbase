@@ -94,7 +94,8 @@ public class ReactiveS3Accessor extends AbstractReactiveAccessor {
             final AppbaseCore appbaseCore,
             final ReactorService reactorService,
             final ReactiveOperationConfiguration configuration,
-            final Supplier<AppbaseClientIntegrationService<S3Clients, ClusterIdValue>> borrow) {
+            final Supplier<AppbaseClientIntegrationService<S3Clients, ClusterIdValue>> borrow)
+    {
         super(appbaseCore, reactorService, configuration);
         this.borrow = AppbaseUtil.notNull(borrow, "borrow");
     }
@@ -129,7 +130,8 @@ public class ReactiveS3Accessor extends AbstractReactiveAccessor {
         AppbaseUtil.notBlank(bucket, "bucket");
         AppbaseUtil.notBlank(key, "key");
         AppbaseUtil.notNull(destination, "destination");
-        return call(op, client -> client.getObject(getObjectRequest(bucket, key), AsyncResponseTransformer.toFile(destination)))
+        return call(op, client -> client.getObject(
+                        getObjectRequest(bucket, key), AsyncResponseTransformer.toFile(destination)))
                 .thenReturn(destination);
     }
 
@@ -176,6 +178,24 @@ public class ReactiveS3Accessor extends AbstractReactiveAccessor {
     }
 
     /**
+     * Write an object from a local file.
+     *
+     * @param op Operation name, used for metrics/tracing and failure reporting
+     * @param bucket S3 bucket name
+     * @param key S3 key to write to
+     * @param sourcePath Local file path to read the object content from
+     * @return Wrapped {@link Mono} of {@code key}
+     */
+    public Mono<String> writeObject(final String op, final String bucket, final String key, final Path sourcePath) {
+        AppbaseUtil.notNull(op, "op");
+        AppbaseUtil.notBlank(bucket, "bucket");
+        AppbaseUtil.notBlank(key, "key");
+        AppbaseUtil.notNull(sourcePath, "sourcePath");
+        return call(op, client -> client.putObject(putObjectRequest(bucket, key), AsyncRequestBody.fromFile(sourcePath)))
+                .thenReturn(key);
+    }
+
+    /**
      * Read an inclusive byte range as bytes.
      *
      * @param op Operation name, used for metrics/tracing and failure reporting
@@ -198,24 +218,6 @@ public class ReactiveS3Accessor extends AbstractReactiveAccessor {
                 .build();
         return call(op, client -> client.getObject(request, AsyncResponseTransformer.toBytes()))
                 .map(ResponseBytes::asByteArray);
-    }
-
-    /**
-     * Write an object from a local file.
-     *
-     * @param op Operation name, used for metrics/tracing and failure reporting
-     * @param bucket S3 bucket name
-     * @param key S3 key to write to
-     * @param sourcePath Local file path to read the object content from
-     * @return Wrapped {@link Mono} of {@code key}
-     */
-    public Mono<String> writeObject(final String op, final String bucket, final String key, final Path sourcePath) {
-        AppbaseUtil.notNull(op, "op");
-        AppbaseUtil.notBlank(bucket, "bucket");
-        AppbaseUtil.notBlank(key, "key");
-        AppbaseUtil.notNull(sourcePath, "sourcePath");
-        return call(op, client -> client.putObject(putObjectRequest(bucket, key), AsyncRequestBody.fromFile(sourcePath)))
-                .thenReturn(key);
     }
 
     /**
