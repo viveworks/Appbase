@@ -224,6 +224,22 @@
       "docs_destination": "module README; Javadoc is not published yet (internal work item 1400)",
       "limitations": "Uses com.google.genai:google-genai, not the deprecated com.google.cloud:google-cloud-vertexai. Gemini safety ratings are folded into the neutral FinishReason.CONTENT_FILTER mapping only, not surfaced as structured detail. VertexAiGenerativeClient is this leaf's own minimal interface mirroring com.google.genai.AsyncModels, not the SDK's own final Client class, since that type cannot be hand-faked the way Bedrock's interface-shaped SDK client can. The stream() success content-iteration path is reviewed and compiled this increment but not exercised by an executed test, since com.google.genai.ResponseStream's constructor is undocumented."
     },
+    "com.viveworks.appbase:appbase-client-cloud-azure": {
+      "family": "build",
+      "support": "internal-implementation",
+      "evidence": "aggregator (packaging=pom); same role as appbase-client-cloud-gcp per appbase-bom/pom.xml."
+    },
+    "com.viveworks.appbase:appbase-client-cloud-azure-openai": {
+      "family": "ai",
+      "support": "supported-public",
+      "evidence": "Release 2.0.0, Phase-01 epic P01-E03 (navaneeth-mysore/Appbase#3071 N04, navaneeth-mysore/Appbase#3355): Azure OpenAI ChatModel leaf over the official com.openai:openai-java SDK's chat-completions API, composed around appbase-ai-core-cloud's N01 boundary. Lives under appbase-client-cloud-azure rather than appbase-ai because CloudBoundaryDependencyConventionTest forbids a com.openai.* source reference or a com.openai POM dependency anywhere under the appbase-ai reactor (test: com.viveworks.appbase.client.cloud.azure.openai.AzureOpenAiChatModelTest).",
+      "entry_points": [
+        "`AzureOpenAiChatModel`, `AzureOpenAiChatClient`, `AzureOpenAiRetryClassifier`"
+      ],
+      "backend": "An injected `AiCloudClientScope<AzureOpenAiChatClient>`; the leaf never discovers credentials or constructs a raw OpenAIClientAsync itself.",
+      "docs_destination": "module README; Javadoc is not published yet (internal work item 1400)",
+      "limitations": "Uses com.openai:openai-java, not the frozen com.azure:azure-ai-openai or the retired com.azure:azure-ai-inference. tool_calls/function_call finish reasons map to FinishReason.OTHER (no dedicated constant exists). AzureOpenAiChatClient is this leaf's own minimal interface mirroring exactly the two chat-completions operations used, not the SDK's own OpenAIClientAsync (29 unrelated abstract accessors with no default bodies, plus 26 more on its nested WithRawResponse), to avoid ~53 throwaway override methods. stream()'s terminal chunk never reports usage, since this increment does not opt into stream_options.include_usage."
+    },
     "com.viveworks.appbase:appbase-client-cloud-aws-common": {
       "family": "client",
       "support": "supported-public",
