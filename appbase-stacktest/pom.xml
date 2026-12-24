@@ -195,6 +195,26 @@
             <artifactId>appbase-client-kafka</artifactId>
             <version>${appbase.version}</version>
         </dependency>
+        <!-- N05 (#3357): the provider-swap journey test's only use of these is the shared
+             ChatModel interface and each leaf's own injected client interface, test-only. -->
+        <dependency>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-client-cloud-aws-bedrock</artifactId>
+            <version>${appbase.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-client-cloud-gcp-vertexai</artifactId>
+            <version>${appbase.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-client-cloud-azure-openai</artifactId>
+            <version>${appbase.version}</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <profiles>
