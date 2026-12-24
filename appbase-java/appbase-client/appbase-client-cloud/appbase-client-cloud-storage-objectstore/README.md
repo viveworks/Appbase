@@ -13,6 +13,7 @@ object-store leaf is a dependency/config change, never a caller-code change.
 | Conditional/versioned writes | `PutCondition` |
 | Cursor-based listing | `ListCursor`, `ListPage` |
 | Multipart upload handle and part receipt | `MultipartUpload`, `MultipartPart` |
+| Policy-bearing object staging | `MaterializationRequest`, `MaterializationLease`, `MaterializationLeaseManager` |
 | The accessor contract every leaf implements | `ObjectStoreAccessor` |
 | Sanitized failure type | `ObjectStoreException` (extends `appbase-client-cloud-core`'s `CloudClientException`) |
 | The neutral fake every leaf's own test also runs against | `InMemoryObjectStoreAccessor` |
@@ -59,6 +60,22 @@ most 128 active sessions with a 15-minute TTL. It retains bounded chunks instead
 `ByteArrayOutputStream`; exceeding a byte bound aborts the session and fails closed. Real provider
 leaves stream directly into their SDK while enforcing the same portable boundary.
 
+## Object materialization leases
+
+Downstream cloud services never receive an S3/GCS/Blob URI or construct a duplicate storage
+client. They submit a `MaterializationRequest` naming a tenant, object key, purpose/consent,
+target provider/region and bounded TTL to the object-store-owned `MaterializationLeaseManager`.
+The manager authorizes the tenant, enforces same-region/cross-region policy, encrypts and audits
+the staging operation, and returns a `MaterializationLease` containing only a narrow opaque
+reference, provider, region and expiry. A provider leaf resolves that reference internally.
+
+`withLease` binds success, failure, deadline and local cancellation to distinct cleanup reasons.
+Cancellation cleanup is subscribed as asynchronous resource cleanup and continues after the
+caller stops waiting; it does not claim that unrelated remote provider work was terminated.
+Implementations additionally schedule TTL cleanup, make release idempotent, and delete both the
+staged content and opaque-reference mapping. Lease and request diagnostics redact object,
+consent, and opaque-reference values.
+
 ```java
 ObjectStoreAccessor accessor = objectStoreClientFactory.createClient(credentialReference);
 
@@ -103,6 +120,9 @@ bean using this module's types plus `appbase-client-cloud-core`'s `CloudClientFa
 - `BlobTest`, `ByteRangeTest` -- model-type validation and equality.
 - `PutConditionTest`, `ListCursorTest`, `ListPageTest`, `MultipartUploadTest`,
   `MultipartPartTest` -- conditional, pagination, and multipart value contracts.
+- `MaterializationRequestTest`, `MaterializationLeaseTest`,
+  `MaterializationLeaseManagerTest` -- region/TTL policy, opaque-reference boundary, redaction,
+  and cleanup on success/failure/deadline/cancellation.
 - `ObjectStoreExceptionTest` -- hierarchy and message-content checks.
 - `ObjectStoreAccessorContractTest` -- the shared behavioral suite (round-trip, ranged read,
   conditional write, paginated list, multipart completion/abort/cancellation/backpressure,
