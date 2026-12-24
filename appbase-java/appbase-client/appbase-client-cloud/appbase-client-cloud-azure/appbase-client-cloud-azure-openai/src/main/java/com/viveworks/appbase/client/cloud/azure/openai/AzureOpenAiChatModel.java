@@ -229,7 +229,7 @@ public final class AzureOpenAiChatModel implements ChatModel {
                     }
                 }
             });
-        }).onErrorMap(failure -> !(failure instanceof CloudClientException),
+        }).onErrorMap(failure -> !(failure instanceof CloudClientException) && !(failure instanceof ChatProviderException),
                 failure -> wrapCloudFailure("createChatCompletionStreaming", failure));
     }
 

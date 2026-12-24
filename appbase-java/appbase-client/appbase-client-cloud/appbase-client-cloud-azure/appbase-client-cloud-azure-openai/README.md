@@ -9,10 +9,12 @@ credentials, constructs a raw provider client, or implements its own retry loop.
 ## Why this module lives here, not under `appbase-ai`
 
 Every other N02-N04-style AI leaf for a Cloud provider lives beside this one, under
-`appbase-client-cloud-<provider>`, not under the `appbase-ai` reactor. `appbase-ai-core-cloud`'s
-own `CloudBoundaryDependencyConventionTest` forbids a `com.openai.` source reference, or a
-`com.openai` Maven dependency, anywhere under `appbase-ai` — and a real Azure OpenAI leaf cannot
-avoid referencing the SDK's own types directly to call it.
+`appbase-client-cloud-<provider>`, not under the `appbase-ai` reactor, matching the established
+Cloud-provider-leaf placement convention (parallel to the AWS Bedrock and GCP Vertex AI leaves).
+A separate, unrelated `appbase-ai-openai` module already uses this same SDK directly under
+`appbase-ai`, for the non-Cloud, direct-OpenAI-API provider — `com.openai` itself is not
+forbidden under `appbase-ai`; this leaf's placement is purely about which Cloud provider it
+targets, not a dependency restriction.
 
 ## SDK choice: `com.openai:openai-java`, not `com.azure:azure-ai-openai` or `com.azure:azure-ai-inference`
 
@@ -44,6 +46,15 @@ interface whose other surface is irrelevant here.
 
 ## Scope and disclosed simplifications
 
+- **Dependency coordinate: `com.openai:openai-java-core` directly, not the `com.openai:openai-java`
+  aggregator, pinned to 5.12.1 locally rather than via the shared `openai-java.version` property.**
+  `appbase-ai-openai` (a separate, unrelated direct-OpenAI leaf under `appbase-ai`) already
+  manages that property at an older version, and pins the aggregator's transitive
+  `openai-java-client-okhttp` to `test` scope for its own purposes; depending on the aggregator
+  here inherited that scope through the transitive chain down to `openai-java-core`, demoting
+  this leaf's own compile classpath. This leaf's code never references anything from
+  `openai-java-client-okhttp` (no client-construction type), so depending on `openai-java-core`
+  directly, at its own explicit version, avoids the collision entirely.
 - **Chat** maps the chat-completions `create`/`createStreaming` operations only.
 - Unlike Gemini's single combined `systemInstruction` field or Bedrock's dedicated system-message
   list, this SDK's chat-completions request has no singular system slot: every `ChatMessage` maps

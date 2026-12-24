@@ -266,14 +266,6 @@
              via the live Maven Central metadata at the time of this change. -->
         <google-genai.version>2.12.0</google-genai.version>
         <jasync.version>1.2.3</jasync.version>
-        <!-- P01-E03-T04/N04 (Appbase#3355): com.azure:azure-ai-openai (the prior dedicated Azure
-             OpenAI Java SDK) "won't receive updates in its current form" per its own GitHub
-             README, and the separate com.azure:azure-ai-inference SDK was formally retired by
-             Microsoft 2026-08-26. Microsoft's current guidance for Java chat-completion callers
-             (including against Azure OpenAI's v1-compatible endpoint) is the official,
-             provider-neutral com.openai:openai-java SDK, confirmed via live Maven Central
-             metadata at the time of this change. -->
-        <openai-java.version>5.12.1</openai-java.version>
         <jdbi3.version>3.28.0</jdbi3.version>
         <kafka-clients.version>3.9.1</kafka-clients.version>
         <mariadb-java-client.version>2.7.4</mariadb-java-client.version>
@@ -1326,11 +1318,6 @@
                 <groupId>com.google.genai</groupId>
                 <artifactId>google-genai</artifactId>
                 <version>${google-genai.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.openai</groupId>
-                <artifactId>openai-java</artifactId>
-                <version>${openai-java.version}</version>
             </dependency>
 
 

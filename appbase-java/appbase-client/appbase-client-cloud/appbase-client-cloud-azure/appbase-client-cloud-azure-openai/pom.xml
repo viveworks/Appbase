@@ -15,10 +15,10 @@
         OpenAI Java SDK's chat-completions API, pointed at an Azure OpenAI deployment's
         v1-compatible endpoint. Composed around the N01 Cloud-to-AI boundary
         (appbase-ai-core-cloud); never discovers credentials or constructs a raw client itself.
-        Lives under appbase-client-cloud-azure, not appbase-ai, because this is where a direct
-        com.openai dependency is allowed -- CloudBoundaryDependencyConventionTest forbids raw
-        Azure/OpenAI service-client/credential references anywhere under the appbase-ai
-        reactor.</description>
+        Lives under appbase-client-cloud-azure, alongside the other N02-N04 Cloud-provider
+        leaves, not appbase-ai -- a separate, unrelated appbase-ai-openai module already uses
+        this same SDK directly under appbase-ai for the non-Cloud, direct-OpenAI-API
+        provider.</description>
 
     <dependencies>
         <dependency>
@@ -41,9 +41,22 @@
             <artifactId>appbase-client-cloud-core</artifactId>
             <version>${appbase.version}</version>
         </dependency>
+        <!-- Pinned locally to a newer release than the shared openai-java.version property
+             (used by appbase-ai-openai's own, unrelated direct-OpenAI leaf), since this leaf's
+             code was verified against 5.12.1's API shape specifically. The managed
+             openai-java-client-okhttp entry that property feeds is pinned to test scope for that
+             other leaf's own purposes; depending on openai-java-core directly here, as that leaf
+             also does, avoids inheriting that scope through a transitive aggregator dependency. -->
         <dependency>
             <groupId>com.openai</groupId>
-            <artifactId>openai-java</artifactId>
+            <artifactId>openai-java-core</artifactId>
+            <version>5.12.1</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>com.google.errorprone</groupId>
+                    <artifactId>error_prone_annotations</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>io.projectreactor</groupId>

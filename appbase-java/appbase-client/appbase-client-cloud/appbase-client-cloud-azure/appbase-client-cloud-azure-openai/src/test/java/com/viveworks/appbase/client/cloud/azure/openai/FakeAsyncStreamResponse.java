@@ -33,12 +33,12 @@ import java.util.concurrent.Executor;
  */
 final class FakeAsyncStreamResponse<T> implements AsyncStreamResponse<T> {
 
-    private Handler<T> handler;
+    private Handler<? super T> handler;
     private boolean closed;
     private final CompletableFuture<Void> onCompleteFuture = new CompletableFuture<>();
 
     @Override
-    public AsyncStreamResponse<T> subscribe(final Handler<T> handler) {
+    public AsyncStreamResponse<T> subscribe(final Handler<? super T> handler) {
         if (this.handler != null) {
             throw new IllegalStateException("Cannot subscribe more than once");
         }
@@ -47,7 +47,7 @@ final class FakeAsyncStreamResponse<T> implements AsyncStreamResponse<T> {
     }
 
     @Override
-    public AsyncStreamResponse<T> subscribe(final Handler<T> handler, final Executor executor) {
+    public AsyncStreamResponse<T> subscribe(final Handler<? super T> handler, final Executor executor) {
         return subscribe(handler);
     }
 

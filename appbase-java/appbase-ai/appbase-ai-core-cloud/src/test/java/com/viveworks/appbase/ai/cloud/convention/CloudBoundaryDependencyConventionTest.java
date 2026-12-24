@@ -112,12 +112,6 @@ class CloudBoundaryDependencyConventionTest {
                     "raw Azure HTTP pipeline/client construction -- use the injected CloudClientFactory"),
             Map.entry("com.azure.ai.",
                     "raw Azure AI/OpenAI service-client construction -- use the injected CloudClientFactory"),
-            Map.entry("com.openai.",
-                    "raw Azure OpenAI service-client construction (com.azure:azure-ai-openai \"won't receive " +
-                            "updates in its current form\" per its own README, and com.azure:azure-ai-inference " +
-                            "was retired 2026-08-26; com.openai:openai-java is Microsoft's current guidance " +
-                            "for Java callers, including against Azure OpenAI's v1-compatible endpoint) -- " +
-                            "use the injected CloudClientFactory"),
             Map.entry("dev.failsafe.",
                     "leaf-owned retry library -- use CloudRetrySpecs.backoffWithClassification"),
             Map.entry("io.github.resilience4j.",
@@ -139,7 +133,6 @@ class CloudBoundaryDependencyConventionTest {
             "com.google.cloud", "raw GCP service-client dependency -- use the injected CloudClientFactory",
             "com.google.genai", "raw GCP Vertex AI/Gemini service-client dependency -- use the injected CloudClientFactory",
             "com.azure", "raw Azure SDK dependency -- use the injected CloudClientFactory",
-            "com.openai", "raw Azure OpenAI service-client dependency -- use the injected CloudClientFactory",
             "dev.failsafe", "leaf-owned retry library -- use CloudRetrySpecs.backoffWithClassification",
             "io.github.resilience4j", "leaf-owned retry library -- use CloudRetrySpecs.backoffWithClassification"));
 

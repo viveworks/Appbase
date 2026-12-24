@@ -666,7 +666,7 @@
     "doc_issue": 1404,
     "docs_destination": "module README; Javadoc is not published yet (internal work item 1400)",
     "entry_points": ["`AzureOpenAiChatModel`, `AzureOpenAiChatClient`, `AzureOpenAiRetryClassifier`"],
-    "evidence": "Release 2.0.0, Phase-01 epic P01-E03 (navaneeth-mysore/Appbase#3071 N04, navaneeth-mysore/Appbase#3355): Azure OpenAI ChatModel leaf over the official com.openai:openai-java SDK's chat-completions API, composed around appbase-ai-core-cloud's N01 boundary. Lives under appbase-client-cloud-azure rather than appbase-ai because CloudBoundaryDependencyConventionTest forbids a com.openai.* source reference or a com.openai POM dependency anywhere under the appbase-ai reactor (test: com.viveworks.appbase.client.cloud.azure.openai.AzureOpenAiChatModelTest).",
+    "evidence": "Release 2.0.0, Phase-01 epic P01-E03 (navaneeth-mysore/Appbase#3071 N04, navaneeth-mysore/Appbase#3355): Azure OpenAI ChatModel leaf over the official com.openai:openai-java SDK's chat-completions API, pointed at an Azure OpenAI deployment's v1-compatible endpoint, composed around appbase-ai-core-cloud's N01 boundary. Lives under appbase-client-cloud-azure, alongside the other N02-N04 Cloud-provider leaves, rather than appbase-ai -- a separate, unrelated appbase-ai-openai module already uses this same SDK directly under appbase-ai for the non-Cloud, direct-OpenAI-API provider (test: com.viveworks.appbase.client.cloud.azure.openai.AzureOpenAiChatModelTest).",
     "exported_by_bom": true,
     "family": "ai",
     "group_id": "com.viveworks.appbase",
