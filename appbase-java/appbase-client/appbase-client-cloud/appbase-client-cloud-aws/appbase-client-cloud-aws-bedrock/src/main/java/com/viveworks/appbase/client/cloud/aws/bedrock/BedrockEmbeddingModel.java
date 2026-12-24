@@ -154,20 +154,15 @@ public final class BedrockEmbeddingModel implements EmbeddingModel {
     }
 
     private Mono<InvokeModelResponse> callInvokeModel(final String model, final String inputText) {
-        return Mono.create(sink -> {
-            final CompletableFuture<InvokeModelResponse> future;
-            try {
-                final String body = MAPPER.createObjectNode().put("inputText", inputText).toString();
-                future = scope.acquireClient().invokeModel(InvokeModelRequest.builder()
-                        .modelId(model)
-                        .contentType("application/json")
-                        .accept("application/json")
-                        .body(SdkBytes.fromUtf8String(body))
-                        .build());
-            } catch (RuntimeException exception) {
-                sink.error(wrapCloudFailure(exception));
-                return;
-            }
+        return Mono.<InvokeModelResponse>create(sink -> {
+            final String body = MAPPER.createObjectNode().put("inputText", inputText).toString();
+            final CompletableFuture<InvokeModelResponse> future = scope.acquireClient().invokeModel(
+                    InvokeModelRequest.builder()
+                            .modelId(model)
+                            .contentType("application/json")
+                            .accept("application/json")
+                            .body(SdkBytes.fromUtf8String(body))
+                            .build());
             future.whenComplete((value, error) -> {
                 if (future.isCancelled()) {
                     return;
@@ -179,7 +174,8 @@ public final class BedrockEmbeddingModel implements EmbeddingModel {
                 }
             });
             sink.onCancel(() -> future.cancel(true));
-        });
+        }).onErrorMap(failure -> !(failure instanceof CloudClientException),
+                this::wrapCloudFailure);
     }
 
     private IndexedEmbedding toIndexedEmbedding(final int index, final InvokeModelResponse response) {

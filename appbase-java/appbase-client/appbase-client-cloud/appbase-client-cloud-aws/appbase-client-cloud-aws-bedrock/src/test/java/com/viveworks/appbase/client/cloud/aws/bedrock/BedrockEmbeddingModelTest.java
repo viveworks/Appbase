@@ -53,9 +53,9 @@ class BedrockEmbeddingModelTest {
         final AtomicInteger calls = new AtomicInteger();
         final BedrockEmbeddingModel model = modelForInvoke(TITAN_MODEL, request -> {
             final int ordinal = calls.getAndIncrement();
-            final String body = ordinal == 0
-                    ? "{\"embedding\":[0.1,0.2],\"inputTextTokenCount\":4}"
-                    : "{\"embedding\":[0.3,0.4],\"inputTextTokenCount\":5}";
+            final String body = ordinal == 0 ?
+                    "{\"embedding\":[0.1,0.2],\"inputTextTokenCount\":4}" :
+                    "{\"embedding\":[0.3,0.4],\"inputTextTokenCount\":5}";
             return CompletableFuture.completedFuture(InvokeModelResponse.builder()
                     .body(SdkBytes.fromUtf8String(body)).build());
         });

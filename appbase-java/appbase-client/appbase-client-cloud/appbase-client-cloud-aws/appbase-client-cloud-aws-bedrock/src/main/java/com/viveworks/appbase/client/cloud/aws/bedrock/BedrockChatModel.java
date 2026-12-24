@@ -43,7 +43,6 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import software.amazon.awssdk.awscore.exception.AwsServiceException;
 import software.amazon.awssdk.services.bedrockruntime.BedrockRuntimeAsyncClient;
-import software.amazon.awssdk.services.bedrockruntime.model.ConverseRequest;
 import software.amazon.awssdk.services.bedrockruntime.model.ConverseResponse;
 import software.amazon.awssdk.services.bedrockruntime.model.ConverseStreamResponseHandler;
 
@@ -155,15 +154,9 @@ public final class BedrockChatModel implements ChatModel {
     }
 
     private Mono<ConverseResponse> callConverse(final ChatRequest request) {
-        return Mono.create(sink -> {
-            final CompletableFuture<ConverseResponse> future;
-            try {
-                future = scope.acquireClient().converse(
-                        BedrockWireMapper.toConverseRequest(request, maxOutputTokens));
-            } catch (RuntimeException exception) {
-                sink.error(wrapCloudFailure("converse", exception));
-                return;
-            }
+        return Mono.<ConverseResponse>create(sink -> {
+            final CompletableFuture<ConverseResponse> future = scope.acquireClient().converse(
+                    BedrockWireMapper.toConverseRequest(request, maxOutputTokens));
             future.whenComplete((value, error) -> {
                 if (future.isCancelled()) {
                     return;
@@ -175,45 +168,40 @@ public final class BedrockChatModel implements ChatModel {
                 }
             });
             sink.onCancel(() -> future.cancel(true));
-        });
+        }).onErrorMap(failure -> !(failure instanceof CloudClientException),
+                failure -> wrapCloudFailure("converse", failure));
     }
 
     private Flux<ChatChunk> callConverseStream(final ChatRequest request) {
-        return Flux.create(sink -> {
+        return Flux.<ChatChunk>create(sink -> {
             final AtomicLong sequence = new AtomicLong();
             final AtomicReference<FinishReason> finish = new AtomicReference<>();
             final AtomicReference<TokenUsage> usage = new AtomicReference<>();
             final AtomicBoolean terminal = new AtomicBoolean();
-            final CompletableFuture<Void> future;
-            try {
-                future = scope.acquireClient().converseStream(
-                        BedrockWireMapper.toConverseStreamRequest(request, maxOutputTokens),
-                        ConverseStreamResponseHandler.builder()
-                                .subscriber(ConverseStreamResponseHandler.Visitor.builder()
-                                        .onContentBlockDelta(event -> {
-                                            final String text = event.delta() == null ? null :
-                                                    event.delta().text();
-                                            if (text != null && !text.isEmpty()) {
-                                                sink.next(new ChatChunk(request.requestId(),
-                                                        sequence.getAndIncrement(), text,
-                                                        Optional.empty(), Optional.empty(), Map.of()));
-                                            }
-                                        })
-                                        .onMessageStop(event -> finish.set(
-                                                BedrockWireMapper.toFinishReason(event.stopReason())))
-                                        .onMetadata(event -> usage.set(
-                                                BedrockWireMapper.toUsage(event.usage())))
-                                        .build())
-                                .onError(error -> {
-                                    if (terminal.compareAndSet(false, true)) {
-                                        sink.error(wrapCloudFailure("converseStream", error));
-                                    }
-                                })
-                                .build());
-            } catch (RuntimeException exception) {
-                sink.error(wrapCloudFailure("converseStream", exception));
-                return;
-            }
+            final CompletableFuture<Void> future = scope.acquireClient().converseStream(
+                    BedrockWireMapper.toConverseStreamRequest(request, maxOutputTokens),
+                    ConverseStreamResponseHandler.builder()
+                            .subscriber(ConverseStreamResponseHandler.Visitor.builder()
+                                    .onContentBlockDelta(event -> {
+                                        final String text = event.delta() == null ? null :
+                                                event.delta().text();
+                                        if (text != null && !text.isEmpty()) {
+                                            sink.next(new ChatChunk(request.requestId(),
+                                                    sequence.getAndIncrement(), text,
+                                                    Optional.empty(), Optional.empty(), Map.of()));
+                                        }
+                                    })
+                                    .onMessageStop(event -> finish.set(
+                                            BedrockWireMapper.toFinishReason(event.stopReason())))
+                                    .onMetadata(event -> usage.set(
+                                            BedrockWireMapper.toUsage(event.usage())))
+                                    .build())
+                            .onError(error -> {
+                                if (terminal.compareAndSet(false, true)) {
+                                    sink.error(wrapCloudFailure("converseStream", error));
+                                }
+                            })
+                            .build());
             sink.onDispose(() -> future.cancel(true));
             future.whenComplete((value, error) -> {
                 if (sink.isCancelled() || !terminal.compareAndSet(false, true)) {
@@ -233,7 +221,8 @@ public final class BedrockChatModel implements ChatModel {
                     sink.complete();
                 }
             });
-        });
+        }).onErrorMap(failure -> !(failure instanceof CloudClientException),
+                failure -> wrapCloudFailure("converseStream", failure));
     }
 
     private ChatResponse toChatResponse(final ChatRequest request, final ConverseResponse response) {
