@@ -52,7 +52,8 @@ public final class ObjectStoreClientFactory implements CloudClientFactory<Object
      */
     public ObjectStoreClientFactory(
             final Map<CloudProvider, ? extends CloudClientFactory<? extends ObjectStoreAccessor>>
-                    factoriesByProvider) {
+                    factoriesByProvider)
+    {
         AppbaseUtil.notNull(factoriesByProvider, "factoriesByProvider");
         final EnumMap<CloudProvider, CloudClientFactory<? extends ObjectStoreAccessor>> copy =
                 new EnumMap<>(CloudProvider.class);

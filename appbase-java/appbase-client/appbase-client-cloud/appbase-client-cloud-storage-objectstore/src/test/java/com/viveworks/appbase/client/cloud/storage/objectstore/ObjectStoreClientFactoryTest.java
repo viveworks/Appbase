@@ -32,12 +32,14 @@ import java.util.concurrent.atomic.AtomicReference;
 class ObjectStoreClientFactoryTest {
 
     private static CloudCredentialReference reference(
-            final CloudProvider provider, final String tenant) {
+            final CloudProvider provider, final String tenant)
+    {
         return new CloudCredentialReference(provider, tenant, "object-store");
     }
 
     private static Map<CloudProvider, CloudClientFactory<? extends ObjectStoreAccessor>>
-            completeFactories() {
+            completeFactories()
+    {
         final Map<CloudProvider, CloudClientFactory<? extends ObjectStoreAccessor>> factories =
                 new EnumMap<>(CloudProvider.class);
         for (CloudProvider provider : CloudProvider.values()) {
