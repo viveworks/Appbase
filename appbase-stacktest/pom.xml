@@ -260,6 +260,7 @@
                                 <include>**/GitHubOAuthWebPathStackTest.java</include>
                                 <include>**/OAuthProviderWebPathStackTest.java</include>
                                 <include>**/OAuthTwinParityStackTest.java</include>
+                                <include>**/MultiCloudChatModelProviderSwapStackTest.java</include>
                             </includes>
                         </configuration>
                     </execution>
