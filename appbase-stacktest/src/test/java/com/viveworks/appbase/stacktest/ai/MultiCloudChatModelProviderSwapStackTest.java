@@ -33,13 +33,18 @@ import com.openai.models.chat.completions.ChatCompletionChunk;
 import com.openai.models.chat.completions.ChatCompletionCreateParams;
 import com.openai.models.chat.completions.ChatCompletionMessage;
 import com.openai.models.completions.CompletionUsage;
+import com.viveworks.appbase.ai.ChatChunk;
 import com.viveworks.appbase.ai.ChatMessage;
 import com.viveworks.appbase.ai.ChatModel;
+import com.viveworks.appbase.ai.ChatModelCapabilities;
 import com.viveworks.appbase.ai.ChatRequest;
 import com.viveworks.appbase.ai.ChatResponse;
 import com.viveworks.appbase.ai.ChatRole;
 import com.viveworks.appbase.ai.cloud.AiCloudCallDeadline;
 import com.viveworks.appbase.ai.cloud.AiCloudClientScope;
+import com.viveworks.appbase.ai.governance.ChatTelemetryEvent;
+import com.viveworks.appbase.ai.governance.DefaultChatRedactor;
+import com.viveworks.appbase.ai.governance.GovernedChatModel;
 import com.viveworks.appbase.client.cloud.aws.bedrock.BedrockChatModel;
 import com.viveworks.appbase.client.cloud.aws.bedrock.BedrockRetryClassifier;
 import com.viveworks.appbase.client.cloud.azure.openai.AzureOpenAiChatClient;
@@ -52,6 +57,8 @@ import com.viveworks.appbase.client.cloud.gcp.vertexai.VertexAiGenerativeClient;
 import com.viveworks.appbase.client.cloud.gcp.vertexai.VertexAiRetryClassifier;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 import software.amazon.awssdk.services.bedrockruntime.BedrockRuntimeAsyncClient;
 import software.amazon.awssdk.services.bedrockruntime.model.ContentBlock;
 import software.amazon.awssdk.services.bedrockruntime.model.ConverseOutput;
@@ -65,9 +72,11 @@ import software.amazon.awssdk.services.bedrockruntime.model.Message;
 import software.amazon.awssdk.services.bedrockruntime.model.StopReason;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Standard P-008 stacktest arm for P01-E03 N05 (#3357): proves the provider-swap journey Plan AC
@@ -94,6 +103,13 @@ class MultiCloudChatModelProviderSwapStackTest {
         assertCompletesSuccessfully(azureOpenAiModel(), "gpt-4o");
     }
 
+    @Test
+    void governedChatModelComposesOverEachRealLeafRedactingTheRequestBeforeDelegating() {
+        assertGovernedCompletionRedactsBeforeDelegating(bedrockModel(), "amazon.nova-lite-v1:0");
+        assertGovernedCompletionRedactsBeforeDelegating(vertexAiModel(), "gemini-2.5-flash");
+        assertGovernedCompletionRedactsBeforeDelegating(azureOpenAiModel(), "gpt-4o");
+    }
+
     private void assertCompletesSuccessfully(final ChatModel model, final String modelId) {
         final ChatRequest request = new ChatRequest("stacktest-1", modelId,
                 List.of(new ChatMessage(ChatRole.USER, "ping", Map.of())), Map.of());
@@ -103,6 +119,50 @@ class MultiCloudChatModelProviderSwapStackTest {
         Assertions.assertNotNull(response, "expected a successful response from " + modelId);
         Assertions.assertEquals("pong", response.message().content());
         Assertions.assertEquals(ChatRole.ASSISTANT, response.message().role());
+    }
+
+    /**
+     * Wraps a real leaf's {@code ChatModel} in {@link GovernedChatModel} with a thin capturing
+     * decorator in between -- proving redaction runs before the leaf itself ever sees the
+     * request, and that a content-free, bounded telemetry event is recorded, for every leaf.
+     */
+    private void assertGovernedCompletionRedactsBeforeDelegating(final ChatModel leaf, final String modelId) {
+        final AtomicReference<String> capturedRequestText = new AtomicReference<>();
+        final ChatModel capturing = new ChatModel() {
+            @Override
+            public ChatModelCapabilities capabilities() {
+                return leaf.capabilities();
+            }
+
+            @Override
+            public Mono<ChatResponse> complete(final ChatRequest request) {
+                capturedRequestText.set(request.messages().get(0).content());
+                return leaf.complete(request);
+            }
+
+            @Override
+            public Flux<ChatChunk> stream(final ChatRequest request) {
+                return leaf.stream(request);
+            }
+        };
+
+        final List<ChatTelemetryEvent> events = new ArrayList<>();
+        final ChatModel governed = new GovernedChatModel(capturing, new DefaultChatRedactor(), events::add);
+
+        final ChatRequest request = new ChatRequest("stacktest-governed-1", modelId,
+                List.of(new ChatMessage(ChatRole.USER, "contact jane@example.com for details", Map.of())),
+                Map.of());
+
+        final ChatResponse response = governed.complete(request).block(Duration.ofSeconds(5));
+
+        Assertions.assertNotNull(response, "expected a successful governed response from " + modelId);
+        Assertions.assertEquals("pong", response.message().content());
+        Assertions.assertFalse(capturedRequestText.get().contains("jane@example.com"),
+                "the leaf must never see the raw PII for " + modelId);
+        Assertions.assertTrue(capturedRequestText.get().contains("[REDACTED_EMAIL]"),
+                "the leaf must see the redaction marker in place of the PII for " + modelId);
+        Assertions.assertEquals(1, events.size());
+        Assertions.assertEquals(ChatTelemetryEvent.Outcome.SUCCESS, events.get(0).outcome());
     }
 
     private ChatModel bedrockModel() {
