@@ -169,7 +169,7 @@ public final class BedrockEmbeddingModel implements EmbeddingModel {
                 return;
             }
             future.whenComplete((value, error) -> {
-                if (sink.isCancelled()) {
+                if (future.isCancelled()) {
                     return;
                 }
                 if (error != null) {

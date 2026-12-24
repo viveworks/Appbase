@@ -165,7 +165,7 @@ public final class BedrockChatModel implements ChatModel {
                 return;
             }
             future.whenComplete((value, error) -> {
-                if (sink.isCancelled()) {
+                if (future.isCancelled()) {
                     return;
                 }
                 if (error != null) {

@@ -108,7 +108,7 @@ final class BedrockWireMapper {
         return switch (stopReason) {
             case END_TURN, STOP_SEQUENCE -> FinishReason.STOP;
             case MAX_TOKENS -> FinishReason.LENGTH;
-            case CONTENT_FILTERED, GUARDRAIL_INTERVENED -> FinishReason.CONTENT_FILTER;
+            case CONTENT_FILTERED -> FinishReason.CONTENT_FILTER;
             default -> FinishReason.OTHER;
         };
     }
