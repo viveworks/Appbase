@@ -53,6 +53,59 @@ normal (as `appbase-client-cloud-aws-s3` shows for S3).
   increment should add real coverage of the success path once hosted CI confirms the wiring
   compiles.
 
+## Model/capability matrix
+
+| Model id | Chat (`complete`/`stream`) | Embedding (`embed`) |
+| --- | --- | --- |
+| Any Converse-compatible model id (e.g. `amazon.nova-lite-v1:0`) | ✅ complete, stream, system messages | — (not routed here) |
+| A model id containing `titan-embed` (Amazon Titan Text Embeddings) | — (not routed here) | ✅ vector embedding, bounded-concurrency batch |
+| Any other model id | — | ❌ fails fast with `EmbeddingErrorCode.UNSUPPORTED_CAPABILITY`, no wire call attempted |
+
+## Dependency and configuration
+
+```xml
+<dependency>
+    <groupId>com.viveworks.appbase</groupId>
+    <artifactId>appbase-client-cloud-aws-bedrock</artifactId>
+    <version>${appbase.version}</version>
+</dependency>
+```
+
+Both models take an externally constructed `AiCloudClientScope<BedrockRuntimeAsyncClient>` — this
+leaf never discovers AWS credentials or builds a `BedrockRuntimeAsyncClient` itself:
+
+```java
+AiCloudClientScope<BedrockRuntimeAsyncClient> scope = new AiCloudClientScope<>(
+        myCloudClientFactory,                                    // your own CloudClientFactory<BedrockRuntimeAsyncClient>
+        new CloudCredentialReference(CloudProvider.AWS, tenantId, "bedrock-default"));
+
+ChatModel bedrock = new BedrockChatModel(scope, AiCloudCallDeadline.of(Duration.ofSeconds(30)),
+        new BedrockRetryClassifier(), "amazon.nova-lite-v1:0", 500);
+
+EmbeddingModel bedrockEmbeddings = new BedrockEmbeddingModel(scope,
+        AiCloudCallDeadline.of(Duration.ofSeconds(30)), new BedrockRetryClassifier(),
+        "amazon.titan-embed-text-v2:0", 8);
+```
+
+## Governed usage example
+
+`GovernedChatModel` (`appbase-ai-core`) composes over any `ChatModel`, including this leaf,
+with zero leaf-specific code — request/response redaction and content-free telemetry are
+enforced identically regardless of provider:
+
+```java
+ChatModel governed = new GovernedChatModel(bedrock, new DefaultChatRedactor(), ChatTelemetry.NOOP);
+governed.complete(request).subscribe(response -> ...);
+```
+
+## Failure and cancellation semantics
+
+Both models translate every acquisition and call failure — synchronous or asynchronous — into a
+secret-safe `ChatProviderException` (never chains the underlying cause), and the configured
+`AiCloudCallDeadline` actually bounds and cancels a hanging call for both `complete()`/`embed()`
+and `stream()`. `BedrockChatModelContractTest` (N05) proves this formally against the shared
+`AiCloudBoundaryContractTest` kit, the same contract every Cloud leaf in this epic now proves.
+
 ## Tests
 
 `BedrockChatModelTest` and `BedrockEmbeddingModelTest` are this leaf's own fixture-based suites,
@@ -61,3 +114,10 @@ exercising exactly the three operations this leaf calls). They deliberately do n
 shared `ProviderLeafConformance` kit from `appbase-ai-core`: that kit's throttled fixture asserts
 a specific 3-second retry-after delay this leaf does not extract (see above), so reusing it here
 would require fabricating behavior this leaf does not actually implement.
+`BedrockChatModelContractTest` additionally proves the shared Cloud boundary contract (N05).
+
+Run this leaf's own tests from the repository root:
+
+```sh
+mvn -pl appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-aws/appbase-client-cloud-aws-bedrock -am test
+```

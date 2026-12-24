@@ -74,6 +74,56 @@ for the structural reason above.
   guarantees it runs exactly once on every termination path (success, failure, or downstream
   cancellation).
 
+## Model/capability matrix
+
+| Model id | Chat (`complete`/`stream`) |
+| --- | --- |
+| Any Gemini model id accepted by `generateContent`/`generateContentStream` (e.g. `gemini-2.5-flash`) | ✅ complete, stream, system messages |
+
+No embedding capability this increment (unlike the Bedrock leaf, which also implements
+`EmbeddingModel`).
+
+## Dependency and configuration
+
+```xml
+<dependency>
+    <groupId>com.viveworks.appbase</groupId>
+    <artifactId>appbase-client-cloud-gcp-vertexai</artifactId>
+    <version>${appbase.version}</version>
+</dependency>
+```
+
+The model takes an externally constructed `AiCloudClientScope<VertexAiGenerativeClient>` — this
+leaf never discovers GCP credentials or builds a Gen AI SDK `Client` itself:
+
+```java
+AiCloudClientScope<VertexAiGenerativeClient> scope = new AiCloudClientScope<>(
+        myCloudClientFactory,                                    // your own CloudClientFactory<VertexAiGenerativeClient>
+        new CloudCredentialReference(CloudProvider.GCP, tenantId, "vertexai-default"));
+
+ChatModel vertexAi = new VertexAiChatModel(scope, AiCloudCallDeadline.of(Duration.ofSeconds(30)),
+        new VertexAiRetryClassifier(), "gemini-2.5-flash", 500);
+```
+
+## Governed usage example
+
+`GovernedChatModel` (`appbase-ai-core`) composes over any `ChatModel`, including this leaf,
+with zero leaf-specific code — request/response redaction and content-free telemetry are
+enforced identically regardless of provider:
+
+```java
+ChatModel governed = new GovernedChatModel(vertexAi, new DefaultChatRedactor(), ChatTelemetry.NOOP);
+governed.complete(request).subscribe(response -> ...);
+```
+
+## Failure and cancellation semantics
+
+This model translates every acquisition and call failure — synchronous or asynchronous — into a
+secret-safe `ChatProviderException` (never chains the underlying cause), and the configured
+`AiCloudCallDeadline` actually bounds and cancels a hanging call for both `complete()` and
+`stream()`. `VertexAiChatModelContractTest` (N05) proves this formally against the shared
+`AiCloudBoundaryContractTest` kit, the same contract every Cloud leaf in this epic now proves.
+
 ## Tests
 
 `VertexAiChatModelTest` is this leaf's own fixture-based suite, built on
@@ -81,4 +131,11 @@ for the structural reason above.
 exactly the two operations this leaf calls). It deliberately does not reuse the shared
 `ProviderLeafConformance` kit from `appbase-ai-core`, for the same reason `BedrockChatModelTest`
 does not: this leaf's retry classifier does not extract a specific retry-after delay the shared
-kit's throttled fixture asserts.
+kit's throttled fixture asserts. `VertexAiChatModelContractTest` additionally proves the shared
+Cloud boundary contract (N05).
+
+Run this leaf's own tests from the repository root:
+
+```sh
+mvn -pl appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-gcp/appbase-client-cloud-gcp-vertexai -am test
+```

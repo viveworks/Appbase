@@ -92,6 +92,58 @@ interface whose other surface is irrelevant here.
   `https://cognitiveservices.azure.com/.default`); this is noted here, unresolved, since no
   production credential factory ships this increment to be affected by it.
 
+## Model/capability matrix
+
+| Model/deployment id | Chat (`complete`/`stream`) |
+| --- | --- |
+| Any Azure OpenAI chat-completions deployment id (e.g. `gpt-4o`) | ✅ complete, stream, system messages (streaming usage not reported — see above) |
+
+No embedding capability this increment (unlike the Bedrock leaf, which also implements
+`EmbeddingModel`).
+
+## Dependency and configuration
+
+```xml
+<dependency>
+    <groupId>com.viveworks.appbase</groupId>
+    <artifactId>appbase-client-cloud-azure-openai</artifactId>
+    <version>${appbase.version}</version>
+</dependency>
+```
+
+The model takes an externally constructed `AiCloudClientScope<AzureOpenAiChatClient>` — this
+leaf never discovers Azure credentials or builds an OpenAI SDK client itself. A production
+factory is expected to point the OpenAI SDK's own builder at the Azure OpenAI deployment's
+v1-compatible endpoint (`https://<resource>.openai.azure.com/openai/v1/`):
+
+```java
+AiCloudClientScope<AzureOpenAiChatClient> scope = new AiCloudClientScope<>(
+        myCloudClientFactory,                                    // your own CloudClientFactory<AzureOpenAiChatClient>
+        new CloudCredentialReference(CloudProvider.AZURE, tenantId, "azure-openai-default"));
+
+ChatModel azureOpenAi = new AzureOpenAiChatModel(scope, AiCloudCallDeadline.of(Duration.ofSeconds(30)),
+        new AzureOpenAiRetryClassifier(), "gpt-4o", 500);
+```
+
+## Governed usage example
+
+`GovernedChatModel` (`appbase-ai-core`) composes over any `ChatModel`, including this leaf,
+with zero leaf-specific code — request/response redaction and content-free telemetry are
+enforced identically regardless of provider:
+
+```java
+ChatModel governed = new GovernedChatModel(azureOpenAi, new DefaultChatRedactor(), ChatTelemetry.NOOP);
+governed.complete(request).subscribe(response -> ...);
+```
+
+## Failure and cancellation semantics
+
+This model translates every acquisition and call failure — synchronous or asynchronous — into a
+secret-safe `ChatProviderException` (never chains the underlying cause), and the configured
+`AiCloudCallDeadline` actually bounds and cancels a hanging call for both `complete()` and
+`stream()`. `AzureOpenAiChatModelContractTest` (N05) proves this formally against the shared
+`AiCloudBoundaryContractTest` kit, the same contract every Cloud leaf in this epic now proves.
+
 ## Tests
 
 `AzureOpenAiChatModelTest` is this leaf's own fixture-based suite, built on
@@ -99,7 +151,8 @@ interface whose other surface is irrelevant here.
 exactly the two operations this leaf calls). It deliberately does not reuse the shared
 `ProviderLeafConformance` kit from `appbase-ai-core`, for the same reason `BedrockChatModelTest`
 and `VertexAiChatModelTest` do not: this leaf's retry classifier does not extract a specific
-retry-after delay the shared kit's throttled fixture asserts.
+retry-after delay the shared kit's throttled fixture asserts. `AzureOpenAiChatModelContractTest`
+additionally proves the shared Cloud boundary contract (N05).
 
 Unlike the GCP Vertex AI and AWS Bedrock leaves, `stream()`'s full successful content-iteration
 path IS exercised by an executed test here, not just disclosed as a gap: the SDK's
@@ -107,3 +160,9 @@ path IS exercised by an executed test here, not just disclosed as a gap: the SDK
 `FakeAsyncStreamResponse` drives real chunk delivery through the real
 `AsyncStreamResponse.Handler` callbacks `AzureOpenAiChatModel` registers, covering multi-chunk
 delta accumulation and the terminal finish-reason chunk end to end.
+
+Run this leaf's own tests from the repository root:
+
+```sh
+mvn -pl appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-azure/appbase-client-cloud-azure-openai -am test
+```
