@@ -61,22 +61,38 @@ public final class MaterializationLease {
         this.expiresAt = Objects.requireNonNull(expiresAt, "expiresAt must not be null");
     }
 
-    /** @return the opaque, non-URI leaf reference; callers must not log it */
+    /**
+     * Returns the opaque, non-URI leaf reference; callers must not log it.
+     *
+     * @return opaque, non-URI leaf reference
+     */
     public String getOpaqueReference() {
         return opaqueReference;
     }
 
-    /** @return provider permitted to resolve the opaque reference */
+    /**
+     * Returns the provider permitted to resolve the opaque reference.
+     *
+     * @return provider permitted to resolve the opaque reference
+     */
     public CloudProvider getProvider() {
         return provider;
     }
 
-    /** @return staging region */
+    /**
+     * Returns the staging region.
+     *
+     * @return staging region
+     */
     public String getRegion() {
         return region;
     }
 
-    /** @return absolute expiry */
+    /**
+     * Returns the absolute expiry.
+     *
+     * @return absolute expiry
+     */
     public Instant getExpiresAt() {
         return expiresAt;
     }

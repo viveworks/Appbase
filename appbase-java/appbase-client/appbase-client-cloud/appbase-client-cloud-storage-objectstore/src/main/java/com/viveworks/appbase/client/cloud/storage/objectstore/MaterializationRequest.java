@@ -87,47 +87,83 @@ public final class MaterializationRequest {
         }
     }
 
-    /** @return tenant being authorized */
+    /**
+     * Returns the tenant being authorized.
+     *
+     * @return tenant being authorized
+     */
     public String getTenantId() {
         return tenantId;
     }
 
-    /** @return tenant-owned source object key; callers must not log it */
+    /**
+     * Returns the tenant-owned source object key; callers must not log it.
+     *
+     * @return tenant-owned source object key
+     */
     public String getSourceKey() {
         return sourceKey;
     }
 
-    /** @return provider selected by placement policy */
+    /**
+     * Returns the provider selected by placement policy.
+     *
+     * @return provider selected by placement policy
+     */
     public CloudProvider getTargetProvider() {
         return targetProvider;
     }
 
-    /** @return current object region */
+    /**
+     * Returns the current object region.
+     *
+     * @return current object region
+     */
     public String getSourceRegion() {
         return sourceRegion;
     }
 
-    /** @return permitted staging region */
+    /**
+     * Returns the permitted staging region.
+     *
+     * @return permitted staging region
+     */
     public String getTargetRegion() {
         return targetRegion;
     }
 
-    /** @return audited processing purpose */
+    /**
+     * Returns the audited processing purpose.
+     *
+     * @return audited processing purpose
+     */
     public String getPurpose() {
         return purpose;
     }
 
-    /** @return opaque consent-record reference; callers must not log it */
+    /**
+     * Returns the opaque consent-record reference; callers must not log it.
+     *
+     * @return opaque consent-record reference
+     */
     public String getConsentReference() {
         return consentReference;
     }
 
-    /** @return maximum staged-content lifetime */
+    /**
+     * Returns the maximum staged-content lifetime.
+     *
+     * @return maximum staged-content lifetime
+     */
     public Duration getTtl() {
         return ttl;
     }
 
-    /** @return whether policy explicitly approved different source and target regions */
+    /**
+     * Returns whether policy explicitly approved different source and target regions.
+     *
+     * @return whether policy explicitly approved different source and target regions
+     */
     public boolean isCrossRegionAllowed() {
         return crossRegionAllowed;
     }
