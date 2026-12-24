@@ -62,6 +62,7 @@ final class AzureOpenAiWireMapper {
                 case USER -> builder.addUserMessage(message.content());
                 case ASSISTANT -> builder.addMessage(ChatCompletionMessageParam.ofAssistant(
                         ChatCompletionAssistantMessageParam.builder().content(message.content()).build()));
+                default -> throw new IllegalArgumentException("unsupported role: " + message.role());
             }
         }
         return builder.build();

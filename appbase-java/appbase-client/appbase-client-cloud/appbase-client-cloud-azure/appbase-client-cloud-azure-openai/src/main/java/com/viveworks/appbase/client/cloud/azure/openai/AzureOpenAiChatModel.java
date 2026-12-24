@@ -288,8 +288,8 @@ public final class AzureOpenAiChatModel implements ChatModel {
             case HTTP_UNAUTHORIZED -> ChatErrorCode.AUTHENTICATION;
             case HTTP_FORBIDDEN -> ChatErrorCode.AUTHORIZATION;
             case HTTP_TOO_MANY_REQUESTS -> ChatErrorCode.THROTTLED;
-            default -> status >= HTTP_INTERNAL_SERVER_ERROR
-                    ? ChatErrorCode.PROVIDER_UNAVAILABLE : ChatErrorCode.UNKNOWN;
+            default -> status >= HTTP_INTERNAL_SERVER_ERROR ?
+                    ChatErrorCode.PROVIDER_UNAVAILABLE : ChatErrorCode.UNKNOWN;
         };
     }
 
