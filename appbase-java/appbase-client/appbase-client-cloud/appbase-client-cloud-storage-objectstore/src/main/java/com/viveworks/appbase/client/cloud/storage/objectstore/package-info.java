@@ -20,8 +20,8 @@
 /**
  * The provider-neutral object-store SPI
  * ({@link com.viveworks.appbase.client.cloud.storage.objectstore.ObjectStoreAccessor}), its value
- * types, and the neutral fake/contract test kit leaves run the identical behavioral suite
- * against.
+ * types, provider-leaf acquisition factory, and the neutral fake/contract test kit leaves run
+ * the identical behavioral suite against.
  *
  * @author Navaneeth Mysore G
  * @since 2.0.0

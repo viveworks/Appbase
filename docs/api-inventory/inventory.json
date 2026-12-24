@@ -638,7 +638,7 @@
     "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-storage-objectstore",
     "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-storage-objectstore",
     "packages": [
-      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.storage.objectstore", "public_members": 100, "public_type_count": 14, "public_types": ["Blob", "ByteRange", "InMemoryObjectStoreAccessor", "ListCursor", "ListPage", "MaterializationCleanup", "MaterializationLease", "MaterializationLeaseManager", "MaterializationRequest", "MultipartPart", "MultipartUpload", "ObjectStoreAccessor", "ObjectStoreException", "PutCondition"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 11, "undocumented_types": 0}
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.storage.objectstore", "public_members": 102, "public_type_count": 15, "public_types": ["Blob", "ByteRange", "InMemoryObjectStoreAccessor", "ListCursor", "ListPage", "MaterializationCleanup", "MaterializationLease", "MaterializationLeaseManager", "MaterializationRequest", "MultipartPart", "MultipartUpload", "ObjectStoreAccessor", "ObjectStoreClientFactory", "ObjectStoreException", "PutCondition"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 11, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "supported-public",

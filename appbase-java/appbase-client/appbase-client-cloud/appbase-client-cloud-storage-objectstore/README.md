@@ -14,6 +14,7 @@ object-store leaf is a dependency/config change, never a caller-code change.
 | Cursor-based listing | `ListCursor`, `ListPage` |
 | Multipart upload handle and part receipt | `MultipartUpload`, `MultipartPart` |
 | Policy-bearing object staging | `MaterializationRequest`, `MaterializationLease`, `MaterializationLeaseManager` |
+| Tenant-scoped provider-leaf acquisition | `ObjectStoreClientFactory` |
 | The accessor contract every leaf implements | `ObjectStoreAccessor` |
 | Sanitized failure type | `ObjectStoreException` (extends `appbase-client-cloud-core`'s `CloudClientException`) |
 | The neutral fake every leaf's own test also runs against | `InMemoryObjectStoreAccessor` |
@@ -76,6 +77,11 @@ Implementations additionally schedule TTL cleanup, make release idempotent, and 
 staged content and opaque-reference mapping. Lease and request diagnostics redact object,
 consent, and opaque-reference values.
 
+`ObjectStoreClientFactory` is the single acquisition seam used by callers. It requires one leaf
+factory for each closed `CloudProvider`, dispatches the exact tenant-scoped credential reference,
+and never caches or exposes provider SDK clients. Missing leaves and null-returning leaves fail
+closed, while each provider factory remains responsible for resolving its own credential material.
+
 ```java
 ObjectStoreAccessor accessor = objectStoreClientFactory.createClient(credentialReference);
 
@@ -123,6 +129,8 @@ bean using this module's types plus `appbase-client-cloud-core`'s `CloudClientFa
 - `MaterializationRequestTest`, `MaterializationLeaseTest`,
   `MaterializationLeaseManagerTest` -- region/TTL policy, opaque-reference boundary, redaction,
   and cleanup on success/failure/deadline/cancellation.
+- `ObjectStoreClientFactoryTest` -- exact provider dispatch, tenant/reference propagation,
+  independent acquisition, and fail-closed incomplete/null leaf registration.
 - `ObjectStoreExceptionTest` -- hierarchy and message-content checks.
 - `ObjectStoreAccessorContractTest` -- the shared behavioral suite (round-trip, ranged read,
   conditional write, paginated list, multipart completion/abort/cancellation/backpressure,
