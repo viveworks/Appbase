@@ -35,6 +35,15 @@
             <artifactId>appbase-ai-core-cloud</artifactId>
             <version>${appbase.version}</version>
         </dependency>
+        <!-- N05 (#3357): the shared AiCloudBoundaryContractTest kit this leaf's own
+             VertexAiChatModelContractTest extends. -->
+        <dependency>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-ai-core-cloud</artifactId>
+            <version>${appbase.version}</version>
+            <classifier>tests</classifier>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>com.viveworks.appbase</groupId>
             <artifactId>appbase-client-cloud-core</artifactId>

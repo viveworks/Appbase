@@ -68,6 +68,15 @@ final class FakeBedrockRuntimeAsyncClient implements BedrockRuntimeAsyncClient {
         return new FakeBedrockRuntimeAsyncClient(unused(), onConverseStream, unused());
     }
 
+    /** Wires both operations at once, for a fixture one probe must drive through either call style. */
+    static FakeBedrockRuntimeAsyncClient forConverseAndConverseStream(
+            final Function<ConverseRequest, CompletableFuture<ConverseResponse>> onConverse,
+            final BiFunction<ConverseStreamRequest, ConverseStreamResponseHandler,
+                    CompletableFuture<Void>> onConverseStream)
+    {
+        return new FakeBedrockRuntimeAsyncClient(onConverse, onConverseStream, unused());
+    }
+
     static FakeBedrockRuntimeAsyncClient forInvokeModel(
             final Function<InvokeModelRequest, CompletableFuture<InvokeModelResponse>> onInvokeModel)
     {

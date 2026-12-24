@@ -64,6 +64,14 @@ final class FakeAzureOpenAiChatClient implements AzureOpenAiChatClient {
         return new FakeAzureOpenAiChatClient(unused(), onCreateChatCompletionStreaming);
     }
 
+    /** Wires both operations at once, for a fixture one probe must drive through either call style. */
+    static FakeAzureOpenAiChatClient forCreateChatCompletionAndStreaming(
+            final CreateChatCompletionCall onCreateChatCompletion,
+            final CreateChatCompletionStreamingCall onCreateChatCompletionStreaming)
+    {
+        return new FakeAzureOpenAiChatClient(onCreateChatCompletion, onCreateChatCompletionStreaming);
+    }
+
     private static CreateChatCompletionCall unused() {
         return params -> {
             throw new UnsupportedOperationException("not wired for this fixture");

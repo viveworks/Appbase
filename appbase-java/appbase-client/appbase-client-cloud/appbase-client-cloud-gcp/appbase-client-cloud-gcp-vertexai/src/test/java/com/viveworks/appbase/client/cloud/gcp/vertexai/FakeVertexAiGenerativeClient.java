@@ -64,6 +64,13 @@ final class FakeVertexAiGenerativeClient implements VertexAiGenerativeClient {
         return new FakeVertexAiGenerativeClient(unused(), onGenerateContentStream);
     }
 
+    /** Wires both operations at once, for a fixture one probe must drive through either call style. */
+    static FakeVertexAiGenerativeClient forGenerateContentAndStream(
+            final GenerateContentCall onGenerateContent, final GenerateContentStreamCall onGenerateContentStream)
+    {
+        return new FakeVertexAiGenerativeClient(onGenerateContent, onGenerateContentStream);
+    }
+
     private static GenerateContentCall unused() {
         return (model, contents, config) -> {
             throw new UnsupportedOperationException("not wired for this fixture");
