@@ -80,6 +80,17 @@ class AzureOpenAiChatModelTest {
     }
 
     @Test
+    void completeMapsAContentFilteredChatCompletion() {
+        final AzureOpenAiChatModel model = modelForCreateChatCompletion(params ->
+                CompletableFuture.completedFuture(contentFilteredResponse("partial")));
+
+        StepVerifier.create(model.complete(REQUEST))
+                .expectNextMatches(response ->
+                        response.finishReason() == com.viveworks.appbase.ai.FinishReason.CONTENT_FILTER)
+                .verifyComplete();
+    }
+
+    @Test
     void completeReportsInvalidResponseForMalformedOutput() {
         final AzureOpenAiChatModel model = modelForCreateChatCompletion(params ->
                 CompletableFuture.completedFuture(successResponse("")));
@@ -224,6 +235,22 @@ class AzureOpenAiChatModelTest {
         Assertions.assertTrue(captured.get().isClosed(), "a terminal chunk must close the provider transport");
     }
 
+    @Test
+    void streamMapsAContentFilteredTerminalChunk() {
+        final AtomicReference<FakeAsyncStreamResponse<ChatCompletionChunk>> captured = new AtomicReference<>();
+        final AzureOpenAiChatModel model = modelForCreateChatCompletionStreaming(params -> {
+            final FakeAsyncStreamResponse<ChatCompletionChunk> response = new FakeAsyncStreamResponse<>();
+            captured.set(response);
+            return response;
+        });
+
+        StepVerifier.create(model.stream(REQUEST))
+                .then(() -> captured.get().emit(contentFilteredTerminalChunk()))
+                .assertNext(chunk -> Assertions.assertEquals(
+                        com.viveworks.appbase.ai.FinishReason.CONTENT_FILTER, chunk.finishReason().orElseThrow()))
+                .verifyComplete();
+    }
+
     private void verifyFailure(final Mono<ChatResponse> result, final ChatErrorCode code, final boolean retryable) {
         StepVerifier.create(result).expectErrorSatisfies(error -> {
             final ChatProviderException failure = Assertions.assertInstanceOf(ChatProviderException.class, error);
@@ -240,6 +267,20 @@ class AzureOpenAiChatModelTest {
                 .choices(List.of(ChatCompletion.Choice.builder()
                         .index(0L)
                         .finishReason(ChatCompletion.Choice.FinishReason.STOP)
+                        .message(ChatCompletionMessage.builder().content(text).build())
+                        .build()))
+                .usage(CompletionUsage.builder().promptTokens(3L).completionTokens(2L).totalTokens(5L).build())
+                .build();
+    }
+
+    private static ChatCompletion contentFilteredResponse(final String text) {
+        return ChatCompletion.builder()
+                .id("id-1")
+                .created(1L)
+                .model(MODEL)
+                .choices(List.of(ChatCompletion.Choice.builder()
+                        .index(0L)
+                        .finishReason(ChatCompletion.Choice.FinishReason.CONTENT_FILTER)
                         .message(ChatCompletionMessage.builder().content(text).build())
                         .build()))
                 .usage(CompletionUsage.builder().promptTokens(3L).completionTokens(2L).totalTokens(5L).build())
@@ -267,6 +308,19 @@ class AzureOpenAiChatModelTest {
                         .index(0L)
                         .delta(ChatCompletionChunk.Choice.Delta.builder().build())
                         .finishReason(ChatCompletionChunk.Choice.FinishReason.STOP)
+                        .build()))
+                .build();
+    }
+
+    private static ChatCompletionChunk contentFilteredTerminalChunk() {
+        return ChatCompletionChunk.builder()
+                .id("chunk-1")
+                .created(1L)
+                .model(MODEL)
+                .choices(List.of(ChatCompletionChunk.Choice.builder()
+                        .index(0L)
+                        .delta(ChatCompletionChunk.Choice.Delta.builder().build())
+                        .finishReason(ChatCompletionChunk.Choice.FinishReason.CONTENT_FILTER)
                         .build()))
                 .build();
     }
