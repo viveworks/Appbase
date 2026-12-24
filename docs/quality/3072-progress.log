@@ -5,3 +5,5 @@
 2026-12-24T14:49:24Z | EPIC 3072 | CI_FINDING | TASK 4085 | af57a7ee13db99306f62a9d050224f37d547e496 | Public Checkstyle found 13 one-line getter Javadocs; governed run green; documentation-only successor prepared
 2026-12-24T19:13:39Z | EPIC 3072 | REVIEW_APPROVED | TASK 4085 | ddd4dcfe85f2132d67dc6e781692fffc95a038c6 | Agent 246 native review 6500192296 approved C0/H0/M0/L0; governed and public exact-head CI green
 2026-12-24T19:19:16Z | EPIC 3072 | TASK_STARTED | TASK 4085 | ddd4dcfe85f2132d67dc6e781692fffc95a038c6 | Add complete three-provider object-store client acquisition seam before provider leaves
+2026-12-24T20:44:56Z | EPIC 3072 | REVIEW_APPROVED | TASK 4085 | 3ffdd2fa4ff6a3bd4713e3232c0382d91ade3dc5 | Agent 246 recovery review 6500910204 approved C0/H0/M0/L0; procedural M1 closed with source and CI unchanged
+2026-12-24T20:56:51Z | EPIC 3072 | TASK_STARTED | TASK 4085 | 3ffdd2fa4ff6a3bd4713e3232c0382d91ade3dc5 | Adapt existing pooled ReactiveS3Accessor to neutral streaming put, get/range, native pagination/list, and delete SPI operations

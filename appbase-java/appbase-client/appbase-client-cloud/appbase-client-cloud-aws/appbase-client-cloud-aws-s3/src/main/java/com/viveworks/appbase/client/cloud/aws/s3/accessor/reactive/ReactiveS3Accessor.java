@@ -28,6 +28,7 @@ import com.viveworks.appbase.client.cloud.aws.s3.accessor.S3AccessorException;
 import com.viveworks.appbase.core.AppbaseCore;
 import com.viveworks.appbase.core.service.reactive.reactor.ReactorService;
 import com.viveworks.appbase.core.util.AppbaseUtil;
+import org.reactivestreams.Publisher;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import software.amazon.awssdk.core.ResponseBytes;
@@ -37,9 +38,11 @@ import software.amazon.awssdk.services.s3.S3AsyncClient;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Object;
 
+import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
@@ -149,6 +152,55 @@ public class ReactiveS3Accessor extends AbstractReactiveAccessor {
     }
 
     /**
+     * Stream an object without buffering the complete body in this accessor.
+     *
+     * @param op Operation name, used for metrics/tracing and failure reporting
+     * @param bucket S3 bucket name
+     * @param key S3 key to write to
+     * @param content Backpressure-aware byte-buffer publisher
+     * @return Wrapped {@link Mono} of {@code key}
+     */
+    public Mono<String> writeObject(
+            final String op,
+            final String bucket,
+            final String key,
+            final Publisher<ByteBuffer> content)
+    {
+        AppbaseUtil.notNull(op, "op");
+        AppbaseUtil.notBlank(bucket, "bucket");
+        AppbaseUtil.notBlank(key, "key");
+        AppbaseUtil.notNull(content, "content");
+        return call(op, client -> client.putObject(
+                putObjectRequest(bucket, key), AsyncRequestBody.fromPublisher(content)))
+                .thenReturn(key);
+    }
+
+    /**
+     * Read an inclusive byte range as bytes.
+     *
+     * @param op Operation name, used for metrics/tracing and failure reporting
+     * @param bucket S3 bucket name
+     * @param key S3 key to read
+     * @param rangeHeader HTTP range value such as {@code bytes=0-9}
+     * @return Wrapped {@link Mono} of the requested bytes
+     */
+    public Mono<byte[]> readObjectRangeAsBytes(
+            final String op, final String bucket, final String key, final String rangeHeader)
+    {
+        AppbaseUtil.notNull(op, "op");
+        AppbaseUtil.notBlank(bucket, "bucket");
+        AppbaseUtil.notBlank(key, "key");
+        AppbaseUtil.notBlank(rangeHeader, "rangeHeader");
+        final GetObjectRequest request = GetObjectRequest.builder()
+                .bucket(bucket)
+                .key(key)
+                .range(rangeHeader)
+                .build();
+        return call(op, client -> client.getObject(request, AsyncResponseTransformer.toBytes()))
+                .map(ResponseBytes::asByteArray);
+    }
+
+    /**
      * Write an object from a local file.
      *
      * @param op Operation name, used for metrics/tracing and failure reporting
@@ -205,6 +257,35 @@ public class ReactiveS3Accessor extends AbstractReactiveAccessor {
                 svc -> Mono.fromFuture(() -> svc.getClient().getS3AsyncClient().listObjectsV2(request))
                         .flatMapMany(response -> Flux.fromIterable(response.contents()).map(S3Object::key)),
                 svc -> Mono.fromRunnable(svc::finalizeOperation)));
+    }
+
+    /**
+     * Fetch one native S3 listing page, preserving its continuation token and object metadata.
+     *
+     * @param op Operation name, used for metrics/tracing and failure reporting
+     * @param bucket S3 bucket name
+     * @param prefix Key prefix, including the empty prefix
+     * @param continuationToken Opaque token from the preceding page, or {@code null}
+     * @param pageSize Maximum number of objects requested
+     * @return Wrapped native page response
+     */
+    public Mono<ListObjectsV2Response> listObjectsPage(
+            final String op,
+            final String bucket,
+            final String prefix,
+            final String continuationToken,
+            final int pageSize)
+    {
+        AppbaseUtil.notNull(op, "op");
+        AppbaseUtil.notBlank(bucket, "bucket");
+        AppbaseUtil.notNull(prefix, "prefix");
+        final ListObjectsV2Request request = ListObjectsV2Request.builder()
+                .bucket(bucket)
+                .prefix(prefix)
+                .continuationToken(continuationToken)
+                .maxKeys(pageSize)
+                .build();
+        return call(op, client -> client.listObjectsV2(request));
     }
 
     /**

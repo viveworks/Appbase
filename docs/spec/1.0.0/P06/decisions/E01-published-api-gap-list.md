@@ -6,7 +6,7 @@
 
 ## Raw public surface
 
-**1698** `.java` files under a `src/main/java` root declare a top-level-looking `public` type. Reproduce it from the repository root with this command:
+**1700** `.java` files under a `src/main/java` root declare a top-level-looking `public` type. Reproduce it from the repository root with this command:
 
 ```sh
 grep -rlE '^\s*public\s+(final\s+|abstract\s+|sealed\s+)?(interface|class|enum|record)\s' \
@@ -15,13 +15,13 @@ grep -rlE '^\s*public\s+(final\s+|abstract\s+|sealed\s+)?(interface|class|enum|r
 
 `appbase-cloud` is absent in this tree; `find` reports it on stderr and the count is unaffected.
 
-Per module group (each `src/main/java` root attributed by the longest `module_groups` prefix, so a nested group such as `cloud` is not also counted in its parent): ai 64, bootstrap 90, client 548, cloud 116, core 553, service 327.
+Per module group (each `src/main/java` root attributed by the longest `module_groups` prefix, so a nested group such as `cloud` is not also counted in its parent): ai 64, bootstrap 90, client 548, cloud 118, core 553, service 327.
 
 This raw file count is an upper bound on the surface, not the work list: it counts every artifact, internal and deferred ones included, and a `public` nested type. The measured work below counts only supported-public packages.
 
 ## Work list
 
-**Package split:** the owner-approved package rule classified 283 packages; explicit rules classified 14.
+**Package split:** the owner-approved package rule classified 284 packages; explicit rules classified 14.
 
 Counts cover **supported-public Java artifacts**, and within them only packages classified
 `supported-public`. Packages still `unclassified` are counted separately — they are an upper
@@ -36,7 +36,7 @@ Members are public methods/constructors (interface methods included), found stat
 | work item 1401 | client | 14 | 450 | 0 | 1520 | 0 | 6080 | 6080 |
 | work item 1402 | core | 1 | 566 | 0 | 1121 | 0 | 4484 | 4484 |
 | work item 1403 | service | 16 | 322 | 0 | 1118 | 0 | 4472 | 4472 |
-| work item 1404 | cloud | 5 | 114 | 0 | 20 | 0 | 80 | 80 |
+| work item 1404 | cloud | 5 | 116 | 0 | 20 | 0 | 80 | 80 |
 | work item 1406 | wizard-frontend | 1 | 106 | 0 | 0 | 0 | 0 | 0 |
 | — | config-wizard | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | — | stacktest | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
