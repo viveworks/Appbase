@@ -104,7 +104,8 @@ class CloudBoundaryDependencyConventionTest {
             Map.entry("com.google.genai.",
                     "raw GCP Vertex AI/Gemini service-client construction (com.google.cloud:google-cloud-vertexai's " +
                             "generative-AI module was deprecated 2025-06-24, shut down 2026-06-24; " +
-                            "com.google.genai:google-genai is its current replacement) -- use the injected CloudClientFactory"),
+                            "com.google.genai:google-genai is its current replacement) -- " +
+                            "use the injected CloudClientFactory"),
             Map.entry("com.azure.identity.",
                     "Azure credential chain -- use the injected CloudClientFactory"),
             Map.entry("com.azure.core.http.",

@@ -28,7 +28,8 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * The provider SDK client type this leaf injects as {@code T} into {@link com.viveworks.appbase.ai.cloud.AiCloudClientScope}.
+ * The provider SDK client type this leaf injects as {@code T} into
+ * {@link com.viveworks.appbase.ai.cloud.AiCloudClientScope}.
  *
  * <p>Not the literal {@code com.google.genai.Client} SDK entry point directly -- unlike AWS
  * Bedrock's {@code BedrockRuntimeAsyncClient}, which is an interface and so is directly
