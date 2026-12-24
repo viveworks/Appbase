@@ -208,6 +208,22 @@
       "docs_destination": "module README; Javadoc is not published yet (internal work item 1400)",
       "limitations": "Chat maps Converse/ConverseStream only (no InvokeModel chat path). Embedding recognizes only the Amazon Titan Text Embeddings family (model id containing `titan-embed`); a model without that marker fails every call with `EmbeddingErrorCode.UNSUPPORTED_CAPABILITY` rather than attempting a doomed wire call. Bedrock throttling responses are not known to carry a documented retry-after value, so THROTTLED always reports a retryable delay as unknown rather than a guessed figure. The stream() success content-delta dispatch path is reviewed and compiled this increment but not exercised by an executed test."
     },
+    "com.viveworks.appbase:appbase-client-cloud-gcp": {
+      "family": "build",
+      "support": "internal-implementation",
+      "evidence": "aggregator (packaging=pom); per appbase-bom/pom.xml it 'produces no artifact of its own and is not a consumable dependency'."
+    },
+    "com.viveworks.appbase:appbase-client-cloud-gcp-vertexai": {
+      "family": "ai",
+      "support": "supported-public",
+      "evidence": "Release 2.0.0, Phase-01 epic P01-E03 (navaneeth-mysore/Appbase#3071 N03, navaneeth-mysore/Appbase#3352): GCP Vertex AI (Gemini) ChatModel leaf over the Google Gen AI SDK's generateContent/generateContentStream API, composed around appbase-ai-core-cloud's N01 boundary. Lives under appbase-client-cloud-gcp rather than appbase-ai because CloudBoundaryDependencyConventionTest forbids a com.google.genai.* source reference or a com.google.genai POM dependency anywhere under the appbase-ai reactor (test: com.viveworks.appbase.client.cloud.gcp.vertexai.VertexAiChatModelTest).",
+      "entry_points": [
+        "`VertexAiChatModel`, `VertexAiGenerativeClient`, `VertexAiRetryClassifier`"
+      ],
+      "backend": "An injected `AiCloudClientScope<VertexAiGenerativeClient>`; the leaf never discovers credentials or constructs a raw com.google.genai.Client itself.",
+      "docs_destination": "module README; Javadoc is not published yet (internal work item 1400)",
+      "limitations": "Uses com.google.genai:google-genai, not the deprecated com.google.cloud:google-cloud-vertexai. Gemini safety ratings are folded into the neutral FinishReason.CONTENT_FILTER mapping only, not surfaced as structured detail. VertexAiGenerativeClient is this leaf's own minimal interface mirroring com.google.genai.AsyncModels, not the SDK's own final Client class, since that type cannot be hand-faked the way Bedrock's interface-shaped SDK client can. The stream() success content-iteration path is reviewed and compiled this increment but not exercised by an executed test, since com.google.genai.ResponseStream's constructor is undocumented."
+    },
     "com.viveworks.appbase:appbase-client-cloud-aws-common": {
       "family": "client",
       "support": "supported-public",

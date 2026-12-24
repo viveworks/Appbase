@@ -5,14 +5,14 @@
   "package_classification": {
     "explicit": 14,
     "package_rule": "owner-approved rule-based default recorded on 2026-09-27",
-    "rule": 285
+    "rule": 286
   },
   "schema": 1,
   "summary": {
     "deferred-unsupported": 5,
     "generated-only": 1,
-    "internal-implementation": 9,
-    "supported-public": 51
+    "internal-implementation": 10,
+    "supported-public": 52
   },
   "artifacts": [
    {
@@ -662,6 +662,50 @@
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.core.identity", "public_members": 3, "public_type_count": 3, "public_types": ["CloudCredentialReferenceResolver", "CloudIdentityPrecedence", "CloudIdentityResolutionException"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.core.naming", "public_members": 1, "public_type_count": 1, "public_types": ["CloudClientNames"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.core.retry", "public_members": 3, "public_type_count": 4, "public_types": ["CloudRetryClassification", "CloudRetryClassifier", "CloudRetrySpecs", "DefaultCloudRetryClassifier"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 1, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "supported-public",
+    "type": "maven-jar",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-client-cloud-gcp",
+    "backend": null,
+    "doc_issue": 1404,
+    "docs_destination": null,
+    "entry_points": null,
+    "evidence": "aggregator (packaging=pom); per appbase-bom/pom.xml it 'produces no artifact of its own and is not a consumable dependency'.",
+    "exported_by_bom": false,
+    "family": "build",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-client-cloud-gcp",
+    "limitations": null,
+    "module_group": "cloud",
+    "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-gcp",
+    "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-gcp",
+    "packages": [],
+    "reactor_profile": null,
+    "support": "internal-implementation",
+    "type": "maven-pom",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-client-cloud-gcp-vertexai",
+    "backend": "An injected `AiCloudClientScope<VertexAiGenerativeClient>`; the leaf never discovers credentials or constructs a raw com.google.genai.Client itself.",
+    "doc_issue": 1404,
+    "docs_destination": "module README; Javadoc is not published yet (internal work item 1400)",
+    "entry_points": ["`VertexAiChatModel`, `VertexAiGenerativeClient`, `VertexAiRetryClassifier`"],
+    "evidence": "Release 2.0.0, Phase-01 epic P01-E03 (navaneeth-mysore/Appbase#3071 N03, navaneeth-mysore/Appbase#3352): GCP Vertex AI (Gemini) ChatModel leaf over the Google Gen AI SDK's generateContent/generateContentStream API, composed around appbase-ai-core-cloud's N01 boundary. Lives under appbase-client-cloud-gcp rather than appbase-ai because CloudBoundaryDependencyConventionTest forbids a com.google.genai.* source reference or a com.google.genai POM dependency anywhere under the appbase-ai reactor (test: com.viveworks.appbase.client.cloud.gcp.vertexai.VertexAiChatModelTest).",
+    "exported_by_bom": true,
+    "family": "ai",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-client-cloud-gcp-vertexai",
+    "limitations": "Uses com.google.genai:google-genai, not the deprecated com.google.cloud:google-cloud-vertexai. Gemini safety ratings are folded into the neutral FinishReason.CONTENT_FILTER mapping only, not surfaced as structured detail. VertexAiGenerativeClient is this leaf's own minimal interface mirroring com.google.genai.AsyncModels, not the SDK's own final Client class, since that type cannot be hand-faked the way Bedrock's interface-shaped SDK client can. The stream() success content-iteration path is reviewed and compiled this increment but not exercised by an executed test, since com.google.genai.ResponseStream's constructor is undocumented.",
+    "module_group": "cloud",
+    "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-gcp/appbase-client-cloud-gcp-vertexai",
+    "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-gcp/appbase-client-cloud-gcp-vertexai",
+    "packages": [
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.gcp.vertexai", "public_members": 6, "public_type_count": 3, "public_types": ["VertexAiChatModel", "VertexAiGenerativeClient", "VertexAiRetryClassifier"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "supported-public",

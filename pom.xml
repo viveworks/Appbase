@@ -259,6 +259,12 @@
         <elasticsearch-client.version>8.5.3</elasticsearch-client.version>
         <hikaricp.version>5.0.0</hikaricp.version>
         <firebase-admin.version>9.3.0</firebase-admin.version>
+        <!-- P01-E03-T03/N03 (Appbase#3352): com.google.cloud:google-cloud-vertexai's own
+             generative-AI module was deprecated by Google 2025-06-24 with a shutdown date of
+             2026-06-24, already past. com.google.genai:google-genai is Google's current,
+             recommended unified client for the Gemini Developer API and Vertex AI, confirmed
+             via the live Maven Central metadata at the time of this change. -->
+        <google-genai.version>2.12.0</google-genai.version>
         <jasync.version>1.2.3</jasync.version>
         <jdbi3.version>3.28.0</jdbi3.version>
         <kafka-clients.version>3.9.1</kafka-clients.version>
@@ -1307,6 +1313,11 @@
                 <groupId>software.amazon.awssdk</groupId>
                 <artifactId>bedrockruntime</artifactId>
                 <version>${aws-java-sdk.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.genai</groupId>
+                <artifactId>google-genai</artifactId>
+                <version>${google-genai.version}</version>
             </dependency>
 
 

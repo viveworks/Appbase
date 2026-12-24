@@ -107,6 +107,11 @@
             </dependency>
             <dependency>
                 <groupId>com.viveworks.appbase</groupId>
+                <artifactId>appbase-client-cloud-gcp-vertexai</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.viveworks.appbase</groupId>
                 <artifactId>appbase-client-cloud-core</artifactId>
                 <version>${project.version}</version>
             </dependency>

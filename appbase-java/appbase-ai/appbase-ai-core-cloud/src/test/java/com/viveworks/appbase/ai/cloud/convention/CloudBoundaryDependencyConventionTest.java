@@ -101,6 +101,10 @@ class CloudBoundaryDependencyConventionTest {
                     "raw GCP HTTP client construction -- use the injected CloudClientFactory"),
             Map.entry("com.google.cloud.",
                     "raw GCP service-client construction (e.g. Vertex AI clients) -- use the injected CloudClientFactory"),
+            Map.entry("com.google.genai.",
+                    "raw GCP Vertex AI/Gemini service-client construction (com.google.cloud:google-cloud-vertexai's " +
+                            "generative-AI module was deprecated 2025-06-24, shut down 2026-06-24; " +
+                            "com.google.genai:google-genai is its current replacement) -- use the injected CloudClientFactory"),
             Map.entry("com.azure.identity.",
                     "Azure credential chain -- use the injected CloudClientFactory"),
             Map.entry("com.azure.core.http.",
@@ -126,6 +130,7 @@ class CloudBoundaryDependencyConventionTest {
             "raw AWS SDK dependency -- use the injected CloudClientFactory (appbase-client-cloud-core)",
             "com.google.auth", "raw GCP credential dependency -- use the injected CloudClientFactory",
             "com.google.cloud", "raw GCP service-client dependency -- use the injected CloudClientFactory",
+            "com.google.genai", "raw GCP Vertex AI/Gemini service-client dependency -- use the injected CloudClientFactory",
             "com.azure", "raw Azure SDK dependency -- use the injected CloudClientFactory",
             "dev.failsafe", "leaf-owned retry library -- use CloudRetrySpecs.backoffWithClassification",
             "io.github.resilience4j", "leaf-owned retry library -- use CloudRetrySpecs.backoffWithClassification"));
