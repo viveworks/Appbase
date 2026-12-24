@@ -38,5 +38,6 @@
         <module>appbase-client-cloud-aws-common</module>
         <module>appbase-client-cloud-aws-httpclient</module>
         <module>appbase-client-cloud-aws-s3</module>
+        <module>appbase-client-cloud-aws-bedrock</module>
     </modules>
 </project>

@@ -5,14 +5,14 @@
   "package_classification": {
     "explicit": 14,
     "package_rule": "owner-approved rule-based default recorded on 2026-09-27",
-    "rule": 283
+    "rule": 287
   },
   "schema": 1,
   "summary": {
     "deferred-unsupported": 5,
     "generated-only": 1,
-    "internal-implementation": 9,
-    "supported-public": 49
+    "internal-implementation": 11,
+    "supported-public": 53
   },
   "artifacts": [
    {
@@ -96,7 +96,7 @@
     "module_path": "appbase-java/appbase-ai/appbase-ai-core",
     "owning_module": "appbase-java/appbase-ai/appbase-ai-core",
     "packages": [
-      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai", "public_members": 41, "public_type_count": 8, "public_types": ["ChatModel", "ChatModelClientIntegrationService", "ChatModelClientIntegrationServiceConfiguration", "ChatModelClientServiceConfiguration", "ChatModelClientServiceGuiceModule", "DefaultChatModelClientIntegrationService", "DefaultChatModelClientIntegrationServiceConfiguration", "DefaultChatModelClientServiceConfiguration"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 16, "undocumented_types": 0},
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai", "public_members": 43, "public_type_count": 9, "public_types": ["ChatModel", "ChatModelClientIntegrationService", "ChatModelClientIntegrationServiceConfiguration", "ChatModelClientServiceConfiguration", "ChatModelClientServiceGuiceModule", "DefaultChatModelClientIntegrationService", "DefaultChatModelClientIntegrationServiceConfiguration", "DefaultChatModelClientServiceConfiguration", "EmbeddingModel"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 16, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai.budget", "public_members": 4, "public_type_count": 1, "public_types": ["BudgetingChatModel"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai.governance", "public_members": 5, "public_type_count": 1, "public_types": ["GovernedChatModel"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
     ],
@@ -131,6 +131,29 @@
     "version": "2.0.0-SNAPSHOT"
    },
    {
+    "artifact_id": "appbase-ai-core-cloud",
+    "backend": "None of its own; composes appbase-client-cloud-core's CloudClientFactory/CloudCredentialReference (the Cloud-side client) with appbase-ai-core's ChatModel/ChatProviderException (the AI-side contract)",
+    "doc_issue": 3069,
+    "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
+    "entry_points": ["`AiCloudClientScope`, `AiCloudCallDeadline`, `CloudToAiFailureTranslator`, and the `com.viveworks.appbase.ai.cloud.testkit` shared boundary-conformance kit"],
+    "evidence": "Release 2.0.0, Phase-01 epic P01-E03 (navaneeth-mysore/Appbase#3071 N01, navaneeth-mysore/Appbase#3348): the Cloud-to-AI boundary a leaf (Bedrock, Vertex AI, Azure OpenAI, N02-N04) must go through to acquire a client, bound a call, and translate a Cloud failure (test: com.viveworks.appbase.ai.cloud.convention.CloudBoundaryDependencyConventionTest#theLiveAppbaseAiReactorHasNoForbiddenSourceReferenceToday and #theLiveAppbaseAiReactorHasNoForbiddenDependencyToday assert the live appbase-ai reactor carries no forbidden provider-SDK/credential/retry-library source reference or POM dependency today).",
+    "exported_by_bom": true,
+    "family": "ai",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-ai-core-cloud",
+    "limitations": "This task (N01) ships only the boundary adapters, dependency-enforcement tests, and shared contract test kit; this artifact alone is not yet a usable end-to-end chat client. N02 (Bedrock, appbase-client-cloud-aws-bedrock) is the first leaf that consumes this module; N03 (Vertex AI) and N04 (Azure OpenAI) remain outstanding.",
+    "module_group": "ai",
+    "module_path": "appbase-java/appbase-ai/appbase-ai-core-cloud",
+    "owning_module": "appbase-java/appbase-ai/appbase-ai-core-cloud",
+    "packages": [
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai.cloud", "public_members": 12, "public_type_count": 3, "public_types": ["AiCloudCallDeadline", "AiCloudClientScope", "CloudToAiFailureTranslator"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 1, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "supported-public",
+    "type": "maven-jar",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
     "artifact_id": "appbase-ai-core-common",
     "backend": "None of its own; depended on by both appbase-ai-core (reactive) and appbase-ai-core-blocking (synchronous) as their shared, Reactor-free neutral-model layer",
     "doc_issue": 3069,
@@ -146,7 +169,7 @@
     "module_path": "appbase-java/appbase-ai/appbase-ai-core-common",
     "owning_module": "appbase-java/appbase-ai/appbase-ai-core-common",
     "packages": [
-      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai", "public_members": 13, "public_type_count": 14, "public_types": ["ChatCapability", "ChatChunk", "ChatErrorCode", "ChatMessage", "ChatModelCapabilities", "ChatProviderException", "ChatRequest", "ChatResponse", "ChatRole", "ChatValidationException", "FinishReason", "RetryDirective", "RetryDisposition", "TokenUsage"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai", "public_members": 21, "public_type_count": 22, "public_types": ["ChatCapability", "ChatChunk", "ChatErrorCode", "ChatMessage", "ChatModelCapabilities", "ChatProviderException", "ChatRequest", "ChatResponse", "ChatRole", "ChatValidationException", "EmbeddingCapability", "EmbeddingErrorCode", "EmbeddingModelCapabilities", "EmbeddingProviderException", "EmbeddingRequest", "EmbeddingResponse", "EmbeddingValidationException", "EmbeddingVector", "FinishReason", "RetryDirective", "RetryDisposition", "TokenUsage"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai.budget", "public_members": 19, "public_type_count": 13, "public_types": ["AbstractBudgetPolicyException", "BudgetEstimator", "BudgetKey", "BudgetLedger", "BudgetOutcome", "BudgetOutcomeClassifier", "BudgetOverrunException", "BudgetReservation", "BudgetScope", "ConcurrentDuplicateCallException", "DuplicateReservationException", "InMemoryBudgetLedger", "StaleBudgetVersionException"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.ai.governance", "public_members": 18, "public_type_count": 6, "public_types": ["ChatRedactionException", "ChatRedactor", "ChatStreamRedactor", "ChatTelemetry", "ChatTelemetryEvent", "DefaultChatRedactor"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
     ],
@@ -518,6 +541,29 @@
     "version": "2.0.0-SNAPSHOT"
    },
    {
+    "artifact_id": "appbase-client-cloud-aws-bedrock",
+    "backend": "An injected `AiCloudClientScope<BedrockRuntimeAsyncClient>`; the leaf never discovers credentials or constructs a raw Bedrock client itself.",
+    "doc_issue": 1404,
+    "docs_destination": "module README; Javadoc is not published yet (internal work item 1400)",
+    "entry_points": ["`BedrockChatModel`, `BedrockEmbeddingModel`, `BedrockRetryClassifier`"],
+    "evidence": "Release 2.0.0, Phase-01 epic P01-E03 (navaneeth-mysore/Appbase#3071 N02, navaneeth-mysore/Appbase#3350): AWS Bedrock ChatModel/EmbeddingModel leaf over Converse/ConverseStream and Amazon Titan Text Embeddings' InvokeModel, composed around appbase-ai-core-cloud's N01 boundary. Lives under appbase-client-cloud-aws rather than appbase-ai because CloudBoundaryDependencyConventionTest forbids a software.amazon.awssdk.services.* source reference or a software.amazon.awssdk POM dependency anywhere under the appbase-ai reactor (test: com.viveworks.appbase.client.cloud.aws.bedrock.BedrockChatModelTest, BedrockEmbeddingModelTest).",
+    "exported_by_bom": true,
+    "family": "ai",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-client-cloud-aws-bedrock",
+    "limitations": "Chat maps Converse/ConverseStream only (no InvokeModel chat path). Embedding recognizes only the Amazon Titan Text Embeddings family (model id containing `titan-embed`); a model without that marker fails every call with `EmbeddingErrorCode.UNSUPPORTED_CAPABILITY` rather than attempting a doomed wire call. Bedrock throttling responses are not known to carry a documented retry-after value, so THROTTLED always reports a retryable delay as unknown rather than a guessed figure. The stream() success content-delta dispatch path is reviewed and compiled this increment but not exercised by an executed test.",
+    "module_group": "cloud",
+    "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-aws/appbase-client-cloud-aws-bedrock",
+    "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-aws/appbase-client-cloud-aws-bedrock",
+    "packages": [
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.aws.bedrock", "public_members": 7, "public_type_count": 3, "public_types": ["BedrockChatModel", "BedrockEmbeddingModel", "BedrockRetryClassifier"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "supported-public",
+    "type": "maven-jar",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
     "artifact_id": "appbase-client-cloud-aws-common",
     "backend": "YAML AWS SDK settings; AWS credentials/profile files",
     "doc_issue": 1404,
@@ -594,6 +640,50 @@
     "version": "2.0.0-SNAPSHOT"
    },
    {
+    "artifact_id": "appbase-client-cloud-azure",
+    "backend": null,
+    "doc_issue": 1404,
+    "docs_destination": null,
+    "entry_points": null,
+    "evidence": "aggregator (packaging=pom); same role as appbase-client-cloud-gcp per appbase-bom/pom.xml.",
+    "exported_by_bom": false,
+    "family": "build",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-client-cloud-azure",
+    "limitations": null,
+    "module_group": "cloud",
+    "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-azure",
+    "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-azure",
+    "packages": [],
+    "reactor_profile": null,
+    "support": "internal-implementation",
+    "type": "maven-pom",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-client-cloud-azure-openai",
+    "backend": "An injected `AiCloudClientScope<AzureOpenAiChatClient>`; the leaf never discovers credentials or constructs a raw OpenAIClientAsync itself.",
+    "doc_issue": 1404,
+    "docs_destination": "module README; Javadoc is not published yet (internal work item 1400)",
+    "entry_points": ["`AzureOpenAiChatModel`, `AzureOpenAiChatClient`, `AzureOpenAiRetryClassifier`"],
+    "evidence": "Release 2.0.0, Phase-01 epic P01-E03 (navaneeth-mysore/Appbase#3071 N04, navaneeth-mysore/Appbase#3355): Azure OpenAI ChatModel leaf over the official com.openai:openai-java SDK's chat-completions API, pointed at an Azure OpenAI deployment's v1-compatible endpoint, composed around appbase-ai-core-cloud's N01 boundary. Lives under appbase-client-cloud-azure, alongside the other N02-N04 Cloud-provider leaves, rather than appbase-ai -- a separate, unrelated appbase-ai-openai module already uses this same SDK directly under appbase-ai for the non-Cloud, direct-OpenAI-API provider (test: com.viveworks.appbase.client.cloud.azure.openai.AzureOpenAiChatModelTest).",
+    "exported_by_bom": true,
+    "family": "ai",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-client-cloud-azure-openai",
+    "limitations": "Uses com.openai:openai-java, not the frozen com.azure:azure-ai-openai or the retired com.azure:azure-ai-inference. tool_calls/function_call finish reasons map to FinishReason.OTHER (no dedicated constant exists). AzureOpenAiChatClient is this leaf's own minimal interface mirroring exactly the two chat-completions operations used, not the SDK's own OpenAIClientAsync (29 unrelated abstract accessors with no default bodies, plus 26 more on its nested WithRawResponse), to avoid ~53 throwaway override methods. stream()'s terminal chunk never reports usage, since this increment does not opt into stream_options.include_usage.",
+    "module_group": "cloud",
+    "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-azure/appbase-client-cloud-azure-openai",
+    "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-azure/appbase-client-cloud-azure-openai",
+    "packages": [
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.azure.openai", "public_members": 6, "public_type_count": 3, "public_types": ["AzureOpenAiChatClient", "AzureOpenAiChatModel", "AzureOpenAiRetryClassifier"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "supported-public",
+    "type": "maven-jar",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
     "artifact_id": "appbase-client-cloud-core",
     "backend": "None -- provider-neutral; a leaf's own backend (an SDK client, a config source) is supplied by whatever CloudClientFactory a deployment wires in, never by this module.",
     "doc_issue": 1404,
@@ -616,6 +706,50 @@
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.core.identity", "public_members": 3, "public_type_count": 3, "public_types": ["CloudCredentialReferenceResolver", "CloudIdentityPrecedence", "CloudIdentityResolutionException"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.core.naming", "public_members": 1, "public_type_count": 1, "public_types": ["CloudClientNames"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.core.retry", "public_members": 3, "public_type_count": 4, "public_types": ["CloudRetryClassification", "CloudRetryClassifier", "CloudRetrySpecs", "DefaultCloudRetryClassifier"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 1, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "supported-public",
+    "type": "maven-jar",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-client-cloud-gcp",
+    "backend": null,
+    "doc_issue": 1404,
+    "docs_destination": null,
+    "entry_points": null,
+    "evidence": "aggregator (packaging=pom); per appbase-bom/pom.xml it 'produces no artifact of its own and is not a consumable dependency'.",
+    "exported_by_bom": false,
+    "family": "build",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-client-cloud-gcp",
+    "limitations": null,
+    "module_group": "cloud",
+    "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-gcp",
+    "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-gcp",
+    "packages": [],
+    "reactor_profile": null,
+    "support": "internal-implementation",
+    "type": "maven-pom",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-client-cloud-gcp-vertexai",
+    "backend": "An injected `AiCloudClientScope<VertexAiGenerativeClient>`; the leaf never discovers credentials or constructs a raw com.google.genai.Client itself.",
+    "doc_issue": 1404,
+    "docs_destination": "module README; Javadoc is not published yet (internal work item 1400)",
+    "entry_points": ["`VertexAiChatModel`, `VertexAiGenerativeClient`, `VertexAiRetryClassifier`"],
+    "evidence": "Release 2.0.0, Phase-01 epic P01-E03 (navaneeth-mysore/Appbase#3071 N03, navaneeth-mysore/Appbase#3352): GCP Vertex AI (Gemini) ChatModel leaf over the Google Gen AI SDK's generateContent/generateContentStream API, composed around appbase-ai-core-cloud's N01 boundary. Lives under appbase-client-cloud-gcp rather than appbase-ai because CloudBoundaryDependencyConventionTest forbids a com.google.genai.* source reference or a com.google.genai POM dependency anywhere under the appbase-ai reactor (test: com.viveworks.appbase.client.cloud.gcp.vertexai.VertexAiChatModelTest).",
+    "exported_by_bom": true,
+    "family": "ai",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-client-cloud-gcp-vertexai",
+    "limitations": "Uses com.google.genai:google-genai, not the deprecated com.google.cloud:google-cloud-vertexai. Gemini safety ratings are folded into the neutral FinishReason.CONTENT_FILTER mapping only, not surfaced as structured detail. VertexAiGenerativeClient is this leaf's own minimal interface mirroring com.google.genai.AsyncModels, not the SDK's own final Client class, since that type cannot be hand-faked the way Bedrock's interface-shaped SDK client can. The stream() success content-iteration path is reviewed and compiled this increment but not exercised by an executed test, since com.google.genai.ResponseStream's constructor is undocumented.",
+    "module_group": "cloud",
+    "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-gcp/appbase-client-cloud-gcp-vertexai",
+    "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-gcp/appbase-client-cloud-gcp-vertexai",
+    "packages": [
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.gcp.vertexai", "public_members": 6, "public_type_count": 3, "public_types": ["VertexAiChatModel", "VertexAiGenerativeClient", "VertexAiRetryClassifier"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "supported-public",

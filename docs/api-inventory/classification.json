@@ -197,6 +197,49 @@
       "support": "internal-implementation",
       "evidence": "aggregator (packaging=pom); per appbase-bom/pom.xml it 'produces no artifact of its own and is not a consumable dependency'."
     },
+    "com.viveworks.appbase:appbase-client-cloud-aws-bedrock": {
+      "family": "ai",
+      "support": "supported-public",
+      "evidence": "Release 2.0.0, Phase-01 epic P01-E03 (navaneeth-mysore/Appbase#3071 N02, navaneeth-mysore/Appbase#3350): AWS Bedrock ChatModel/EmbeddingModel leaf over Converse/ConverseStream and Amazon Titan Text Embeddings' InvokeModel, composed around appbase-ai-core-cloud's N01 boundary. Lives under appbase-client-cloud-aws rather than appbase-ai because CloudBoundaryDependencyConventionTest forbids a software.amazon.awssdk.services.* source reference or a software.amazon.awssdk POM dependency anywhere under the appbase-ai reactor (test: com.viveworks.appbase.client.cloud.aws.bedrock.BedrockChatModelTest, BedrockEmbeddingModelTest).",
+      "entry_points": [
+        "`BedrockChatModel`, `BedrockEmbeddingModel`, `BedrockRetryClassifier`"
+      ],
+      "backend": "An injected `AiCloudClientScope<BedrockRuntimeAsyncClient>`; the leaf never discovers credentials or constructs a raw Bedrock client itself.",
+      "docs_destination": "module README; Javadoc is not published yet (internal work item 1400)",
+      "limitations": "Chat maps Converse/ConverseStream only (no InvokeModel chat path). Embedding recognizes only the Amazon Titan Text Embeddings family (model id containing `titan-embed`); a model without that marker fails every call with `EmbeddingErrorCode.UNSUPPORTED_CAPABILITY` rather than attempting a doomed wire call. Bedrock throttling responses are not known to carry a documented retry-after value, so THROTTLED always reports a retryable delay as unknown rather than a guessed figure. The stream() success content-delta dispatch path is reviewed and compiled this increment but not exercised by an executed test."
+    },
+    "com.viveworks.appbase:appbase-client-cloud-gcp": {
+      "family": "build",
+      "support": "internal-implementation",
+      "evidence": "aggregator (packaging=pom); per appbase-bom/pom.xml it 'produces no artifact of its own and is not a consumable dependency'."
+    },
+    "com.viveworks.appbase:appbase-client-cloud-gcp-vertexai": {
+      "family": "ai",
+      "support": "supported-public",
+      "evidence": "Release 2.0.0, Phase-01 epic P01-E03 (navaneeth-mysore/Appbase#3071 N03, navaneeth-mysore/Appbase#3352): GCP Vertex AI (Gemini) ChatModel leaf over the Google Gen AI SDK's generateContent/generateContentStream API, composed around appbase-ai-core-cloud's N01 boundary. Lives under appbase-client-cloud-gcp rather than appbase-ai because CloudBoundaryDependencyConventionTest forbids a com.google.genai.* source reference or a com.google.genai POM dependency anywhere under the appbase-ai reactor (test: com.viveworks.appbase.client.cloud.gcp.vertexai.VertexAiChatModelTest).",
+      "entry_points": [
+        "`VertexAiChatModel`, `VertexAiGenerativeClient`, `VertexAiRetryClassifier`"
+      ],
+      "backend": "An injected `AiCloudClientScope<VertexAiGenerativeClient>`; the leaf never discovers credentials or constructs a raw com.google.genai.Client itself.",
+      "docs_destination": "module README; Javadoc is not published yet (internal work item 1400)",
+      "limitations": "Uses com.google.genai:google-genai, not the deprecated com.google.cloud:google-cloud-vertexai. Gemini safety ratings are folded into the neutral FinishReason.CONTENT_FILTER mapping only, not surfaced as structured detail. VertexAiGenerativeClient is this leaf's own minimal interface mirroring com.google.genai.AsyncModels, not the SDK's own final Client class, since that type cannot be hand-faked the way Bedrock's interface-shaped SDK client can. The stream() success content-iteration path is reviewed and compiled this increment but not exercised by an executed test, since com.google.genai.ResponseStream's constructor is undocumented."
+    },
+    "com.viveworks.appbase:appbase-client-cloud-azure": {
+      "family": "build",
+      "support": "internal-implementation",
+      "evidence": "aggregator (packaging=pom); same role as appbase-client-cloud-gcp per appbase-bom/pom.xml."
+    },
+    "com.viveworks.appbase:appbase-client-cloud-azure-openai": {
+      "family": "ai",
+      "support": "supported-public",
+      "evidence": "Release 2.0.0, Phase-01 epic P01-E03 (navaneeth-mysore/Appbase#3071 N04, navaneeth-mysore/Appbase#3355): Azure OpenAI ChatModel leaf over the official com.openai:openai-java SDK's chat-completions API, pointed at an Azure OpenAI deployment's v1-compatible endpoint, composed around appbase-ai-core-cloud's N01 boundary. Lives under appbase-client-cloud-azure, alongside the other N02-N04 Cloud-provider leaves, rather than appbase-ai -- a separate, unrelated appbase-ai-openai module already uses this same SDK directly under appbase-ai for the non-Cloud, direct-OpenAI-API provider (test: com.viveworks.appbase.client.cloud.azure.openai.AzureOpenAiChatModelTest).",
+      "entry_points": [
+        "`AzureOpenAiChatModel`, `AzureOpenAiChatClient`, `AzureOpenAiRetryClassifier`"
+      ],
+      "backend": "An injected `AiCloudClientScope<AzureOpenAiChatClient>`; the leaf never discovers credentials or constructs a raw OpenAIClientAsync itself.",
+      "docs_destination": "module README; Javadoc is not published yet (internal work item 1400)",
+      "limitations": "Uses com.openai:openai-java, not the frozen com.azure:azure-ai-openai or the retired com.azure:azure-ai-inference. tool_calls/function_call finish reasons map to FinishReason.OTHER (no dedicated constant exists). AzureOpenAiChatClient is this leaf's own minimal interface mirroring exactly the two chat-completions operations used, not the SDK's own OpenAIClientAsync (29 unrelated abstract accessors with no default bodies, plus 26 more on its nested WithRawResponse), to avoid ~53 throwaway override methods. stream()'s terminal chunk never reports usage, since this increment does not opt into stream_options.include_usage."
+    },
     "com.viveworks.appbase:appbase-client-cloud-aws-common": {
       "family": "client",
       "support": "supported-public",
@@ -671,6 +714,17 @@
       "backend": "None of its own; depended on by both appbase-ai-core (reactive) and appbase-ai-core-blocking (synchronous) as their shared, Reactor-free neutral-model layer",
       "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
       "limitations": "The default N03 detector selectively redacts caller-facing PII and credential forms while retaining non-sensitive content. `ChatStreamRedactor` is explicitly per-subscription and stateful so sensitive values split across arbitrary chunk boundaries are not released as fragments; bounded candidate overflow fails closed. Telemetry contracts expose only closed structural dimensions, latency, and optional token usage, never raw prompts, completions, errors, secrets, headers, metadata, or request identifiers. Reactive and synchronous model SPIs remain in sibling modules."
+    },
+    "com.viveworks.appbase:appbase-ai-core-cloud": {
+      "family": "ai",
+      "support": "supported-public",
+      "evidence": "Release 2.0.0, Phase-01 epic P01-E03 (navaneeth-mysore/Appbase#3071 N01, navaneeth-mysore/Appbase#3348): the Cloud-to-AI boundary a leaf (Bedrock, Vertex AI, Azure OpenAI, N02-N04) must go through to acquire a client, bound a call, and translate a Cloud failure (test: com.viveworks.appbase.ai.cloud.convention.CloudBoundaryDependencyConventionTest#theLiveAppbaseAiReactorHasNoForbiddenSourceReferenceToday and #theLiveAppbaseAiReactorHasNoForbiddenDependencyToday assert the live appbase-ai reactor carries no forbidden provider-SDK/credential/retry-library source reference or POM dependency today).",
+      "entry_points": [
+        "`AiCloudClientScope`, `AiCloudCallDeadline`, `CloudToAiFailureTranslator`, and the `com.viveworks.appbase.ai.cloud.testkit` shared boundary-conformance kit"
+      ],
+      "backend": "None of its own; composes appbase-client-cloud-core's CloudClientFactory/CloudCredentialReference (the Cloud-side client) with appbase-ai-core's ChatModel/ChatProviderException (the AI-side contract)",
+      "docs_destination": "module README (N05); Javadoc is not published yet (internal work item 1400)",
+      "limitations": "This task (N01) ships only the boundary adapters, dependency-enforcement tests, and shared contract test kit; this artifact alone is not yet a usable end-to-end chat client. N02 (Bedrock, appbase-client-cloud-aws-bedrock) is the first leaf that consumes this module; N03 (Vertex AI) and N04 (Azure OpenAI) remain outstanding."
     },
     "com.viveworks.appbase:appbase-ai-openai": {
       "family": "ai",

@@ -102,6 +102,21 @@
             </dependency>
             <dependency>
                 <groupId>com.viveworks.appbase</groupId>
+                <artifactId>appbase-client-cloud-aws-bedrock</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.viveworks.appbase</groupId>
+                <artifactId>appbase-client-cloud-gcp-vertexai</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.viveworks.appbase</groupId>
+                <artifactId>appbase-client-cloud-azure-openai</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.viveworks.appbase</groupId>
                 <artifactId>appbase-client-cloud-core</artifactId>
                 <version>${project.version}</version>
             </dependency>
@@ -293,6 +308,11 @@
             <dependency>
                 <groupId>com.viveworks.appbase</groupId>
                 <artifactId>appbase-ai-core-blocking</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.viveworks.appbase</groupId>
+                <artifactId>appbase-ai-core-cloud</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

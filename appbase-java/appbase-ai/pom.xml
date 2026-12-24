@@ -17,6 +17,7 @@
         <module>appbase-ai-core-common</module>
         <module>appbase-ai-core</module>
         <module>appbase-ai-core-blocking</module>
+        <module>appbase-ai-core-cloud</module>
         <module>appbase-ai-openai</module>
         <module>appbase-ai-anthropic</module>
     </modules>

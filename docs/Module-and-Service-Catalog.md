@@ -39,6 +39,7 @@ remains pending across these artifacts.
 <!-- api-inventory:supported-public:begin -->
 | Artifact | What it is |
 |---|---|
+| `com.viveworks.appbase:appbase-ai-core-cloud` | The Cloud-to-AI boundary a Bedrock/Vertex AI/Azure OpenAI leaf acquires its client, bounds its call, and translates its failures through |
 | `com.viveworks.appbase:appbase-bom` | Bill of Materials |
 | `com.viveworks.appbase:appbase-core` | The Appbase core runtime every other module builds on |
 | `com.viveworks.appbase:appbase-bootstrap-core` | Bootstraps a complete Appbase stack |
@@ -82,6 +83,43 @@ remains pending across these artifacts.
 | `com.viveworks.appbase:appbase-service-supportmessage` | Support-message (contact/feedback) service with servlet and JAX-RS endpoints |
 | `com.viveworks.appbase:appbase-config-wizard` | Interactive console and web tool that builds valid YAML configuration files for Appbase services |
 <!-- api-inventory:supported-public:end -->
+
+## AI
+
+⚠️ **Scope note.** `appbase-ai-core-cloud` ships at Release `2.0.0-SNAPSHOT` (Phase-01 epic
+P01-E03), not Release 1 -- it is catalogued here because round-1 review of PR#62 (internal work
+item 2650) required it rather than worsening the pre-existing `2.0.0-SNAPSHOT` AI/Cloud
+catalogue gap (`appbase-ai-core`, `appbase-ai-core-blocking`, `appbase-ai-core-common`,
+`appbase-client-cloud-core`, `appbase-client-cloud-storage-objectstore` remain uncatalogued as
+of this entry; backfilling those five is a separate, out-of-scope gap this entry does not
+close).
+
+### `com.viveworks.appbase:appbase-ai-core-cloud`
+
+- **Coordinates:** `com.viveworks.appbase:appbase-ai-core-cloud:2.0.0-SNAPSHOT`
+- **Module:** `appbase-java/appbase-ai/appbase-ai-core-cloud`
+- **Support:** `supported-public`
+- **Purpose:** The Cloud-to-AI boundary (Plan P01-E03/#3071 N01): the one place an AI leaf
+  (Bedrock, Vertex AI, Azure OpenAI, N02-N04) acquires a tenant-scoped Cloud client, bounds a
+  call with a deadline, and translates a raw Cloud-layer failure into a secret-safe AI-layer one.
+- **Capabilities:** Per-call client acquisition with no caching across calls; deadline-bounded
+  calls that cancel the upstream subscription on expiry; synchronous- and asynchronous/mid-stream
+  Cloud-failure translation into a secret-safe `ChatProviderException`; a reactor-wide convention
+  test forbidding direct provider-SDK/credential/retry-library imports, fully qualified
+  references, or Maven dependencies in `appbase-ai`; a shared contract test kit every leaf's
+  `ChatModel` runs.
+- **Public entry points:** `AiCloudClientScope`, `AiCloudCallDeadline`,
+  `CloudToAiFailureTranslator`, and the `com.viveworks.appbase.ai.cloud.testkit` shared
+  boundary-conformance kit
+- **Configuration / backend:** None of its own; composes `appbase-client-cloud-core`'s
+  `CloudClientFactory`/`CloudCredentialReference` (the Cloud-side client) with
+  `appbase-ai-core`'s `ChatModel`/`ChatProviderException` (the AI-side contract)
+- **Examples / API docs:** module README (`appbase-java/appbase-ai/appbase-ai-core-cloud/README.md`);
+  Javadoc is not published yet (internal work item 1400)
+- **Limitations:** This task (N01) ships only the boundary adapters, dependency-enforcement
+  tests, and shared contract test kit -- no provider leaf exists yet. N02 (Bedrock), N03 (Vertex
+  AI), and N04 (Azure OpenAI) are the leaves that consume this module; this artifact alone is not
+  yet a usable end-to-end chat client. Release coordinate: `2.0.0-SNAPSHOT`.
 
 ## Build and BOM
 

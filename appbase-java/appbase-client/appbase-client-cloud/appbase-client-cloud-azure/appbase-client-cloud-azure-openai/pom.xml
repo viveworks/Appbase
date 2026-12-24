@@ -1,0 +1,99 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.viveworks.appbase</groupId>
+        <artifactId>appbase-client-cloud-azure</artifactId>
+        <version>2.0.0-SNAPSHOT</version>
+    </parent>
+    <artifactId>appbase-client-cloud-azure-openai</artifactId>
+    <packaging>jar</packaging>
+    <name>Appbase Client Cloud Azure OpenAI</name>
+    <description>Azure OpenAI provider leaf (P01-E03-T04/N04): AzureOpenAiChatModel over the
+        OpenAI Java SDK's chat-completions API, pointed at an Azure OpenAI deployment's
+        v1-compatible endpoint. Composed around the N01 Cloud-to-AI boundary
+        (appbase-ai-core-cloud); never discovers credentials or constructs a raw client itself.
+        Lives under appbase-client-cloud-azure, alongside the other N02-N04 Cloud-provider
+        leaves, not appbase-ai -- a separate, unrelated appbase-ai-openai module already uses
+        this same SDK directly under appbase-ai for the non-Cloud, direct-OpenAI-API
+        provider.</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-ai-core-common</artifactId>
+            <version>${appbase.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-ai-core</artifactId>
+            <version>${appbase.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-ai-core-cloud</artifactId>
+            <version>${appbase.version}</version>
+        </dependency>
+        <!-- N05 (#3357): the shared AiCloudBoundaryContractTest kit this leaf's own
+             AzureOpenAiChatModelContractTest extends. -->
+        <dependency>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-ai-core-cloud</artifactId>
+            <version>${appbase.version}</version>
+            <classifier>tests</classifier>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-client-cloud-core</artifactId>
+            <version>${appbase.version}</version>
+        </dependency>
+        <!-- Pinned locally to a newer release than the shared openai-java.version property
+             (used by appbase-ai-openai's own, unrelated direct-OpenAI leaf), since this leaf's
+             code was verified against 5.12.1's API shape specifically. The managed
+             openai-java-client-okhttp entry that property feeds is pinned to test scope for that
+             other leaf's own purposes; depending on openai-java-core directly here, as that leaf
+             also does, avoids inheriting that scope through a transitive aggregator dependency. -->
+        <dependency>
+            <groupId>com.openai</groupId>
+            <artifactId>openai-java-core</artifactId>
+            <version>5.12.1</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>com.google.errorprone</groupId>
+                    <artifactId>error_prone_annotations</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>io.projectreactor</groupId>
+            <artifactId>reactor-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.projectreactor</groupId>
+            <artifactId>reactor-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.felix</groupId>
+                <artifactId>maven-bundle-plugin</artifactId>
+                <configuration>
+                    <archive>
+                        <manifest>
+                            <packageName>com.viveworks.appbase.client.cloud.azure.openai</packageName>
+                        </manifest>
+                    </archive>
+                    <instructions>
+                        <Export-Package>com.viveworks.appbase.client.cloud.azure.openai.*</Export-Package>
+                    </instructions>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -12,7 +12,7 @@ License at http://www.apache.org/licenses/LICENSE-2.0
 THIRD-PARTY DEPENDENCIES
 ================================================================================
 
-This product redistributes the 500 third-party works listed below, on a compile or
+This product redistributes the 521 third-party works listed below, on a compile or
 runtime path. Test- and provided-scope dependencies are excluded: they are not
 redistributed, so Apache-2.0 section 4(d) attribution does not attach to them.
 
@@ -172,6 +172,8 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       The Apache Software License, Version 2.0
   * API Common (com.google.api:api-common:2.31.0)
       BSD-3-Clause
+  * API Common (com.google.api:api-common:2.45.0)
+      BSD-3-Clause
   * Arrow Format (org.apache.arrow:arrow-format:0.15.1)
       Apache License, Version 2.0
   * Arrow Memory (org.apache.arrow:arrow-memory:0.15.1)
@@ -190,43 +192,65 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       BSD-3-Clause
   * AutoValue Annotations (com.google.auto.value:auto-value-annotations:1.10.4)
       Apache 2.0
+  * AutoValue Annotations (com.google.auto.value:auto-value-annotations:1.11.0)
+      Apache 2.0
   * AWS Event Stream (software.amazon.eventstream:eventstream:1.0.1)
       Apache License, Version 2.0
-  * AWS Java SDK :: Annotations (software.amazon.awssdk:annotations:2.17.290)
+  * AWS Java SDK :: Annotations (software.amazon.awssdk:annotations:2.25.63)
       Apache License, Version 2.0
-  * AWS Java SDK :: Arns (software.amazon.awssdk:arns:2.17.290)
+  * AWS Java SDK :: Arns (software.amazon.awssdk:arns:2.25.63)
       Apache License, Version 2.0
-  * AWS Java SDK :: Auth (software.amazon.awssdk:auth:2.17.290)
+  * AWS Java SDK :: Auth (software.amazon.awssdk:auth:2.25.63)
       Apache License, Version 2.0
-  * AWS Java SDK :: AWS Core (software.amazon.awssdk:aws-core:2.17.290)
+  * AWS Java SDK :: AWS Core (software.amazon.awssdk:aws-core:2.25.63)
       Apache License, Version 2.0
-  * AWS Java SDK :: Core :: Protocols :: AWS Query Protocol (software.amazon.awssdk:aws-query-protocol:2.17.290)
+  * AWS Java SDK :: AWS CRT Core (software.amazon.awssdk:crt-core:2.25.63)
       Apache License, Version 2.0
-  * AWS Java SDK :: Core :: Protocols :: AWS Xml Protocol (software.amazon.awssdk:aws-xml-protocol:2.17.290)
+  * AWS Java SDK :: Checksums (software.amazon.awssdk:checksums:2.25.63)
       Apache License, Version 2.0
-  * AWS Java SDK :: Core :: Protocols :: Json Utils (software.amazon.awssdk:json-utils:2.17.290)
+  * AWS Java SDK :: Checksums SPI (software.amazon.awssdk:checksums-spi:2.25.63)
       Apache License, Version 2.0
-  * AWS Java SDK :: Core :: Protocols :: Protocol Core (software.amazon.awssdk:protocol-core:2.17.290)
+  * AWS Java SDK :: Core :: Protocols :: AWS Json Protocol (software.amazon.awssdk:aws-json-protocol:2.25.63)
       Apache License, Version 2.0
-  * AWS Java SDK :: HTTP Client Interface (software.amazon.awssdk:http-client-spi:2.17.290)
+  * AWS Java SDK :: Core :: Protocols :: AWS Query Protocol (software.amazon.awssdk:aws-query-protocol:2.25.63)
       Apache License, Version 2.0
-  * AWS Java SDK :: HTTP Clients :: Apache (software.amazon.awssdk:apache-client:2.17.290)
+  * AWS Java SDK :: Core :: Protocols :: AWS Xml Protocol (software.amazon.awssdk:aws-xml-protocol:2.25.63)
       Apache License, Version 2.0
-  * AWS Java SDK :: HTTP Clients :: Netty Non-Blocking I/O (software.amazon.awssdk:netty-nio-client:2.17.290)
+  * AWS Java SDK :: Core :: Protocols :: Json Utils (software.amazon.awssdk:json-utils:2.25.63)
       Apache License, Version 2.0
-  * AWS Java SDK :: Metrics SPI (software.amazon.awssdk:metrics-spi:2.17.290)
+  * AWS Java SDK :: Core :: Protocols :: Protocol Core (software.amazon.awssdk:protocol-core:2.25.63)
       Apache License, Version 2.0
-  * AWS Java SDK :: Profiles (software.amazon.awssdk:profiles:2.17.290)
+  * AWS Java SDK :: Endpoints SPI (software.amazon.awssdk:endpoints-spi:2.25.63)
       Apache License, Version 2.0
-  * AWS Java SDK :: Regions (software.amazon.awssdk:regions:2.17.290)
+  * AWS Java SDK :: HTTP Auth (software.amazon.awssdk:http-auth:2.25.63)
       Apache License, Version 2.0
-  * AWS Java SDK :: SDK Core (software.amazon.awssdk:sdk-core:2.17.290)
+  * AWS Java SDK :: HTTP Auth AWS (software.amazon.awssdk:http-auth-aws:2.25.63)
       Apache License, Version 2.0
-  * AWS Java SDK :: Services :: Amazon S3 (software.amazon.awssdk:s3:2.17.290)
+  * AWS Java SDK :: HTTP Auth SPI (software.amazon.awssdk:http-auth-spi:2.25.63)
       Apache License, Version 2.0
-  * AWS Java SDK :: Third Party :: Jackson-core (software.amazon.awssdk:third-party-jackson-core:2.17.290)
+  * AWS Java SDK :: HTTP Client Interface (software.amazon.awssdk:http-client-spi:2.25.63)
       Apache License, Version 2.0
-  * AWS Java SDK :: Utilities (software.amazon.awssdk:utils:2.17.290)
+  * AWS Java SDK :: HTTP Clients :: Apache (software.amazon.awssdk:apache-client:2.25.63)
+      Apache License, Version 2.0
+  * AWS Java SDK :: HTTP Clients :: Netty Non-Blocking I/O (software.amazon.awssdk:netty-nio-client:2.25.63)
+      Apache License, Version 2.0
+  * AWS Java SDK :: Identity SPI (software.amazon.awssdk:identity-spi:2.25.63)
+      Apache License, Version 2.0
+  * AWS Java SDK :: Metrics SPI (software.amazon.awssdk:metrics-spi:2.25.63)
+      Apache License, Version 2.0
+  * AWS Java SDK :: Profiles (software.amazon.awssdk:profiles:2.25.63)
+      Apache License, Version 2.0
+  * AWS Java SDK :: Regions (software.amazon.awssdk:regions:2.25.63)
+      Apache License, Version 2.0
+  * AWS Java SDK :: SDK Core (software.amazon.awssdk:sdk-core:2.25.63)
+      Apache License, Version 2.0
+  * AWS Java SDK :: Services :: Amazon S3 (software.amazon.awssdk:s3:2.25.63)
+      Apache License, Version 2.0
+  * AWS Java SDK :: Services :: Bedrock Runtime (software.amazon.awssdk:bedrockruntime:2.25.63)
+      Apache License, Version 2.0
+  * AWS Java SDK :: Third Party :: Jackson-core (software.amazon.awssdk:third-party-jackson-core:2.25.63)
+      Apache License, Version 2.0
+  * AWS Java SDK :: Utilities (software.amazon.awssdk:utils:2.25.63)
       Apache License, Version 2.0
   * Bouncy Castle Provider (org.bouncycastle:bcprov-jdk15on:1.69)
       Bouncy Castle Licence
@@ -336,7 +360,11 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       The Apache Software License, Version 2.0
   * Google Auth Library for Java - Credentials (com.google.auth:google-auth-library-credentials:1.23.0)
       BSD New license
+  * Google Auth Library for Java - Credentials (com.google.auth:google-auth-library-credentials:1.33.0)
+      BSD New license
   * Google Auth Library for Java - OAuth2 HTTP (com.google.auth:google-auth-library-oauth2-http:1.23.0)
+      BSD New license
+  * Google Auth Library for Java - OAuth2 HTTP (com.google.auth:google-auth-library-oauth2-http:1.33.0)
       BSD New license
   * Google Cloud Core (com.google.cloud:google-cloud-core:2.38.0)
       Apache-2.0
@@ -352,8 +380,12 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       The Apache Software License, Version 2.0
   * Google HTTP Client Library for Java (com.google.http-client:google-http-client:1.44.1)
       The Apache Software License, Version 2.0
+  * Google HTTP Client Library for Java (com.google.http-client:google-http-client:1.46.2)
+      The Apache Software License, Version 2.0
   * Google OAuth Client Library for Java (com.google.oauth-client:google-oauth-client:1.35.0)
       The Apache Software License, Version 2.0
+  * google-genai (com.google.genai:google-genai:2.12.0)
+      The Apache License, Version 2.0
   * Graphite Integration for Metrics (io.dropwizard.metrics:metrics-graphite:4.1.1)
       Apache License 2.0
   * grpc-google-cloud-storage-v2 (com.google.api.grpc:grpc-google-cloud-storage-v2:2.38.0-alpha)
@@ -363,6 +395,8 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
   * GSON extensions to the Google APIs Client Library for Java (com.google.api-client:google-api-client-gson:2.4.0)
       The Apache Software License, Version 2.0
   * GSON extensions to the Google HTTP Client Library for Java. (com.google.http-client:google-http-client-gson:1.44.1)
+      The Apache Software License, Version 2.0
+  * GSON extensions to the Google HTTP Client Library for Java. (com.google.http-client:google-http-client-gson:1.46.2)
       The Apache Software License, Version 2.0
   * Guava InternalFutureFailureAccess and InternalFutures (com.google.guava:failureaccess:1.0.2)
       The Apache Software License, Version 2.0
@@ -668,6 +702,8 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       CDDL 1.0 or GPLv2 with Classpath Exception (CDDL-1.0 OR GPL-2.0-only WITH Classpath-exception-2.0)
       Upstream source attribution: Copyright 2005 Sun Microsystems, Inc. All rights reserved.
       Portions Copyright Apache Software Foundation.
+  * JSpecify annotations (org.jspecify:jspecify:1.0.0)
+      The Apache License, Version 2.0
   * JSR107 API and SPI (javax.cache:cache-api:1.1.0)
       Apache License, Version 2.0
   * JUL to SLF4J bridge (org.slf4j:jul-to-slf4j:1.7.30)
@@ -685,6 +721,8 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
   * Kotlin Reflect (org.jetbrains.kotlin:kotlin-reflect:2.4.21)
       Apache-2.0
   * Kotlin Stdlib (org.jetbrains.kotlin:kotlin-stdlib:1.4.20)
+      The Apache License, Version 2.0
+  * Kotlin Stdlib (org.jetbrains.kotlin:kotlin-stdlib:1.8.21)
       The Apache License, Version 2.0
   * Kotlin Stdlib (org.jetbrains.kotlin:kotlin-stdlib:1.9.0)
       The Apache License, Version 2.0
@@ -824,7 +862,11 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       The Apache Software License, Version 2.0
   * okio (com.squareup.okio:okio-jvm:3.6.0)
       The Apache Software License, Version 2.0
+  * OpenAI API (com.openai:openai-java-core:5.12.1)
+      Apache-2.0
   * OpenAI API (com.openai:openai-java-core:5.2.0)
+      Apache-2.0
+  * OpenAI API (com.openai:openai-java-runtime:5.12.1)
       Apache-2.0
   * OpenAI API (com.openai:openai-java-runtime:5.2.0)
       Apache-2.0

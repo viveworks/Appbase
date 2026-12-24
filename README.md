@@ -246,6 +246,7 @@ Published to Maven Central; the latest released version is 1.0.0.
 | `com.viveworks.appbase:appbase-ai-anthropic` | ai |
 | `com.viveworks.appbase:appbase-ai-core` | ai |
 | `com.viveworks.appbase:appbase-ai-core-blocking` | ai |
+| `com.viveworks.appbase:appbase-ai-core-cloud` | ai |
 | `com.viveworks.appbase:appbase-ai-core-common` | ai |
 | `com.viveworks.appbase:appbase-ai-openai` | ai |
 | `com.viveworks.appbase:appbase-bom` | build |
@@ -257,10 +258,13 @@ Published to Maven Central; the latest released version is 1.0.0.
 | `com.viveworks.appbase:appbase-bootstrap-servlet-undertow` | bootstrap |
 | `com.viveworks.appbase:appbase-client-aerospike` | client |
 | `com.viveworks.appbase:appbase-client-cassandra` | client |
+| `com.viveworks.appbase:appbase-client-cloud-aws-bedrock` | ai |
 | `com.viveworks.appbase:appbase-client-cloud-aws-common` | client |
 | `com.viveworks.appbase:appbase-client-cloud-aws-httpclient` | client |
 | `com.viveworks.appbase:appbase-client-cloud-aws-s3` | client |
+| `com.viveworks.appbase:appbase-client-cloud-azure-openai` | ai |
 | `com.viveworks.appbase:appbase-client-cloud-core` | client |
+| `com.viveworks.appbase:appbase-client-cloud-gcp-vertexai` | ai |
 | `com.viveworks.appbase:appbase-client-cloud-storage-objectstore` | client |
 | `com.viveworks.appbase:appbase-client-core` | client |
 | `com.viveworks.appbase:appbase-client-druid` | client |
