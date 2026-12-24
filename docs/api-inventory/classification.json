@@ -629,6 +629,20 @@
       "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
       "limitations": "SPI contract (put/get/ranged-get/list/delete) and neutral fake only in this increment. Conditional/versioned put and cursor pagination are delivered here; multipart/cancellation, AWS/GCP/Azure leaves, cross-leaf conformance, and migration proof are authorized successor work tracked by navaneeth-mysore/Appbase#4085 (see this module's README). Release coordinate: `2.0.0`."
     },
+    "com.viveworks.appbase:appbase-client-cloud-storage-dataplatform": {
+      "family": "client",
+      "support": "supported-public",
+      "evidence": "test: com.viveworks.appbase.client.cloud.storage.dataplatform.DataPlatformApiBoundaryTest#test_AC3405_1_publicClientHasOnlyFourReadOnlyOperations; owner-approved legacy planning navaneeth-mysore/Appbase#3075 and task #3405",
+      "entry_points": [
+        "`DataPlatformClient`, `DefaultDataPlatformClient`, `DataPlatformDriver`",
+        "`QueryRequest`, `QueryReceipt`, `QueryStatus`, `QueryState`, `CancellationReceipt`",
+        "`DataPlatformValue`, `DataPlatformSchema`, `DataPlatformRow`, `PageRequest`, `PageToken`",
+        "`StatementClassifier`, `DefaultStatementClassifier`, `DataPlatformException`"
+      ],
+      "backend": "None in this module -- provider-neutral contracts and an in-memory test harness only; Snowflake and Databricks leaves supply real backends in later tasks.",
+      "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+      "limitations": "Read-only SELECT and WITH-SELECT contracts only. No provider leaf, credential, live receipt, mutation, transaction, blocking API, or ML/model-serving behavior ships in N01. Release coordinate: `2.0.0`."
+    },
     "com.viveworks.appbase:appbase-ai": {
       "family": "build",
       "support": "internal-implementation",

@@ -112,6 +112,11 @@
             </dependency>
             <dependency>
                 <groupId>com.viveworks.appbase</groupId>
+                <artifactId>appbase-client-cloud-storage-dataplatform</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.viveworks.appbase</groupId>
                 <artifactId>appbase-client-cassandra</artifactId>
                 <version>${project.version}</version>
             </dependency>

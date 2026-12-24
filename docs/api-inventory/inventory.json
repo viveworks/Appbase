@@ -5,14 +5,14 @@
   "package_classification": {
     "explicit": 14,
     "package_rule": "owner-approved rule-based default recorded on 2026-09-27",
-    "rule": 283
+    "rule": 290
   },
   "schema": 1,
   "summary": {
     "deferred-unsupported": 5,
     "generated-only": 1,
     "internal-implementation": 9,
-    "supported-public": 49
+    "supported-public": 50
   },
   "artifacts": [
    {
@@ -616,6 +616,35 @@
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.core.identity", "public_members": 3, "public_type_count": 3, "public_types": ["CloudCredentialReferenceResolver", "CloudIdentityPrecedence", "CloudIdentityResolutionException"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.core.naming", "public_members": 1, "public_type_count": 1, "public_types": ["CloudClientNames"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.core.retry", "public_members": 3, "public_type_count": 4, "public_types": ["CloudRetryClassification", "CloudRetryClassifier", "CloudRetrySpecs", "DefaultCloudRetryClassifier"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 1, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "supported-public",
+    "type": "maven-jar",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-client-cloud-storage-dataplatform",
+    "backend": "None in this module -- provider-neutral contracts and an in-memory test harness only; Snowflake and Databricks leaves supply real backends in later tasks.",
+    "doc_issue": 1404,
+    "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+    "entry_points": ["`DataPlatformClient`, `DefaultDataPlatformClient`, `DataPlatformDriver`", "`QueryRequest`, `QueryReceipt`, `QueryStatus`, `QueryState`, `CancellationReceipt`", "`DataPlatformValue`, `DataPlatformSchema`, `DataPlatformRow`, `PageRequest`, `PageToken`", "`StatementClassifier`, `DefaultStatementClassifier`, `DataPlatformException`"],
+    "evidence": "test: com.viveworks.appbase.client.cloud.storage.dataplatform.DataPlatformApiBoundaryTest#test_AC3405_1_publicClientHasOnlyFourReadOnlyOperations; owner-approved legacy planning navaneeth-mysore/Appbase#3075 and task #3405",
+    "exported_by_bom": true,
+    "family": "client",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-client-cloud-storage-dataplatform",
+    "limitations": "Read-only SELECT and WITH-SELECT contracts only. No provider leaf, credential, live receipt, mutation, transaction, blocking API, or ML/model-serving behavior ships in N01. Release coordinate: `2.0.0`.",
+    "module_group": "cloud",
+    "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-storage-dataplatform",
+    "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-storage-dataplatform",
+    "packages": [
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.storage.dataplatform", "public_members": 9, "public_type_count": 2, "public_types": ["DataPlatformClient", "DefaultDataPlatformClient"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 5, "undocumented_types": 0},
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.storage.dataplatform.classification", "public_members": 2, "public_type_count": 3, "public_types": ["DefaultStatementClassifier", "StatementClassification", "StatementClassifier"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 1, "undocumented_types": 0},
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.storage.dataplatform.exception", "public_members": 5, "public_type_count": 3, "public_types": ["DataPlatformException", "StatementRejectedException", "ValueMappingException"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 5, "undocumented_types": 0},
+      {"basis": "rule", "classification": "implementation-detail", "package": "com.viveworks.appbase.client.cloud.storage.dataplatform.internal", "public_members": 4, "public_type_count": 2, "reason": "package rule: package segment 'internal'", "undocumented_members": 2, "undocumented_types": 0},
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.storage.dataplatform.model", "public_members": 13, "public_type_count": 13, "public_types": ["CancellationReceipt", "DataPlatformColumn", "DataPlatformRow", "DataPlatformSchema", "DataPlatformValue", "PageRequest", "PageToken", "QueryId", "QueryParameters", "QueryReceipt", "QueryRequest", "QueryState", "QueryStatus"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 9, "undocumented_types": 0},
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.storage.dataplatform.spi", "public_members": 4, "public_type_count": 1, "public_types": ["DataPlatformDriver"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 4, "undocumented_types": 0},
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.storage.dataplatform.telemetry", "public_members": 1, "public_type_count": 2, "public_types": ["DataPlatformTelemetry", "DataPlatformTelemetryEvent"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 1, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "supported-public",
