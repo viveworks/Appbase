@@ -76,6 +76,10 @@ public final class S3MaterializationLeaseManager implements MaterializationLease
     private static final int HTTP_CONFLICT = 409;
     private static final int HTTP_NOT_FOUND = 404;
     private static final int HTTP_PRECONDITION_FAILED = 412;
+    private static final int JSON_CONTROL_LIMIT = 0x20;
+    private static final int JSON_NIBBLE_SHIFT = 4;
+    private static final int JSON_NIBBLE_MASK = 0x0f;
+    private static final char[] JSON_HEX = "0123456789abcdef".toCharArray();
 
     private final MaterializationAdmission admission;
     private final MaterializationAuditSink auditSink;
@@ -303,6 +307,58 @@ public final class S3MaterializationLeaseManager implements MaterializationLease
 
     private static String safeCapability(final String value) {
         return SafeIdentifiers.require(value, "capability");
+    }
+
+    static String encryptionContext(final String correlationReference) {
+        Objects.requireNonNull(
+                correlationReference, "correlationReference must not be null");
+        final StringBuilder json = new StringBuilder();
+        json.append("{\"correlation\":\"");
+        appendJsonString(json, correlationReference);
+        json.append("\"}");
+        return Base64.getEncoder().encodeToString(
+                json.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void appendJsonString(
+            final StringBuilder target, final String value)
+    {
+        for (int index = 0; index < value.length(); index++) {
+            final char current = value.charAt(index);
+            switch (current) {
+                case '"':
+                    target.append("\\\"");
+                    break;
+                case '\\':
+                    target.append("\\\\");
+                    break;
+                case '\b':
+                    target.append("\\b");
+                    break;
+                case '\f':
+                    target.append("\\f");
+                    break;
+                case '\n':
+                    target.append("\\n");
+                    break;
+                case '\r':
+                    target.append("\\r");
+                    break;
+                case '\t':
+                    target.append("\\t");
+                    break;
+                default:
+                    if (current < JSON_CONTROL_LIMIT) {
+                        target.append("\\u00")
+                                .append(JSON_HEX[
+                                        (current >>> JSON_NIBBLE_SHIFT) & JSON_NIBBLE_MASK])
+                                .append(JSON_HEX[current & JSON_NIBBLE_MASK]);
+                    } else {
+                        target.append(current);
+                    }
+                    break;
+            }
+        }
     }
 
     interface LeaseStorage {
@@ -591,7 +647,8 @@ public final class S3MaterializationLeaseManager implements MaterializationLease
                     .destinationKey(stagingKey)
                     .serverSideEncryption(ServerSideEncryption.AWS_KMS)
                     .ssekmsKeyId(configuration.getKmsKeyId())
-                    .ssekmsEncryptionContext(encryptionContext(correlationReference))
+                    .ssekmsEncryptionContext(
+                            S3MaterializationLeaseManager.encryptionContext(correlationReference))
                     .build();
             return accessor.command("materialization-copy", client -> client.copyObject(copy))
                     .map(AwsLeaseStorage::stagedObject)
@@ -647,7 +704,8 @@ public final class S3MaterializationLeaseManager implements MaterializationLease
                     .key(stateKey(state.correlationReference))
                     .serverSideEncryption(ServerSideEncryption.AWS_KMS)
                     .ssekmsKeyId(configuration.getKmsKeyId())
-                    .ssekmsEncryptionContext(encryptionContext(state.correlationReference))
+                    .ssekmsEncryptionContext(S3MaterializationLeaseManager.encryptionContext(
+                            state.correlationReference))
                     .overrideConfiguration(builder -> builder.putHeader(condition, value))
                     .build();
             return accessor.command(
@@ -659,11 +717,6 @@ public final class S3MaterializationLeaseManager implements MaterializationLease
 
         private String stateKey(final String correlationReference) {
             return configuration.getStagingPrefix() + "leases/" + correlationReference;
-        }
-
-        private static String encryptionContext(final String correlationReference) {
-            final String json = "{\"correlation\":\"" + correlationReference + "\"}";
-            return Base64.getEncoder().encodeToString(json.getBytes(StandardCharsets.UTF_8));
         }
 
         private static StagedObject stagedObject(final CopyObjectResponse response) {

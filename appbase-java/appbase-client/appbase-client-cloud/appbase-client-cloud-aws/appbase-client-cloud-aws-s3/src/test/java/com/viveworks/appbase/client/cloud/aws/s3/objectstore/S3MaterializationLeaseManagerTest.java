@@ -35,11 +35,13 @@ import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
 import reactor.test.StepVerifier;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -48,6 +50,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /** Tests the deterministic S3 materialization lease state machine. */
 class S3MaterializationLeaseManagerTest {
 
+    private static final char CONTROL_ONE = 1;
     private static final Instant NOW = Instant.parse("2026-12-25T14:00:00Z");
 
     @Test
@@ -103,6 +106,38 @@ class S3MaterializationLeaseManagerTest {
                 .verify();
         Assertions.assertEquals(MaterializationAuditEvent.Kind.EXPIRED_STALE,
                 fixture.sink.events.get(fixture.sink.events.size() - 1).getKind());
+    }
+
+    @Test
+    void renewalClampsAtAbsoluteTermAndRejectsNoAdvance() {
+        final Fixture fixture = fixture(new ArrayList<>());
+        final MaterializationLease first = fixture.manager.acquire(request()).block();
+
+        final MaterializationLease clamped = fixture.manager.renew(
+                first, Duration.ofDays(1)).block();
+
+        Assertions.assertNotNull(clamped);
+        Assertions.assertEquals(NOW.plus(Duration.ofHours(24)), clamped.getExpiresAt());
+        StepVerifier.create(fixture.manager.renew(clamped, Duration.ofMinutes(1)))
+                .expectErrorSatisfies(failure -> {
+                    Assertions.assertInstanceOf(MaterializationLeaseException.class, failure);
+                    Assertions.assertEquals(
+                            MaterializationLeaseException.Kind.EXPIRED_OR_STALE,
+                            ((MaterializationLeaseException) failure).getKind());
+                })
+                .verify();
+        Assertions.assertEquals(MaterializationAuditEvent.Kind.EXPIRED_STALE,
+                fixture.sink.events.get(fixture.sink.events.size() - 1).getKind());
+    }
+
+    @Test
+    void kmsEncryptionContextDefensivelyEscapesJsonContent() {
+        final String encoded = S3MaterializationLeaseManager.encryptionContext(
+                "quote\"-slash\\-line\n-control" + CONTROL_ONE);
+
+        Assertions.assertEquals(
+                "{\"correlation\":\"quote\\\"-slash\\\\-line\\n-control\\u0001\"}",
+                new String(Base64.getDecoder().decode(encoded), StandardCharsets.UTF_8));
     }
 
     @Test
