@@ -159,6 +159,7 @@ class MaterializationLeaseManagerTest {
         return new MaterializationRequest(
                 "tenant-42",
                 "private/object.png",
+                "source-v1",
                 CloudProvider.AWS,
                 "ca-central-1",
                 "ca-central-1",

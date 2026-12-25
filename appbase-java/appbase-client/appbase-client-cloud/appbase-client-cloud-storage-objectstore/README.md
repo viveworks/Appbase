@@ -13,7 +13,8 @@ object-store leaf is a dependency/config change, never a caller-code change.
 | Conditional/versioned writes | `PutCondition` |
 | Cursor-based listing | `ListCursor`, `ListPage` |
 | Multipart upload handle and part receipt | `MultipartUpload`, `MultipartPart` |
-| Policy-bearing object staging | `MaterializationRequest`, `MaterializationLease`, `MaterializationLeaseManager`, `MaterializationLeaseException` |
+| Policy-bearing object staging | `MaterializationRequest`, `MaterializationAdmission`, `MaterializationPolicy`, `MaterializationLease`, `MaterializationLeaseManager`, `MaterializationLeaseException` |
+| Sanitized durable admission audit | `MaterializationAuditEvent`, `MaterializationAuditSink` |
 | Tenant-scoped provider-leaf acquisition | `ObjectStoreClientFactory` |
 | The accessor contract every leaf implements | `ObjectStoreAccessor` |
 | Sanitized failure type | `ObjectStoreException` (extends `appbase-client-cloud-core`'s `CloudClientException`) |
@@ -65,7 +66,7 @@ leaves stream directly into their SDK while enforcing the same portable boundary
 ## Object materialization leases
 
 Downstream cloud services never receive an S3/GCS/Blob URI or construct a duplicate storage
-client. They submit a `MaterializationRequest` naming a tenant, object key, purpose/consent,
+client. They submit a `MaterializationRequest` naming a tenant, exact source identity/version, purpose/consent,
 target provider/region and bounded TTL to the object-store-owned `MaterializationLeaseManager`.
 The manager authorizes the tenant, enforces same-region/cross-region policy, encrypts and audits
 the staging operation, and returns a `MaterializationLease` containing only a narrow opaque
@@ -84,6 +85,15 @@ classifications without copying sensitive coordinates into its message.
 Implementations additionally schedule TTL cleanup, make release idempotent, and delete both the
 staged content and opaque-reference mapping. Lease and request diagnostics redact object,
 consent, and opaque-reference values.
+
+Before acquisition, `MaterializationAdmission` selects an exact tenant configuration through the
+provider-neutral `MaterializationPolicy` port and requires durable acceptance by a
+`MaterializationAuditSink`. Missing tenant configuration fails closed. Provider, region, purpose,
+requested term, and cross-region permission are deployment configuration rather than hardcoded
+choices; cross-region work requires approval in both the request and the selected policy. Audit
+events retain only stable outcomes and a one-way fingerprint over tenant, source identity/version,
+provider/region, and purpose. They never retain raw tenant/source values or policy configuration,
+provider URIs, credentials, consent references, or provider failure payloads.
 
 `ObjectStoreClientFactory` is the single acquisition seam used by callers. It requires one leaf
 factory for each closed `CloudProvider`, dispatches the exact tenant-scoped credential reference,
@@ -125,16 +135,18 @@ provider emulator (e.g. S3-compatible `MinIO`/LocalStack for the AWS leaf).
 
 ## Configuration
 
-None. This module has no Spring configuration of its own -- a leaf module wires its own accessor
-bean using this module's types plus `appbase-client-cloud-core`'s `CloudClientFactory`/
-`CloudCredentialReference`.
+This module has no Spring configuration of its own. A deployment supplies an immutable exact
+tenant-to-`MaterializationPolicyConfiguration` map to `ConfiguredMaterializationPolicy` and wires
+its durable `MaterializationAuditSink`; missing tenant entries and empty allowlists deny by default.
+A leaf module separately wires its accessor bean using this module's types plus
+`appbase-client-cloud-core`'s `CloudClientFactory`/`CloudCredentialReference`.
 
 ## Tests
 
 - `BlobTest`, `ByteRangeTest` -- model-type validation and equality.
 - `PutConditionTest`, `ListCursorTest`, `ListPageTest`, `MultipartUploadTest`,
   `MultipartPartTest` -- conditional, pagination, and multipart value contracts.
-- `MaterializationRequestTest`, `MaterializationLeaseTest`,
+- `MaterializationRequestTest`, `MaterializationAdmissionTest`, `MaterializationLeaseTest`,
   `MaterializationLeaseManagerTest`, `MaterializationLeaseExceptionTest` -- region/TTL policy,
   capability rotation/generation fencing, opaque-reference boundary, redaction, sanitized failure
   classes, and cleanup on success/failure/deadline/cancellation without masking the original error.

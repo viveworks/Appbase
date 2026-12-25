@@ -33,8 +33,9 @@ class MaterializationRequestTest {
 
     @Test
     void ac3076_4CrossRegionPlacementRequiresExplicitPolicyApproval() {
-        Assertions.assertThrows(IllegalArgumentException.class, () -> request(
-                "ca-central-1", "us-east-1", Duration.ofMinutes(5), false));
+        final MaterializationRequest unapproved = request(
+                "ca-central-1", "us-east-1", Duration.ofMinutes(5), false);
+        Assertions.assertFalse(unapproved.isCrossRegionAllowed());
 
         final MaterializationRequest approved = request(
                 "ca-central-1", "us-east-1", Duration.ofMinutes(5), true);
@@ -51,6 +52,7 @@ class MaterializationRequestTest {
         final String diagnostic = request(
                 "ca-central-1", "ca-central-1", Duration.ofMinutes(5), false).toString();
         Assertions.assertFalse(diagnostic.contains("private/object.png"));
+        Assertions.assertFalse(diagnostic.contains("source-v1"));
         Assertions.assertFalse(diagnostic.contains("consent-42"));
     }
 
@@ -63,6 +65,7 @@ class MaterializationRequestTest {
         return new MaterializationRequest(
                 "tenant-42",
                 "private/object.png",
+                "source-v1",
                 CloudProvider.AWS,
                 sourceRegion,
                 targetRegion,

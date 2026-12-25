@@ -41,6 +41,7 @@ public final class MaterializationRequest {
 
     private final String tenantId;
     private final String sourceKey;
+    private final String sourceVersion;
     private final CloudProvider targetProvider;
     private final String sourceRegion;
     private final String targetRegion;
@@ -54,6 +55,7 @@ public final class MaterializationRequest {
      *
      * @param tenantId tenant being authorized
      * @param sourceKey tenant-owned object key
+     * @param sourceVersion immutable source version selected for this request
      * @param targetProvider provider that will consume the staged object
      * @param sourceRegion current object region
      * @param targetRegion permitted staging region
@@ -65,6 +67,7 @@ public final class MaterializationRequest {
     public MaterializationRequest(
             final String tenantId,
             final String sourceKey,
+            final String sourceVersion,
             final CloudProvider targetProvider,
             final String sourceRegion,
             final String targetRegion,
@@ -75,6 +78,7 @@ public final class MaterializationRequest {
     {
         this.tenantId = SafeIdentifiers.require(tenantId, "tenantId");
         this.sourceKey = ObjectKeys.requireValid(sourceKey);
+        this.sourceVersion = SafeIdentifiers.require(sourceVersion, "sourceVersion");
         this.targetProvider = Objects.requireNonNull(targetProvider, "targetProvider must not be null");
         this.sourceRegion = SafeIdentifiers.require(sourceRegion, "sourceRegion");
         this.targetRegion = SafeIdentifiers.require(targetRegion, "targetRegion");
@@ -82,9 +86,6 @@ public final class MaterializationRequest {
         this.consentReference = SafeIdentifiers.require(consentReference, "consentReference");
         this.ttl = requireTtl(ttl);
         this.crossRegionAllowed = crossRegionAllowed;
-        if (!sourceRegion.equals(targetRegion) && !crossRegionAllowed) {
-            throw new IllegalArgumentException("cross-region materialization requires explicit policy approval");
-        }
     }
 
     /**
@@ -103,6 +104,15 @@ public final class MaterializationRequest {
      */
     public String getSourceKey() {
         return sourceKey;
+    }
+
+    /**
+     * Returns the immutable source version selected for this request; callers must not log it.
+     *
+     * @return immutable source version
+     */
+    public String getSourceVersion() {
+        return sourceVersion;
     }
 
     /**
@@ -173,6 +183,7 @@ public final class MaterializationRequest {
         return "MaterializationRequest{" +
                 "tenantId='" + tenantId + '\'' +
                 ", sourceKey=<redacted>" +
+                ", sourceVersion=<redacted>" +
                 ", targetProvider=" + targetProvider +
                 ", sourceRegion='" + sourceRegion + '\'' +
                 ", targetRegion='" + targetRegion + '\'' +
