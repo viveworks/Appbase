@@ -28,6 +28,9 @@ import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -104,6 +107,45 @@ public abstract class ObjectStoreLeafConformanceTest {
         StepVerifier.create(accessor.get("get-missing", key))
                 .expectError(ObjectStoreException.class)
                 .verify(TIMEOUT);
+    }
+
+    @Test
+    void providerLeafPaginatesWithOpaqueCursorsAndMatchesTheFullListing() {
+        final ObjectStoreAccessor accessor = accessor();
+        final String prefix = uniqueKey("pagination") + '/';
+        final String firstKey = prefix + "first";
+        final String secondKey = prefix + "second";
+        try {
+            accessor.put("put-first", firstKey, bodyOf("first")).block(TIMEOUT);
+            accessor.put("put-second", secondKey, bodyOf("second")).block(TIMEOUT);
+
+            final ListPage firstPage = accessor.listPage(
+                    "first-page", prefix, Optional.empty(), 1).block(TIMEOUT);
+            Assertions.assertNotNull(firstPage);
+            Assertions.assertEquals(1, firstPage.getBlobs().size());
+            Assertions.assertTrue(firstPage.getNextCursor().isPresent());
+
+            final ListPage secondPage = accessor.listPage(
+                    "second-page", prefix, firstPage.getNextCursor(), 1).block(TIMEOUT);
+            Assertions.assertNotNull(secondPage);
+            Assertions.assertEquals(1, secondPage.getBlobs().size());
+            Assertions.assertTrue(secondPage.getNextCursor().isEmpty());
+
+            final Set<String> pagedKeys = Set.of(
+                    firstPage.getBlobs().get(0).getKey(),
+                    secondPage.getBlobs().get(0).getKey());
+            Assertions.assertEquals(Set.of(firstKey, secondKey), pagedKeys);
+
+            final List<String> streamedKeys = accessor.list("list-all", prefix)
+                    .map(Blob::getKey)
+                    .collectList()
+                    .block(TIMEOUT);
+            Assertions.assertNotNull(streamedKeys);
+            Assertions.assertEquals(Set.of(firstKey, secondKey), Set.copyOf(streamedKeys));
+        } finally {
+            cleanup(accessor, firstKey);
+            cleanup(accessor, secondKey);
+        }
     }
 
     private static Flux<ByteBuffer> bodyOf(final String text) {
