@@ -181,6 +181,24 @@ public class ReactiveS3Accessor extends AbstractReactiveAccessor {
     }
 
     /**
+     * Write an object from a local file.
+     *
+     * @param op Operation name, used for metrics/tracing and failure reporting
+     * @param bucket S3 bucket name
+     * @param key S3 key to write to
+     * @param sourcePath Local file path to read the object content from
+     * @return Wrapped {@link Mono} of {@code key}
+     */
+    public Mono<String> writeObject(final String op, final String bucket, final String key, final Path sourcePath) {
+        AppbaseUtil.notNull(op, "op");
+        AppbaseUtil.notBlank(bucket, "bucket");
+        AppbaseUtil.notBlank(key, "key");
+        AppbaseUtil.notNull(sourcePath, "sourcePath");
+        return call(op, client -> client.putObject(putObjectRequest(bucket, key), AsyncRequestBody.fromFile(sourcePath)))
+                .thenReturn(key);
+    }
+
+    /**
      * Atomically stream an object only when the destination key is absent.
      *
      * @param op Operation name, used for metrics/tracing and failure reporting
@@ -230,24 +248,6 @@ public class ReactiveS3Accessor extends AbstractReactiveAccessor {
         final PutObjectRequest request = conditionalPutObjectRequest(
                 bucket, key, IF_MATCH, expectedEtag);
         return call(op, client -> client.putObject(request, AsyncRequestBody.fromPublisher(content)))
-                .thenReturn(key);
-    }
-
-    /**
-     * Write an object from a local file.
-     *
-     * @param op Operation name, used for metrics/tracing and failure reporting
-     * @param bucket S3 bucket name
-     * @param key S3 key to write to
-     * @param sourcePath Local file path to read the object content from
-     * @return Wrapped {@link Mono} of {@code key}
-     */
-    public Mono<String> writeObject(final String op, final String bucket, final String key, final Path sourcePath) {
-        AppbaseUtil.notNull(op, "op");
-        AppbaseUtil.notBlank(bucket, "bucket");
-        AppbaseUtil.notBlank(key, "key");
-        AppbaseUtil.notNull(sourcePath, "sourcePath");
-        return call(op, client -> client.putObject(putObjectRequest(bucket, key), AsyncRequestBody.fromFile(sourcePath)))
                 .thenReturn(key);
     }
 

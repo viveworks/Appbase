@@ -100,9 +100,9 @@ public final class S3ObjectStoreAccessor implements ObjectStoreAccessor {
         if (PutCondition.always().equals(condition)) {
             return put(op, key, content);
         }
-        final Mono<String> write = condition.isIfAbsent()
-                ? delegate.writeObjectIfAbsent(op, bucket, key, content)
-                : delegate.writeObjectIfMatch(
+        final Mono<String> write = condition.isIfAbsent() ?
+                delegate.writeObjectIfAbsent(op, bucket, key, content) :
+                delegate.writeObjectIfMatch(
                         op, bucket, key, content, condition.getExpectedEtag().orElseThrow());
         return write.then()
                 .onErrorMap(failure -> mapConditionalPutFailure(op, key, failure));
