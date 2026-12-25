@@ -80,6 +80,9 @@ import java.util.function.Supplier;
  */
 public class ReactiveS3Accessor extends AbstractReactiveAccessor {
 
+    private static final String IF_MATCH = "If-Match";
+    private static final String IF_NONE_MATCH = "If-None-Match";
+
     private final Supplier<AppbaseClientIntegrationService<S3Clients, ClusterIdValue>> borrow;
 
     /**
@@ -174,6 +177,59 @@ public class ReactiveS3Accessor extends AbstractReactiveAccessor {
         AppbaseUtil.notNull(content, "content");
         return call(op, client -> client.putObject(
                 putObjectRequest(bucket, key), AsyncRequestBody.fromPublisher(content)))
+                .thenReturn(key);
+    }
+
+    /**
+     * Atomically stream an object only when the destination key is absent.
+     *
+     * @param op Operation name, used for metrics/tracing and failure reporting
+     * @param bucket S3 bucket name
+     * @param key S3 key to create
+     * @param content Backpressure-aware byte-buffer publisher
+     * @return Wrapped {@link Mono} of {@code key}
+     */
+    public Mono<String> writeObjectIfAbsent(
+            final String op,
+            final String bucket,
+            final String key,
+            final Publisher<ByteBuffer> content)
+    {
+        AppbaseUtil.notNull(op, "op");
+        AppbaseUtil.notBlank(bucket, "bucket");
+        AppbaseUtil.notBlank(key, "key");
+        AppbaseUtil.notNull(content, "content");
+        final PutObjectRequest request = conditionalPutObjectRequest(
+                bucket, key, IF_NONE_MATCH, "*");
+        return call(op, client -> client.putObject(request, AsyncRequestBody.fromPublisher(content)))
+                .thenReturn(key);
+    }
+
+    /**
+     * Atomically stream an object only when its current ETag exactly matches {@code expectedEtag}.
+     *
+     * @param op Operation name, used for metrics/tracing and failure reporting
+     * @param bucket S3 bucket name
+     * @param key S3 key to replace
+     * @param content Backpressure-aware byte-buffer publisher
+     * @param expectedEtag Exact current ETag required by S3
+     * @return Wrapped {@link Mono} of {@code key}
+     */
+    public Mono<String> writeObjectIfMatch(
+            final String op,
+            final String bucket,
+            final String key,
+            final Publisher<ByteBuffer> content,
+            final String expectedEtag)
+    {
+        AppbaseUtil.notNull(op, "op");
+        AppbaseUtil.notBlank(bucket, "bucket");
+        AppbaseUtil.notBlank(key, "key");
+        AppbaseUtil.notNull(content, "content");
+        AppbaseUtil.notBlank(expectedEtag, "expectedEtag");
+        final PutObjectRequest request = conditionalPutObjectRequest(
+                bucket, key, IF_MATCH, expectedEtag);
+        return call(op, client -> client.putObject(request, AsyncRequestBody.fromPublisher(content)))
                 .thenReturn(key);
     }
 
@@ -344,6 +400,16 @@ public class ReactiveS3Accessor extends AbstractReactiveAccessor {
 
     private static PutObjectRequest putObjectRequest(final String bucket, final String key) {
         return PutObjectRequest.builder().bucket(bucket).key(key).build();
+    }
+
+    private static PutObjectRequest conditionalPutObjectRequest(
+            final String bucket, final String key, final String header, final String value)
+    {
+        return PutObjectRequest.builder()
+                .bucket(bucket)
+                .key(key)
+                .overrideConfiguration(configuration -> configuration.putHeader(header, value))
+                .build();
     }
 
     private static DeleteObjectRequest deleteObjectRequest(final String bucket, final String key) {

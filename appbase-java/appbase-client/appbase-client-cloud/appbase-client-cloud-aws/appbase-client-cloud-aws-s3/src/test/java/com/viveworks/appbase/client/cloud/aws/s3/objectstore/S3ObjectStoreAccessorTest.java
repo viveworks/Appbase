@@ -26,6 +26,7 @@ import com.viveworks.appbase.client.cloud.storage.objectstore.ByteRange;
 import com.viveworks.appbase.client.cloud.storage.objectstore.ListCursor;
 import com.viveworks.appbase.client.cloud.storage.objectstore.ListPage;
 import com.viveworks.appbase.client.cloud.storage.objectstore.ObjectStoreException;
+import com.viveworks.appbase.client.cloud.storage.objectstore.PutCondition;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -56,6 +57,54 @@ class S3ObjectStoreAccessorTest {
         StepVerifier.create(accessor.put("put", "path/item", content)).verifyComplete();
 
         Mockito.verify(delegate).writeObject("put", "bucket-a", "path/item", content);
+    }
+
+    @Test
+    void conditionalPutsDispatchToAtomicNativeOperationsWithoutFallback() {
+        final ReactiveS3Accessor delegate = Mockito.mock(ReactiveS3Accessor.class);
+        final Flux<ByteBuffer> createContent = Flux.just(ByteBuffer.wrap(new byte[] {1}));
+        final Flux<ByteBuffer> replaceContent = Flux.just(ByteBuffer.wrap(new byte[] {2}));
+        Mockito.when(delegate.writeObjectIfAbsent(
+                        "create", "bucket-a", "path/item", createContent))
+                .thenReturn(Mono.just("path/item"));
+        Mockito.when(delegate.writeObjectIfMatch(
+                        "replace", "bucket-a", "path/item", replaceContent, "etag-1"))
+                .thenReturn(Mono.just("path/item"));
+        final S3ObjectStoreAccessor accessor = new S3ObjectStoreAccessor(delegate, "bucket-a");
+
+        StepVerifier.create(accessor.put(
+                        "create", "path/item", createContent, PutCondition.ifAbsent()))
+                .verifyComplete();
+        StepVerifier.create(accessor.put(
+                        "replace", "path/item", replaceContent, PutCondition.ifMatch("etag-1")))
+                .verifyComplete();
+
+        Mockito.verify(delegate).writeObjectIfAbsent(
+                "create", "bucket-a", "path/item", createContent);
+        Mockito.verify(delegate).writeObjectIfMatch(
+                "replace", "bucket-a", "path/item", replaceContent, "etag-1");
+        Mockito.verifyNoMoreInteractions(delegate);
+    }
+
+    @Test
+    void conditionalRejectionsMapWithoutLeakingExpectedEtag() {
+        final ReactiveS3Accessor delegate = Mockito.mock(ReactiveS3Accessor.class);
+        final Flux<ByteBuffer> content = Flux.just(ByteBuffer.wrap(new byte[] {1}));
+        Mockito.when(delegate.writeObjectIfAbsent("create", "bucket-a", "path/item", content))
+                .thenReturn(Mono.error(s3Failure(409)));
+        Mockito.when(delegate.writeObjectIfMatch(
+                        "replace", "bucket-a", "path/item", content, "sensitive-etag"))
+                .thenReturn(Mono.error(s3Failure(412)));
+        final S3ObjectStoreAccessor accessor = new S3ObjectStoreAccessor(delegate, "bucket-a");
+
+        StepVerifier.create(accessor.put(
+                        "create", "path/item", content, PutCondition.ifAbsent()))
+                .expectErrorSatisfies(S3ObjectStoreAccessorTest::assertSanitizedPrecondition)
+                .verify();
+        StepVerifier.create(accessor.put(
+                        "replace", "path/item", content, PutCondition.ifMatch("sensitive-etag")))
+                .expectErrorSatisfies(S3ObjectStoreAccessorTest::assertSanitizedPrecondition)
+                .verify();
     }
 
     @Test
@@ -145,5 +194,15 @@ class S3ObjectStoreAccessorTest {
                 .eTag(etag)
                 .lastModified(lastModified)
                 .build();
+    }
+
+    private static S3AccessorException s3Failure(final int statusCode) {
+        return new S3AccessorException(S3Exception.builder().statusCode(statusCode).build());
+    }
+
+    private static void assertSanitizedPrecondition(final Throwable failure) {
+        Assertions.assertInstanceOf(ObjectStoreException.class, failure);
+        Assertions.assertTrue(failure.getMessage().contains("precondition not satisfied"));
+        Assertions.assertFalse(failure.getMessage().contains("sensitive-etag"));
     }
 }

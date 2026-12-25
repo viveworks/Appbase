@@ -61,6 +61,7 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.model.S3Object;
 
 import java.nio.ByteBuffer;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 
@@ -225,6 +226,38 @@ class ReactiveS3AccessorTest {
     }
 
     @Test
+    void conditionalStreamingWritesUseExactSignedHeaders() {
+        final S3AsyncClient s3AsyncClient = Mockito.mock(S3AsyncClient.class);
+        Mockito.when(s3AsyncClient.putObject(
+                        Mockito.any(PutObjectRequest.class), Mockito.any(AsyncRequestBody.class)))
+                .thenReturn(CompletableFuture.completedFuture(PutObjectResponse.builder().build()));
+        final AppbaseClientIntegrationService<S3Clients, ClusterIdValue> integrationService =
+                mockIntegrationService(mockS3Clients(s3AsyncClient));
+        final ReactiveS3Accessor accessor =
+                accessor(CoreFixtures.create(), defaultConfig(), () -> integrationService);
+        final Flux<ByteBuffer> createContent = Flux.just(ByteBuffer.wrap(new byte[] {1}));
+        final Flux<ByteBuffer> replaceContent = Flux.just(ByteBuffer.wrap(new byte[] {2}));
+
+        StepVerifier.create(accessor.writeObjectIfAbsent(
+                        "create", "my-bucket", "object-1", createContent))
+                .expectNext("object-1")
+                .verifyComplete();
+        StepVerifier.create(accessor.writeObjectIfMatch(
+                        "replace", "my-bucket", "object-1", replaceContent, "etag-1"))
+                .expectNext("object-1")
+                .verifyComplete();
+
+        final ArgumentCaptor<PutObjectRequest> requests = ArgumentCaptor.forClass(PutObjectRequest.class);
+        Mockito.verify(s3AsyncClient, Mockito.times(2)).putObject(
+                requests.capture(), Mockito.any(AsyncRequestBody.class));
+        org.junit.jupiter.api.Assertions.assertEquals(
+                List.of("*"), header(requests.getAllValues().get(0), "If-None-Match"));
+        org.junit.jupiter.api.Assertions.assertEquals(
+                List.of("etag-1"), header(requests.getAllValues().get(1), "If-Match"));
+        Mockito.verify(integrationService, Mockito.times(2)).finalizeOperation();
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void rangedReadUsesTheExactInclusiveHttpRange() {
         final S3AsyncClient s3AsyncClient = Mockito.mock(S3AsyncClient.class);
@@ -369,5 +402,9 @@ class ReactiveS3AccessorTest {
         Mockito.verify(core.metricRegistry).timer(Mockito.anyString());
         Mockito.verify(core.timer).time();
         Mockito.verify(core.timerContext).stop();
+    }
+
+    private static List<String> header(final PutObjectRequest request, final String name) {
+        return request.overrideConfiguration().orElseThrow().headers().get(name);
     }
 }

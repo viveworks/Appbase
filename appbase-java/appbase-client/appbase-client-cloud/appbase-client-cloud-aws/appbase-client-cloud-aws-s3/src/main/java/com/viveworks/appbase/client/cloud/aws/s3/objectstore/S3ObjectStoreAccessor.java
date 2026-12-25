@@ -28,6 +28,7 @@ import com.viveworks.appbase.client.cloud.storage.objectstore.ListPage;
 import com.viveworks.appbase.client.cloud.storage.objectstore.ObjectKeys;
 import com.viveworks.appbase.client.cloud.storage.objectstore.ObjectStoreAccessor;
 import com.viveworks.appbase.client.cloud.storage.objectstore.ObjectStoreException;
+import com.viveworks.appbase.client.cloud.storage.objectstore.PutCondition;
 import com.viveworks.appbase.core.util.AppbaseUtil;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -57,7 +58,9 @@ import java.util.stream.Collectors;
  */
 public final class S3ObjectStoreAccessor implements ObjectStoreAccessor {
 
+    private static final int HTTP_CONFLICT = 409;
     private static final int HTTP_NOT_FOUND = 404;
+    private static final int HTTP_PRECONDITION_FAILED = 412;
 
     private final ReactiveS3Accessor delegate;
     private final String bucket;
@@ -80,6 +83,29 @@ public final class S3ObjectStoreAccessor implements ObjectStoreAccessor {
         return delegate.writeObject(op, bucket, key, content)
                 .then()
                 .onErrorMap(failure -> mapFailure(op, key, failure));
+    }
+
+    @Override
+    public Mono<Void> put(
+            final String op,
+            final String key,
+            final Flux<ByteBuffer> content,
+            final PutCondition condition)
+    {
+        validateCall(op, key);
+        AppbaseUtil.notNull(content, "content");
+        if (condition == null) {
+            throw new IllegalArgumentException("condition must not be null");
+        }
+        if (PutCondition.always().equals(condition)) {
+            return put(op, key, content);
+        }
+        final Mono<String> write = condition.isIfAbsent()
+                ? delegate.writeObjectIfAbsent(op, bucket, key, content)
+                : delegate.writeObjectIfMatch(
+                        op, bucket, key, content, condition.getExpectedEtag().orElseThrow());
+        return write.then()
+                .onErrorMap(failure -> mapConditionalPutFailure(op, key, failure));
     }
 
     @Override
@@ -176,6 +202,25 @@ public final class S3ObjectStoreAccessor implements ObjectStoreAccessor {
             return ObjectStoreException.notFound(op, key);
         }
         return ObjectStoreException.operationFailed(op, key, failure);
+    }
+
+    private static Throwable mapConditionalPutFailure(
+            final String op, final String key, final Throwable failure)
+    {
+        if (failure instanceof ObjectStoreException) {
+            return failure;
+        }
+        final S3Exception s3Failure = findS3Failure(failure);
+        if (s3Failure != null && isPreconditionRejection(s3Failure.statusCode())) {
+            return ObjectStoreException.preconditionFailed(op, key);
+        }
+        return mapFailure(op, key, failure);
+    }
+
+    private static boolean isPreconditionRejection(final int statusCode) {
+        return statusCode == HTTP_NOT_FOUND ||
+                statusCode == HTTP_CONFLICT ||
+                statusCode == HTTP_PRECONDITION_FAILED;
     }
 
     private static S3Exception findS3Failure(final Throwable failure) {
