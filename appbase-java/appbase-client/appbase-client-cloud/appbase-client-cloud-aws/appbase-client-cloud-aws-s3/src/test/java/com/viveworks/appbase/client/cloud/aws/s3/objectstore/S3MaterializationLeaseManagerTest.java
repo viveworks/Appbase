@@ -109,8 +109,13 @@ class S3MaterializationLeaseManagerTest {
     void cancellationClaimsCleanupDeletesExactVersionAndRetainsTombstone() {
         final List<String> events = new ArrayList<>();
         final Fixture fixture = fixture(events);
+        final Sinks.One<Void> operationSubscribed = Sinks.one();
 
-        StepVerifier.create(fixture.manager.withLease(request(), ignored -> Mono.never()))
+        StepVerifier.create(fixture.manager.withLease(
+                        request(),
+                        ignored -> Mono.never().doOnSubscribe(subscription ->
+                                operationSubscribed.tryEmitEmpty())))
+                .then(() -> operationSubscribed.asMono().block(Duration.ofSeconds(1)))
                 .thenCancel()
                 .verify();
         fixture.storage.tombstoneStored.asMono().block(Duration.ofSeconds(1));
