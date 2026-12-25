@@ -208,7 +208,8 @@ class S3MaterializationLeaseManagerTest {
     }
 
     private static final class FakeLeaseStorage
-            implements S3MaterializationLeaseManager.LeaseStorage {
+            implements S3MaterializationLeaseManager.LeaseStorage
+    {
         private final List<String> events;
         private final AtomicInteger etags = new AtomicInteger();
         private S3MaterializationLeaseManager.LeaseState current;
