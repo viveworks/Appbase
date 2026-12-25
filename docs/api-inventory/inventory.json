@@ -643,7 +643,7 @@
     "reactor_profile": null,
     "support": "internal-implementation",
     "type": "maven-jar",
-    "version": "1.0.0-SNAPSHOT"
+    "version": "2.0.0-SNAPSHOT"
    },
    {
     "artifact_id": "appbase-client-cloud-storage-objectstore",
