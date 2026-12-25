@@ -60,8 +60,12 @@ class MaterializationLeaseManagerTest {
         final MaterializationLeaseManager manager = manager(new AtomicReference<>(), true);
 
         StepVerifier.create(manager.withLease(request(), ignored -> Mono.just("ok")))
-                .expectErrorSatisfies(failure ->
-                        Assertions.assertEquals("cleanup failed", failure.getMessage()))
+                .expectErrorSatisfies(failure -> {
+                    Assertions.assertEquals(
+                            "Async resource cleanup failed after onComplete", failure.getMessage());
+                    Assertions.assertInstanceOf(IllegalStateException.class, failure.getCause());
+                    Assertions.assertEquals("cleanup failed", failure.getCause().getMessage());
+                })
                 .verify();
     }
 

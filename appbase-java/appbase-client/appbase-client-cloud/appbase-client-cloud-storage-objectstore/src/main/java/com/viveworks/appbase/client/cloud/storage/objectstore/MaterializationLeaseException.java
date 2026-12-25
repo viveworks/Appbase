@@ -101,6 +101,8 @@ public final class MaterializationLeaseException extends CloudClientException {
     }
 
     /**
+     * Creates a sanitized failure when cleanup absence has not yet been proved.
+     *
      * @param cause originating cleanup failure
      * @return a sanitized cleanup-pending failure
      */
@@ -110,6 +112,8 @@ public final class MaterializationLeaseException extends CloudClientException {
     }
 
     /**
+     * Creates a sanitized failure for an ambiguous mutation result under reconciliation.
+     *
      * @param cause originating ambiguous mutation failure
      * @return a sanitized outcome-unknown failure
      */
