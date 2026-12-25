@@ -6,7 +6,7 @@
 
 ## Raw public surface
 
-**1702** `.java` files under a `src/main/java` root declare a top-level-looking `public` type. Reproduce it from the repository root with this command:
+**1709** `.java` files under a `src/main/java` root declare a top-level-looking `public` type. Reproduce it from the repository root with this command:
 
 ```sh
 grep -rlE '^\s*public\s+(final\s+|abstract\s+|sealed\s+)?(interface|class|enum|record)\s' \
@@ -15,7 +15,7 @@ grep -rlE '^\s*public\s+(final\s+|abstract\s+|sealed\s+)?(interface|class|enum|r
 
 `appbase-cloud` is absent in this tree; `find` reports it on stderr and the count is unaffected.
 
-Per module group (each `src/main/java` root attributed by the longest `module_groups` prefix, so a nested group such as `cloud` is not also counted in its parent): ai 64, bootstrap 90, client 548, cloud 120, core 553, service 327.
+Per module group (each `src/main/java` root attributed by the longest `module_groups` prefix, so a nested group such as `cloud` is not also counted in its parent): ai 64, bootstrap 90, client 548, cloud 127, core 553, service 327.
 
 This raw file count is an upper bound on the surface, not the work list: it counts every artifact, internal and deferred ones included, and a `public` nested type. The measured work below counts only supported-public packages.
 
