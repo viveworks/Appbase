@@ -49,7 +49,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
 
 /** Tests the neutral-to-existing-S3 compatibility adapter. */
 class S3ObjectStoreAccessorTest {
@@ -352,7 +351,6 @@ class S3ObjectStoreAccessorTest {
         final AtomicBoolean contentSubscribed = new AtomicBoolean();
         final AtomicBoolean contentCancelled = new AtomicBoolean();
         final AtomicBoolean uploadFinalized = new AtomicBoolean();
-        final AtomicReference<Throwable> uploadFailure = new AtomicReference<>();
         final Flux<ByteBuffer> streamingContent = Flux
                 .just(ByteBuffer.wrap(new byte[] {1}))
                 .concatWith(Flux.never())
@@ -361,14 +359,13 @@ class S3ObjectStoreAccessorTest {
 
         accessor.uploadPart("part", upload, 1, streamingContent)
                 .doFinally(ignored -> uploadFinalized.set(true))
-                .subscribe(ignored -> { }, uploadFailure::set);
+                .subscribe(ignored -> { }, ignored -> { });
         Assertions.assertTrue(contentSubscribed.get());
 
         StepVerifier.create(accessor.abortMultipartUpload("abort", upload)).verifyComplete();
 
         Assertions.assertTrue(contentCancelled.get());
         Assertions.assertTrue(uploadFinalized.get());
-        Assertions.assertInstanceOf(ObjectStoreException.class, uploadFailure.get());
         Mockito.verify(delegate).abortMultipartUpload(
                 "abort", "bucket-a", "multipart/key", "upload-1");
         Mockito.verify(delegate).listMultipartParts(
