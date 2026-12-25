@@ -13,7 +13,7 @@ object-store leaf is a dependency/config change, never a caller-code change.
 | Conditional/versioned writes | `PutCondition` |
 | Cursor-based listing | `ListCursor`, `ListPage` |
 | Multipart upload handle and part receipt | `MultipartUpload`, `MultipartPart` |
-| Policy-bearing object staging | `MaterializationRequest`, `MaterializationLease`, `MaterializationLeaseManager` |
+| Policy-bearing object staging | `MaterializationRequest`, `MaterializationLease`, `MaterializationLeaseManager`, `MaterializationLeaseException` |
 | Tenant-scoped provider-leaf acquisition | `ObjectStoreClientFactory` |
 | The accessor contract every leaf implements | `ObjectStoreAccessor` |
 | Sanitized failure type | `ObjectStoreException` (extends `appbase-client-cloud-core`'s `CloudClientException`) |
@@ -69,11 +69,18 @@ client. They submit a `MaterializationRequest` naming a tenant, object key, purp
 target provider/region and bounded TTL to the object-store-owned `MaterializationLeaseManager`.
 The manager authorizes the tenant, enforces same-region/cross-region policy, encrypts and audits
 the staging operation, and returns a `MaterializationLease` containing only a narrow opaque
-reference, provider, region and expiry. A provider leaf resolves that reference internally.
+bearer capability, provider, region, expiry and fencing generation. A provider leaf resolves that
+reference internally. Renewal rotates the capability and advances the generation; an old
+generation cannot resolve, renew or release the replacement lease. The absolute term remains
+capped at 24 hours from acquisition.
 
 `withLease` binds success, failure, deadline and local cancellation to distinct cleanup reasons.
 Cancellation cleanup is subscribed as asynchronous resource cleanup and continues after the
 caller stops waiting; it does not claim that unrelated remote provider work was terminated.
+Cleanup failure never masks the original provider-operation error; after a successful provider
+operation, inability to prove cleanup remains subscriber-visible. `MaterializationLeaseException`
+provides stable conflict, authorization, stale/expired, cleanup-pending and outcome-unknown
+classifications without copying sensitive coordinates into its message.
 Implementations additionally schedule TTL cleanup, make release idempotent, and delete both the
 staged content and opaque-reference mapping. Lease and request diagnostics redact object,
 consent, and opaque-reference values.
@@ -128,8 +135,9 @@ bean using this module's types plus `appbase-client-cloud-core`'s `CloudClientFa
 - `PutConditionTest`, `ListCursorTest`, `ListPageTest`, `MultipartUploadTest`,
   `MultipartPartTest` -- conditional, pagination, and multipart value contracts.
 - `MaterializationRequestTest`, `MaterializationLeaseTest`,
-  `MaterializationLeaseManagerTest` -- region/TTL policy, opaque-reference boundary, redaction,
-  and cleanup on success/failure/deadline/cancellation.
+  `MaterializationLeaseManagerTest`, `MaterializationLeaseExceptionTest` -- region/TTL policy,
+  capability rotation/generation fencing, opaque-reference boundary, redaction, sanitized failure
+  classes, and cleanup on success/failure/deadline/cancellation without masking the original error.
 - `ObjectStoreClientFactoryTest` -- exact provider dispatch, tenant/reference propagation,
   independent acquisition, and fail-closed incomplete/null leaf registration.
 - `ObjectStoreExceptionTest` -- hierarchy and message-content checks.

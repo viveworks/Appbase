@@ -53,4 +53,20 @@ class MaterializationLeaseTest {
         Assertions.assertFalse(diagnostic.contains("sensitive-reference"));
         Assertions.assertTrue(diagnostic.contains("<redacted>"));
     }
+
+    @Test
+    void renewalGenerationParticipatesInIdentityWithoutExposingCapability() {
+        final Instant expiry = Instant.parse("2026-12-25T00:00:00Z");
+        final MaterializationLease first =
+                new MaterializationLease("lease-42", CloudProvider.AWS, "ca-central-1", expiry, 1L);
+        final MaterializationLease renewed =
+                new MaterializationLease("lease-43", CloudProvider.AWS, "ca-central-1", expiry, 2L);
+
+        Assertions.assertEquals(1L, first.getGeneration());
+        Assertions.assertEquals(2L, renewed.getGeneration());
+        Assertions.assertNotEquals(first, renewed);
+        Assertions.assertFalse(renewed.toString().contains("lease-43"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new MaterializationLease(
+                "lease-44", CloudProvider.AWS, "ca-central-1", expiry, 0L));
+    }
 }

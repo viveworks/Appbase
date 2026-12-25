@@ -28,6 +28,7 @@ import reactor.test.StepVerifier;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -42,6 +43,42 @@ class MaterializationLeaseManagerTest {
         assertCleanup(Mono.error(new IllegalStateException("provider failed")), MaterializationCleanup.FAILED, false);
         assertCleanup(Mono.error(new TimeoutException("deadline")), MaterializationCleanup.DEADLINE_EXCEEDED, false);
         assertCleanup(Mono.never(), MaterializationCleanup.CANCELLED, true);
+    }
+
+    @Test
+    void errorCleanupFailureDoesNotMaskTheOriginalOperationFailure() {
+        final IllegalStateException operationFailure = new IllegalStateException("provider failed");
+        final MaterializationLeaseManager manager = manager(new AtomicReference<>(), true);
+
+        StepVerifier.create(manager.withLease(request(), ignored -> Mono.error(operationFailure)))
+                .expectErrorSatisfies(failure -> Assertions.assertSame(operationFailure, failure))
+                .verify();
+    }
+
+    @Test
+    void successCleanupFailureRemainsSubscriberVisible() {
+        final MaterializationLeaseManager manager = manager(new AtomicReference<>(), true);
+
+        StepVerifier.create(manager.withLease(request(), ignored -> Mono.just("ok")))
+                .expectErrorSatisfies(failure ->
+                        Assertions.assertEquals("cleanup failed", failure.getMessage()))
+                .verify();
+    }
+
+    @Test
+    void renewalRotatesCapabilityAndAdvancesGeneration() {
+        final MaterializationLeaseManager manager = manager(new AtomicReference<>());
+        final MaterializationLease current = new MaterializationLease(
+                "lease-42", CloudProvider.AWS, "ca-central-1", Instant.now().plusSeconds(60), 3L);
+
+        StepVerifier.create(manager.renew(current, Duration.ofMinutes(5)))
+                .assertNext(renewed -> {
+                    Assertions.assertNotEquals(current.getOpaqueReference(), renewed.getOpaqueReference());
+                    Assertions.assertEquals(4L, renewed.getGeneration());
+                    Assertions.assertEquals(current.getProvider(), renewed.getProvider());
+                    Assertions.assertEquals(current.getRegion(), renewed.getRegion());
+                })
+                .verifyComplete();
     }
 
     private static void assertCleanup(
@@ -70,6 +107,14 @@ class MaterializationLeaseManagerTest {
     private static MaterializationLeaseManager manager(
             final AtomicReference<MaterializationCleanup> observed)
     {
+        return manager(observed, false);
+    }
+
+    private static MaterializationLeaseManager manager(
+            final AtomicReference<MaterializationCleanup> observed,
+            final boolean failCleanup)
+    {
+        final AtomicInteger capabilitySequence = new AtomicInteger(42);
         return new MaterializationLeaseManager() {
             @Override
             public Mono<MaterializationLease> acquire(final MaterializationRequest request) {
@@ -78,11 +123,30 @@ class MaterializationLeaseManagerTest {
             }
 
             @Override
+            public Mono<MaterializationLease> renew(
+                    final MaterializationLease current,
+                    final Duration extension)
+            {
+                return Mono.just(new MaterializationLease(
+                        "lease-" + capabilitySequence.incrementAndGet(),
+                        current.getProvider(),
+                        current.getRegion(),
+                        current.getExpiresAt().plus(extension),
+                        current.getGeneration() + 1L));
+            }
+
+            @Override
             public Mono<Void> release(
                     final MaterializationLease lease,
                     final MaterializationCleanup cleanup)
             {
-                return Mono.fromRunnable(() -> observed.set(cleanup));
+                return Mono.defer(() -> {
+                    observed.set(cleanup);
+                    if (failCleanup) {
+                        return Mono.error(new IllegalStateException("cleanup failed"));
+                    }
+                    return Mono.empty();
+                });
             }
         };
     }

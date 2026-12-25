@@ -22,6 +22,7 @@ package com.viveworks.appbase.client.cloud.storage.objectstore;
 import org.reactivestreams.Publisher;
 import reactor.core.publisher.Mono;
 
+import java.time.Duration;
 import java.util.Objects;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
@@ -43,6 +44,17 @@ public interface MaterializationLeaseManager {
      * @return an opaque provider-leaf lease
      */
     Mono<MaterializationLease> acquire(MaterializationRequest request);
+
+    /**
+     * Conditionally renews the current generation, rotating its bearer capability. Implementations
+     * must reject a stale generation and must never extend the absolute lease term beyond 24 hours
+     * from the original acquisition.
+     *
+     * @param current current lease generation
+     * @param extension positive requested extension
+     * @return a replacement lease with a rotated capability and higher generation
+     */
+    Mono<MaterializationLease> renew(MaterializationLease current, Duration extension);
 
     /**
      * Idempotently invalidates the reference and deletes staged content.
@@ -72,7 +84,8 @@ public interface MaterializationLeaseManager {
                 lease -> Mono.from(Objects.requireNonNull(
                         operation.apply(lease), "operation publisher must not be null")),
                 lease -> release(lease, MaterializationCleanup.SUCCEEDED),
-                (lease, failure) -> release(lease, cleanupFor(failure)),
+                (lease, failure) -> release(lease, cleanupFor(failure))
+                        .onErrorResume(cleanupFailure -> Mono.empty()),
                 lease -> release(lease, MaterializationCleanup.CANCELLED));
     }
 
