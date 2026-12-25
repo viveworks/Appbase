@@ -32,6 +32,7 @@ import com.viveworks.appbase.client.cloud.storage.objectstore.MaterializationReq
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.Sinks;
 import reactor.test.StepVerifier;
 
 import java.time.Clock;
@@ -112,6 +113,7 @@ class S3MaterializationLeaseManagerTest {
         StepVerifier.create(fixture.manager.withLease(request(), ignored -> Mono.never()))
                 .thenCancel()
                 .verify();
+        fixture.storage.tombstoneStored.asMono().block(Duration.ofSeconds(1));
 
         Assertions.assertEquals(
                 S3MaterializationLeaseManager.Phase.TOMBSTONE,
@@ -212,6 +214,7 @@ class S3MaterializationLeaseManagerTest {
     {
         private final List<String> events;
         private final AtomicInteger etags = new AtomicInteger();
+        private final Sinks.One<Void> tombstoneStored = Sinks.one();
         private S3MaterializationLeaseManager.LeaseState current;
         private String currentEtag;
 
@@ -282,6 +285,9 @@ class S3MaterializationLeaseManagerTest {
         {
             current = state;
             currentEtag = "etag-" + etags.incrementAndGet();
+            if (state.getPhase() == S3MaterializationLeaseManager.Phase.TOMBSTONE) {
+                tombstoneStored.tryEmitEmpty();
+            }
             return Mono.just(new S3MaterializationLeaseManager.StateSnapshot(
                     current, currentEtag));
         }
