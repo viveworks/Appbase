@@ -55,8 +55,9 @@ resurrect an aborted session. Closing an accessor applies the same abort-and-dra
 every active session. The write condition is re-evaluated at completion, preventing a long-running
 upload from overwriting a newer object after its version changed.
 
-The contract is intentionally finite: 8 MiB per part, 64 MiB per multipart object, and at most
-16 concurrently buffering part publishers per accessor. The neutral fake additionally admits at
+The contract is intentionally finite: every non-final completed part is at least 5 MiB, each part
+is at most 8 MiB, each multipart object is at most 64 MiB, and at most 16 part publishers buffer
+concurrently per accessor. The neutral fake additionally admits at
 most 128 active sessions with a 15-minute TTL. It retains bounded chunks instead of an unbounded
 `ByteArrayOutputStream`; exceeding a byte bound aborts the session and fails closed. Real provider
 leaves stream directly into their SDK while enforcing the same portable boundary.

@@ -35,15 +35,24 @@ import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.core.async.AsyncRequestBody;
 import software.amazon.awssdk.core.async.AsyncResponseTransformer;
 import software.amazon.awssdk.services.s3.S3AsyncClient;
+import software.amazon.awssdk.services.s3.model.AbortMultipartUploadRequest;
+import software.amazon.awssdk.services.s3.model.CompleteMultipartUploadRequest;
+import software.amazon.awssdk.services.s3.model.CompletedMultipartUpload;
+import software.amazon.awssdk.services.s3.model.CompletedPart;
+import software.amazon.awssdk.services.s3.model.CreateMultipartUploadRequest;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
+import software.amazon.awssdk.services.s3.model.ListPartsRequest;
+import software.amazon.awssdk.services.s3.model.ListPartsResponse;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Object;
+import software.amazon.awssdk.services.s3.model.UploadPartRequest;
 
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -252,6 +261,187 @@ public class ReactiveS3Accessor extends AbstractReactiveAccessor {
     }
 
     /**
+     * Starts one native multipart upload without automatic reactive resubscription.
+     *
+     * @param op operation name
+     * @param bucket S3 bucket
+     * @param key destination key
+     * @return provider upload identifier
+     */
+    public Mono<String> createMultipartUpload(
+            final String op, final String bucket, final String key)
+    {
+        validateMultipartCoordinates(op, bucket, key, null);
+        final CreateMultipartUploadRequest request = CreateMultipartUploadRequest.builder()
+                .bucket(bucket)
+                .key(key)
+                .build();
+        return callWithoutRetry(op, client -> client.createMultipartUpload(request))
+                .map(response -> AppbaseUtil.notBlank(response.uploadId(), "response.uploadId()").toString());
+    }
+
+    /**
+     * Streams one native multipart part without buffering or automatic resubscription.
+     *
+     * @param op operation name
+     * @param bucket S3 bucket
+     * @param key destination key
+     * @param uploadId provider upload identifier
+     * @param partNumber part number
+     * @param content backpressure-aware content publisher
+     * @return provider ETag completion coordinate
+     */
+    public Mono<String> uploadMultipartPart(
+            final String op,
+            final String bucket,
+            final String key,
+            final String uploadId,
+            final int partNumber,
+            final Publisher<ByteBuffer> content)
+    {
+        validateMultipartCoordinates(op, bucket, key, uploadId);
+        AppbaseUtil.notNull(content, "content");
+        final UploadPartRequest request = UploadPartRequest.builder()
+                .bucket(bucket)
+                .key(key)
+                .uploadId(uploadId)
+                .partNumber(partNumber)
+                .build();
+        return callWithoutRetry(
+                        op,
+                        client -> client.uploadPart(request, AsyncRequestBody.fromPublisher(content)))
+                .map(response -> AppbaseUtil.notBlank(response.eTag(), "response.eTag()").toString());
+    }
+
+    /**
+     * Completes an unconditional native multipart upload without automatic resubscription.
+     *
+     * @param op operation name
+     * @param bucket S3 bucket
+     * @param key destination key
+     * @param uploadId provider upload identifier
+     * @param parts ordered native part receipts
+     * @return completion signal
+     */
+    public Mono<Void> completeMultipartUpload(
+            final String op,
+            final String bucket,
+            final String key,
+            final String uploadId,
+            final List<CompletedPart> parts)
+    {
+        return completeMultipartUpload(op, bucket, key, uploadId, parts, null, null);
+    }
+
+    private Mono<Void> completeMultipartUpload(
+            final String op,
+            final String bucket,
+            final String key,
+            final String uploadId,
+            final List<CompletedPart> parts,
+            final String conditionHeader,
+            final String conditionValue)
+    {
+        validateMultipartCoordinates(op, bucket, key, uploadId);
+        final List<CompletedPart> immutableParts = List.copyOf(AppbaseUtil.notNull(parts, "parts"));
+        final CompleteMultipartUploadRequest.Builder request = CompleteMultipartUploadRequest.builder()
+                .bucket(bucket)
+                .key(key)
+                .uploadId(uploadId)
+                .multipartUpload(CompletedMultipartUpload.builder().parts(immutableParts).build());
+        if (conditionHeader != null) {
+            request.overrideConfiguration(configuration ->
+                    configuration.putHeader(conditionHeader, conditionValue));
+        }
+        return callWithoutRetry(op, client -> client.completeMultipartUpload(request.build())).then();
+    }
+
+    /**
+     * Completes a create-only native multipart upload without automatic resubscription.
+     *
+     * @param op operation name
+     * @param bucket S3 bucket
+     * @param key destination key
+     * @param uploadId provider upload identifier
+     * @param parts ordered native part receipts
+     * @return completion signal
+     */
+    public Mono<Void> completeMultipartUploadIfAbsent(
+            final String op,
+            final String bucket,
+            final String key,
+            final String uploadId,
+            final List<CompletedPart> parts)
+    {
+        return completeMultipartUpload(op, bucket, key, uploadId, parts, IF_NONE_MATCH, "*");
+    }
+
+    /**
+     * Completes an ETag-conditional native multipart upload without automatic resubscription.
+     *
+     * @param op operation name
+     * @param bucket S3 bucket
+     * @param key destination key
+     * @param uploadId provider upload identifier
+     * @param parts ordered native part receipts
+     * @param expectedEtag exact current ETag required by S3
+     * @return completion signal
+     */
+    public Mono<Void> completeMultipartUploadIfMatch(
+            final String op,
+            final String bucket,
+            final String key,
+            final String uploadId,
+            final List<CompletedPart> parts,
+            final String expectedEtag)
+    {
+        AppbaseUtil.notBlank(expectedEtag, "expectedEtag");
+        return completeMultipartUpload(op, bucket, key, uploadId, parts, IF_MATCH, expectedEtag);
+    }
+
+    /**
+     * Sends one native abort attempt without automatic reactive resubscription.
+     *
+     * @param op operation name
+     * @param bucket S3 bucket
+     * @param key destination key
+     * @param uploadId provider upload identifier
+     * @return completion signal
+     */
+    public Mono<Void> abortMultipartUpload(
+            final String op, final String bucket, final String key, final String uploadId)
+    {
+        validateMultipartCoordinates(op, bucket, key, uploadId);
+        final AbortMultipartUploadRequest request = AbortMultipartUploadRequest.builder()
+                .bucket(bucket)
+                .key(key)
+                .uploadId(uploadId)
+                .build();
+        return callWithoutRetry(op, client -> client.abortMultipartUpload(request)).then();
+    }
+
+    /**
+     * Lists one native part page for bounded cleanup verification.
+     *
+     * @param op operation name
+     * @param bucket S3 bucket
+     * @param key destination key
+     * @param uploadId provider upload identifier
+     * @return native part page
+     */
+    public Mono<ListPartsResponse> listMultipartParts(
+            final String op, final String bucket, final String key, final String uploadId)
+    {
+        validateMultipartCoordinates(op, bucket, key, uploadId);
+        final ListPartsRequest request = ListPartsRequest.builder()
+                .bucket(bucket)
+                .key(key)
+                .uploadId(uploadId)
+                .build();
+        return callWithoutRetry(op, client -> client.listParts(request));
+    }
+
+    /**
      * Read an inclusive byte range as bytes.
      *
      * @param op Operation name, used for metrics/tracing and failure reporting
@@ -392,6 +582,26 @@ public class ReactiveS3Accessor extends AbstractReactiveAccessor {
                 Mono.fromSupplier(borrow),
                 svc -> Mono.fromFuture(() -> fn.apply(svc.getClient().getS3AsyncClient())),
                 svc -> Mono.fromRunnable(svc::finalizeOperation)));
+    }
+
+    private <T> Mono<T> callWithoutRetry(
+            final String op, final Function<S3AsyncClient, CompletableFuture<T>> fn)
+    {
+        return monoWithoutRetry(op, () -> Mono.usingWhen(
+                Mono.fromSupplier(borrow),
+                svc -> Mono.fromFuture(() -> fn.apply(svc.getClient().getS3AsyncClient())),
+                svc -> Mono.fromRunnable(svc::finalizeOperation)));
+    }
+
+    private static void validateMultipartCoordinates(
+            final String op, final String bucket, final String key, final String uploadId)
+    {
+        AppbaseUtil.notNull(op, "op");
+        AppbaseUtil.notBlank(bucket, "bucket");
+        AppbaseUtil.notBlank(key, "key");
+        if (uploadId != null) {
+            AppbaseUtil.notBlank(uploadId, "uploadId");
+        }
     }
 
     private static GetObjectRequest getObjectRequest(final String bucket, final String key) {

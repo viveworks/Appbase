@@ -78,6 +78,9 @@ public interface ObjectStoreAccessor extends AutoCloseable {
     /** Provider-neutral upper bound shared by S3, GCS, and Azure multipart leaves. */
     int MAX_MULTIPART_PARTS = 10000;
 
+    /** Portable minimum bytes required in every completed non-final multipart part. */
+    int MIN_MULTIPART_NON_FINAL_PART_BYTES = 5 * 1024 * 1024;
+
     /** Portable maximum bytes accepted in one multipart part. */
     int MAX_MULTIPART_PART_BYTES = 8 * 1024 * 1024;
 

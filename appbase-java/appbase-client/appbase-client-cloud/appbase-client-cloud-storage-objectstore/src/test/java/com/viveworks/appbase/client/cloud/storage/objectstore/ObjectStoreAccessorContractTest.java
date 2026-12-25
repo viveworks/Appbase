@@ -340,12 +340,14 @@ public abstract class ObjectStoreAccessorContractTest {
     @Test
     void test_AC4085_multipart_is_invisible_until_ordered_completion() {
         final ObjectStoreAccessor accessor = accessor();
+        final byte[] firstContent = new byte[ObjectStoreAccessor.MIN_MULTIPART_NON_FINAL_PART_BYTES];
+        Arrays.fill(firstContent, (byte) 'h');
         final MultipartUpload upload = accessor.beginMultipartUpload(
                 "begin", "multipart/key", PutCondition.always()).block(Duration.ofSeconds(5));
         final MultipartPart second = accessor.uploadPart(
                 "part", upload, 2, bodyOf("world")).block(Duration.ofSeconds(5));
         final MultipartPart first = accessor.uploadPart(
-                "part", upload, 1, bodyOf("hello ")).block(Duration.ofSeconds(5));
+                "part", upload, 1, Flux.just(ByteBuffer.wrap(firstContent))).block(Duration.ofSeconds(5));
 
         StepVerifier.create(accessor.get("get", "multipart/key"))
                 .expectError(ObjectStoreException.class)
@@ -357,7 +359,12 @@ public abstract class ObjectStoreAccessorContractTest {
                 .verifyComplete();
 
         final InputStream result = accessor.get("get", "multipart/key").block(Duration.ofSeconds(5));
-        Assertions.assertDoesNotThrow(() -> Assertions.assertEquals("hello world", readAll(result)));
+        final byte[] completed = Assertions.assertDoesNotThrow(result::readAllBytes);
+        Assertions.assertEquals(firstContent.length + 5, completed.length);
+        Assertions.assertEquals((byte) 'h', completed[0]);
+        Assertions.assertArrayEquals(
+                "world".getBytes(StandardCharsets.UTF_8),
+                Arrays.copyOfRange(completed, firstContent.length, completed.length));
     }
 
     @Test

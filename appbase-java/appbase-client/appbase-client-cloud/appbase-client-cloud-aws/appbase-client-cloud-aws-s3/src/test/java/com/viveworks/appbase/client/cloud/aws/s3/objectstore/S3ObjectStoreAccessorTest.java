@@ -25,6 +25,8 @@ import com.viveworks.appbase.client.cloud.storage.objectstore.Blob;
 import com.viveworks.appbase.client.cloud.storage.objectstore.ByteRange;
 import com.viveworks.appbase.client.cloud.storage.objectstore.ListCursor;
 import com.viveworks.appbase.client.cloud.storage.objectstore.ListPage;
+import com.viveworks.appbase.client.cloud.storage.objectstore.MultipartPart;
+import com.viveworks.appbase.client.cloud.storage.objectstore.MultipartUpload;
 import com.viveworks.appbase.client.cloud.storage.objectstore.ObjectStoreException;
 import com.viveworks.appbase.client.cloud.storage.objectstore.PutCondition;
 import org.junit.jupiter.api.Assertions;
@@ -34,14 +36,18 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
+import software.amazon.awssdk.services.s3.model.ListPartsResponse;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.model.S3Object;
 
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** Tests the neutral-to-existing-S3 compatibility adapter. */
 class S3ObjectStoreAccessorTest {
@@ -183,6 +189,137 @@ class S3ObjectStoreAccessorTest {
         StepVerifier.create(accessor.get("get", "missing"))
                 .expectErrorMatches(ObjectStoreException.class::isInstance)
                 .verify();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void multipartUsesNativeReceiptsPortablePartSizingAndConditionalCompletion() {
+        final ReactiveS3Accessor delegate = Mockito.mock(ReactiveS3Accessor.class);
+        Mockito.when(delegate.createMultipartUpload("begin", "bucket-a", "multipart/key"))
+                .thenReturn(Mono.just("upload-1"));
+        Mockito.when(delegate.uploadMultipartPart(
+                        Mockito.eq("part"),
+                        Mockito.eq("bucket-a"),
+                        Mockito.eq("multipart/key"),
+                        Mockito.eq("upload-1"),
+                        Mockito.anyInt(),
+                        Mockito.any()))
+                .thenAnswer(invocation -> Flux.from((org.reactivestreams.Publisher<ByteBuffer>)
+                                invocation.getArgument(5))
+                        .then(Mono.just("etag-" + invocation.getArgument(4))));
+        Mockito.when(delegate.completeMultipartUploadIfAbsent(
+                        Mockito.eq("complete"),
+                        Mockito.eq("bucket-a"),
+                        Mockito.eq("multipart/key"),
+                        Mockito.eq("upload-1"),
+                        Mockito.anyList()))
+                .thenReturn(Mono.empty());
+        final S3ObjectStoreAccessor accessor = new S3ObjectStoreAccessor(delegate, "bucket-a");
+
+        final MultipartUpload upload = accessor.beginMultipartUpload(
+                "begin", "multipart/key", PutCondition.ifAbsent()).block();
+        final MultipartPart first = accessor.uploadPart(
+                "part",
+                upload,
+                1,
+                Flux.just(ByteBuffer.wrap(new byte[S3MultipartConfiguration.S3_MIN_NON_FINAL_PART_BYTES])))
+                .block();
+        final MultipartPart last = accessor.uploadPart(
+                "part", upload, 2, Flux.just(ByteBuffer.wrap(new byte[] {1}))).block();
+
+        StepVerifier.create(accessor.completeMultipartUpload(
+                        "complete", upload, List.of(first, last)))
+                .verifyComplete();
+
+        Mockito.verify(delegate).completeMultipartUploadIfAbsent(
+                Mockito.eq("complete"),
+                Mockito.eq("bucket-a"),
+                Mockito.eq("multipart/key"),
+                Mockito.eq("upload-1"),
+                Mockito.argThat(parts -> parts.size() == 2 &&
+                        parts.get(0).partNumber() == 1 &&
+                        "etag-1".equals(parts.get(0).eTag()) &&
+                        parts.get(1).partNumber() == 2 &&
+                        "etag-2".equals(parts.get(1).eTag())));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void configuredNonFinalPartMinimumFailsClosedBeforeCompletionDispatch() {
+        final ReactiveS3Accessor delegate = Mockito.mock(ReactiveS3Accessor.class);
+        Mockito.when(delegate.createMultipartUpload("begin", "bucket-a", "multipart/key"))
+                .thenReturn(Mono.just("upload-1"));
+        Mockito.when(delegate.uploadMultipartPart(
+                        Mockito.anyString(),
+                        Mockito.anyString(),
+                        Mockito.anyString(),
+                        Mockito.anyString(),
+                        Mockito.anyInt(),
+                        Mockito.any()))
+                .thenAnswer(invocation -> Flux.from((org.reactivestreams.Publisher<ByteBuffer>)
+                                invocation.getArgument(5))
+                        .then(Mono.just("etag-" + invocation.getArgument(4))));
+        final S3MultipartConfiguration configuration = new S3MultipartConfiguration(
+                6 * 1024 * 1024, 2, Duration.ofSeconds(5), Duration.ZERO);
+        final S3ObjectStoreAccessor accessor =
+                new S3ObjectStoreAccessor(delegate, "bucket-a", configuration);
+        final MultipartUpload upload = accessor.beginMultipartUpload(
+                "begin", "multipart/key", PutCondition.always()).block();
+        final MultipartPart first = accessor.uploadPart(
+                "part", upload, 1, Flux.just(ByteBuffer.wrap(new byte[5 * 1024 * 1024]))).block();
+        final MultipartPart last = accessor.uploadPart(
+                "part", upload, 2, Flux.just(ByteBuffer.wrap(new byte[] {1}))).block();
+
+        StepVerifier.create(accessor.completeMultipartUpload(
+                        "complete", upload, List.of(first, last)))
+                .expectError(ObjectStoreException.class)
+                .verify();
+
+        Mockito.verify(delegate, Mockito.never()).completeMultipartUpload(
+                Mockito.anyString(),
+                Mockito.anyString(),
+                Mockito.anyString(),
+                Mockito.anyString(),
+                Mockito.anyList());
+    }
+
+    @Test
+    void abortRepeatsOnlyWhileListPartsProvesRemotePartsRemain() {
+        final ReactiveS3Accessor delegate = Mockito.mock(ReactiveS3Accessor.class);
+        Mockito.when(delegate.createMultipartUpload("begin", "bucket-a", "multipart/key"))
+                .thenReturn(Mono.just("upload-1"));
+        Mockito.when(delegate.abortMultipartUpload(
+                        "abort", "bucket-a", "multipart/key", "upload-1"))
+                .thenReturn(Mono.empty());
+        final AtomicInteger lists = new AtomicInteger();
+        Mockito.when(delegate.listMultipartParts(
+                        "abort", "bucket-a", "multipart/key", "upload-1"))
+                .thenAnswer(ignored -> lists.getAndIncrement() == 0 ?
+                        Mono.just(ListPartsResponse.builder()
+                                .parts(software.amazon.awssdk.services.s3.model.Part.builder()
+                                        .partNumber(1)
+                                        .eTag("etag")
+                                        .size(1L)
+                                        .build())
+                                .build()) :
+                        Mono.just(ListPartsResponse.builder().parts(List.of()).build()));
+        final S3ObjectStoreAccessor accessor = new S3ObjectStoreAccessor(
+                delegate,
+                "bucket-a",
+                new S3MultipartConfiguration(
+                        S3MultipartConfiguration.S3_MIN_NON_FINAL_PART_BYTES,
+                        2,
+                        Duration.ofSeconds(5),
+                        Duration.ZERO));
+        final MultipartUpload upload = accessor.beginMultipartUpload(
+                "begin", "multipart/key", PutCondition.always()).block();
+
+        StepVerifier.create(accessor.abortMultipartUpload("abort", upload)).verifyComplete();
+
+        Mockito.verify(delegate, Mockito.times(2)).abortMultipartUpload(
+                "abort", "bucket-a", "multipart/key", "upload-1");
+        Mockito.verify(delegate, Mockito.times(2)).listMultipartParts(
+                "abort", "bucket-a", "multipart/key", "upload-1");
     }
 
     private static S3Object s3Object(

@@ -113,6 +113,20 @@ public class ObjectStoreException extends CloudClientException {
     }
 
     /**
+     * Bounded provider cleanup could not prove that a multipart upload is absent. Provider
+     * coordinates and messages are deliberately excluded from the subscriber-visible message.
+     *
+     * @param op operation name
+     * @param cause originating cleanup failure
+     * @return a sanitized cleanup failure
+     */
+    public static ObjectStoreException multipartCleanupFailed(final String op, final Throwable cause) {
+        return new ObjectStoreException(
+                "Object store operation '" + op + "': multipart cleanup could not be confirmed",
+                cause);
+    }
+
+    /**
      * A provider operation failed. The provider's message is deliberately not copied into this
      * exception's own message; the cause remains attached under the documented cloud-exception
      * cause-chain policy.

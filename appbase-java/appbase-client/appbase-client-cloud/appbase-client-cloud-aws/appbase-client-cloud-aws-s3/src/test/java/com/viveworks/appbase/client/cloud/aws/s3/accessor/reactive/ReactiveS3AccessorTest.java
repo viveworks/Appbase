@@ -49,20 +49,33 @@ import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.core.async.AsyncRequestBody;
 import software.amazon.awssdk.core.async.AsyncResponseTransformer;
 import software.amazon.awssdk.services.s3.S3AsyncClient;
+import software.amazon.awssdk.services.s3.model.AbortMultipartUploadRequest;
+import software.amazon.awssdk.services.s3.model.AbortMultipartUploadResponse;
+import software.amazon.awssdk.services.s3.model.CompleteMultipartUploadRequest;
+import software.amazon.awssdk.services.s3.model.CompleteMultipartUploadResponse;
+import software.amazon.awssdk.services.s3.model.CompletedPart;
+import software.amazon.awssdk.services.s3.model.CreateMultipartUploadRequest;
+import software.amazon.awssdk.services.s3.model.CreateMultipartUploadResponse;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.DeleteObjectResponse;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
+import software.amazon.awssdk.services.s3.model.ListPartsRequest;
+import software.amazon.awssdk.services.s3.model.ListPartsResponse;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectResponse;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.model.S3Object;
+import software.amazon.awssdk.services.s3.model.UploadPartRequest;
+import software.amazon.awssdk.services.s3.model.UploadPartResponse;
 
 import java.nio.ByteBuffer;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -255,6 +268,96 @@ class ReactiveS3AccessorTest {
         org.junit.jupiter.api.Assertions.assertEquals(
                 List.of("etag-1"), header(requests.getAllValues().get(1), "If-Match"));
         Mockito.verify(integrationService, Mockito.times(2)).finalizeOperation();
+    }
+
+    @Test
+    void nativeMultipartCallsUseExactCoordinatesHeadersAndPublisher() {
+        final S3AsyncClient client = Mockito.mock(S3AsyncClient.class);
+        Mockito.when(client.createMultipartUpload(Mockito.any(CreateMultipartUploadRequest.class)))
+                .thenReturn(CompletableFuture.completedFuture(
+                        CreateMultipartUploadResponse.builder().uploadId("upload-1").build()));
+        Mockito.when(client.uploadPart(
+                        Mockito.any(UploadPartRequest.class), Mockito.any(AsyncRequestBody.class)))
+                .thenReturn(CompletableFuture.completedFuture(
+                        UploadPartResponse.builder().eTag("etag-1").build()));
+        Mockito.when(client.completeMultipartUpload(Mockito.any(CompleteMultipartUploadRequest.class)))
+                .thenReturn(CompletableFuture.completedFuture(
+                        CompleteMultipartUploadResponse.builder().build()));
+        Mockito.when(client.abortMultipartUpload(Mockito.any(AbortMultipartUploadRequest.class)))
+                .thenReturn(CompletableFuture.completedFuture(
+                        AbortMultipartUploadResponse.builder().build()));
+        Mockito.when(client.listParts(Mockito.any(ListPartsRequest.class)))
+                .thenReturn(CompletableFuture.completedFuture(ListPartsResponse.builder().build()));
+        final AppbaseClientIntegrationService<S3Clients, ClusterIdValue> service =
+                mockIntegrationService(mockS3Clients(client));
+        final ReactiveS3Accessor accessor =
+                accessor(CoreFixtures.create(), defaultConfig(), () -> service);
+        final Flux<ByteBuffer> content = Flux.just(ByteBuffer.wrap(new byte[] {1}));
+        final List<CompletedPart> parts = List.of(
+                CompletedPart.builder().partNumber(1).eTag("etag-1").build());
+
+        StepVerifier.create(accessor.createMultipartUpload("begin", "bucket", "key"))
+                .expectNext("upload-1")
+                .verifyComplete();
+        StepVerifier.create(accessor.uploadMultipartPart(
+                        "part", "bucket", "key", "upload-1", 1, content))
+                .expectNext("etag-1")
+                .verifyComplete();
+        StepVerifier.create(accessor.completeMultipartUploadIfAbsent(
+                        "complete", "bucket", "key", "upload-1", parts))
+                .verifyComplete();
+        StepVerifier.create(accessor.abortMultipartUpload(
+                        "abort", "bucket", "key", "upload-1"))
+                .verifyComplete();
+        StepVerifier.create(accessor.listMultipartParts(
+                        "list-parts", "bucket", "key", "upload-1"))
+                .expectNextCount(1)
+                .verifyComplete();
+
+        Mockito.verify(client).createMultipartUpload(CreateMultipartUploadRequest.builder()
+                .bucket("bucket").key("key").build());
+        final ArgumentCaptor<UploadPartRequest> uploadRequest =
+                ArgumentCaptor.forClass(UploadPartRequest.class);
+        Mockito.verify(client).uploadPart(uploadRequest.capture(), Mockito.any(AsyncRequestBody.class));
+        org.junit.jupiter.api.Assertions.assertEquals("upload-1", uploadRequest.getValue().uploadId());
+        org.junit.jupiter.api.Assertions.assertEquals(1, uploadRequest.getValue().partNumber());
+        final ArgumentCaptor<CompleteMultipartUploadRequest> completeRequest =
+                ArgumentCaptor.forClass(CompleteMultipartUploadRequest.class);
+        Mockito.verify(client).completeMultipartUpload(completeRequest.capture());
+        org.junit.jupiter.api.Assertions.assertEquals(
+                List.of("*"),
+                completeRequest.getValue().overrideConfiguration().orElseThrow()
+                        .headers().get("If-None-Match"));
+        Mockito.verify(service, Mockito.times(5)).finalizeOperation();
+    }
+
+    @Test
+    void multipartCreateDoesNotUseConfiguredReactiveRetry() {
+        final AtomicInteger attempts = new AtomicInteger();
+        final S3AsyncClient client = Mockito.mock(S3AsyncClient.class);
+        Mockito.when(client.createMultipartUpload(Mockito.any(CreateMultipartUploadRequest.class)))
+                .thenAnswer(ignored -> {
+                    attempts.incrementAndGet();
+                    return CompletableFuture.failedFuture(
+                            S3Exception.builder().statusCode(503).message("ambiguous").build());
+                });
+        final AppbaseClientIntegrationService<S3Clients, ClusterIdValue> service =
+                mockIntegrationService(mockS3Clients(client));
+        final DefaultReactiveOperationConfiguration retrying =
+                DefaultReactiveOperationConfiguration.builder()
+                        .retryMaxAttempts(3)
+                        .retryMinBackoff(Duration.ofMillis(1))
+                        .retryMaxBackoff(Duration.ofMillis(5))
+                        .build();
+        final ReactiveS3Accessor accessor =
+                accessor(CoreFixtures.create(), retrying, () -> service);
+
+        StepVerifier.create(accessor.createMultipartUpload("begin", "bucket", "key"))
+                .expectError(S3AccessorException.class)
+                .verify();
+
+        org.junit.jupiter.api.Assertions.assertEquals(1, attempts.get());
+        Mockito.verify(service).finalizeOperation();
     }
 
     @Test

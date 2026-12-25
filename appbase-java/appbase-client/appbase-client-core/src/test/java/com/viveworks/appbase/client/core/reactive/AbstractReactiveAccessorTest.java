@@ -77,6 +77,10 @@ class AbstractReactiveAccessorTest {
             return mono(op, source);
         }
 
+        <T> Mono<T> exposeMonoWithoutRetry(final String op, final Supplier<Mono<T>> source) {
+            return monoWithoutRetry(op, source);
+        }
+
         <T> Flux<T> exposeFlux(final String op, final Supplier<Flux<T>> source) {
             return flux(op, source);
         }
@@ -180,6 +184,28 @@ class AbstractReactiveAccessorTest {
         StepVerifier.create(accessor.exposeMono(() -> flaky))
                 .expectNext("recovered")
                 .verifyComplete();
+    }
+
+    @Test
+    void monoWithoutRetryPreservesTheSpineButSubscribesOnlyOnce() {
+        final AtomicInteger subscriptions = new AtomicInteger();
+        final TestAccessor accessor = accessor(
+                DefaultReactiveOperationConfiguration.builder()
+                        .retryMaxAttempts(3)
+                        .retryMinBackoff(Duration.ofMillis(1))
+                        .retryMaxBackoff(Duration.ofMillis(5))
+                        .build());
+
+        StepVerifier.create(accessor.exposeMonoWithoutRetry(
+                        "multipart-create",
+                        () -> Mono.defer(() -> {
+                            subscriptions.incrementAndGet();
+                            return Mono.error(new IllegalStateException("ambiguous"));
+                        })))
+                .expectError(ReactiveOperationException.class)
+                .verify();
+
+        assertEquals(1, subscriptions.get());
     }
 
     @Test

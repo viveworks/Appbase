@@ -590,12 +590,18 @@ public final class InMemoryObjectStoreAccessor implements ObjectStoreAccessor {
             }
             final ByteArrayOutputStream assembled = new ByteArrayOutputStream();
             int previousPartNumber = 0;
-            for (final MultipartPart receipt : receipts) {
+            for (int index = 0; index < receipts.size(); index++) {
+                final MultipartPart receipt = receipts.get(index);
                 if (receipt == null || receipt.getPartNumber() <= previousPartNumber) {
                     throw ObjectStoreException.multipartRejected(op);
                 }
                 final StoredPart stored = parts.get(receipt.getPartNumber());
                 if (stored == null || !stored.getCompletionToken().equals(receipt.getCompletionToken())) {
+                    throw ObjectStoreException.multipartRejected(op);
+                }
+                if (index < receipts.size() - 1 &&
+                        stored.getLength() < MIN_MULTIPART_NON_FINAL_PART_BYTES)
+                {
                     throw ObjectStoreException.multipartRejected(op);
                 }
                 stored.writeTo(assembled);
