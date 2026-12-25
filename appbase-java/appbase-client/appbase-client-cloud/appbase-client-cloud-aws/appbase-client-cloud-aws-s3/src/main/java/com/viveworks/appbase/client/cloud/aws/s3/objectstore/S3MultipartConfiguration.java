@@ -84,22 +84,38 @@ public final class S3MultipartConfiguration {
         this.cleanupMaxAttempts = cleanupMaxAttempts;
     }
 
-    /** @return configured minimum bytes in every non-final completed part */
+    /**
+     * Returns the configured minimum bytes in every non-final completed part.
+     *
+     * @return configured minimum bytes in every non-final completed part
+     */
     public int getMinimumNonFinalPartBytes() {
         return minimumNonFinalPartBytes;
     }
 
-    /** @return maximum abort/list-parts verification attempts */
+    /**
+     * Returns the maximum abort/list-parts verification attempts.
+     *
+     * @return maximum abort/list-parts verification attempts
+     */
     public int getCleanupMaxAttempts() {
         return cleanupMaxAttempts;
     }
 
-    /** @return hard deadline for one complete cleanup sequence */
+    /**
+     * Returns the hard deadline for one complete cleanup sequence.
+     *
+     * @return hard deadline for one complete cleanup sequence
+     */
     public Duration getCleanupTimeout() {
         return cleanupTimeout;
     }
 
-    /** @return delay between cleanup verification attempts */
+    /**
+     * Returns the delay between cleanup verification attempts.
+     *
+     * @return delay between cleanup verification attempts
+     */
     public Duration getCleanupBackoff() {
         return cleanupBackoff;
     }

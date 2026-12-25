@@ -228,7 +228,7 @@ public final class S3ObjectStoreAccessor implements ObjectStoreAccessor {
             acquirePartSlot(op);
             try {
                 session.beginPart(op, partNumber);
-            } catch (final RuntimeException failure) {
+            } catch (final ObjectStoreException failure) {
                 activePartUploads.decrementAndGet();
                 throw failure;
             }
