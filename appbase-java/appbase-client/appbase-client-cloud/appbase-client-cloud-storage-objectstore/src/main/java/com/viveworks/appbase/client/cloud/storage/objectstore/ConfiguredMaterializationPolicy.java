@@ -38,6 +38,11 @@ public final class ConfiguredMaterializationPolicy implements MaterializationPol
 
     private static final String DENY_POLICY_REFERENCE = "deny-default";
     private static final char[] HEX = "0123456789abcdef".toCharArray();
+    private static final int HIGH_NIBBLE_SHIFT = 4;
+    private static final int NIBBLE_MASK = 0x0f;
+    private static final int MOST_SIGNIFICANT_LENGTH_BYTE_SHIFT = 24;
+    private static final int SECOND_LENGTH_BYTE_SHIFT = 16;
+    private static final int THIRD_LENGTH_BYTE_SHIFT = 8;
 
     private final Map<String, MaterializationPolicyConfiguration> tenantPolicies;
 
@@ -123,17 +128,17 @@ public final class ConfiguredMaterializationPolicy implements MaterializationPol
         final byte[] bytes = digest.digest();
         final StringBuilder value = new StringBuilder(bytes.length * 2);
         for (byte current : bytes) {
-            value.append(HEX[(current >>> 4) & 0xf]);
-            value.append(HEX[current & 0xf]);
+            value.append(HEX[(current >>> HIGH_NIBBLE_SHIFT) & NIBBLE_MASK]);
+            value.append(HEX[current & NIBBLE_MASK]);
         }
         return value.toString();
     }
 
     private static void add(final MessageDigest digest, final String value) {
         final byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
-        digest.update((byte) (bytes.length >>> 24));
-        digest.update((byte) (bytes.length >>> 16));
-        digest.update((byte) (bytes.length >>> 8));
+        digest.update((byte) (bytes.length >>> MOST_SIGNIFICANT_LENGTH_BYTE_SHIFT));
+        digest.update((byte) (bytes.length >>> SECOND_LENGTH_BYTE_SHIFT));
+        digest.update((byte) (bytes.length >>> THIRD_LENGTH_BYTE_SHIFT));
         digest.update((byte) bytes.length);
         digest.update(bytes);
     }

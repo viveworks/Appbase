@@ -77,17 +77,17 @@ public final class MaterializationAdmission {
         Objects.requireNonNull(request, "request must not be null");
         return Mono.defer(() -> {
             final MaterializationPolicyDecision decision = policy.decide(request);
-            final MaterializationAuditEvent.Kind kind = decision.isAdmitted()
-                    ? MaterializationAuditEvent.Kind.ADMIT
-                    : MaterializationAuditEvent.Kind.DENY;
+            final MaterializationAuditEvent.Kind kind = decision.isAdmitted() ?
+                    MaterializationAuditEvent.Kind.ADMIT :
+                    MaterializationAuditEvent.Kind.DENY;
             final MaterializationAuditEvent event = new MaterializationAuditEvent(
                     kind,
                     decision.getCorrelationReference(),
                     decision.getDenial(),
                     clock.instant());
-            final Mono<MaterializationPolicyDecision> result = decision.isAdmitted()
-                    ? Mono.just(decision)
-                    : Mono.error(MaterializationLeaseException.unauthorized());
+            final Mono<MaterializationPolicyDecision> result = decision.isAdmitted() ?
+                    Mono.just(decision) :
+                    Mono.error(MaterializationLeaseException.unauthorized());
             return auditSink.append(event).then(result);
         });
     }
