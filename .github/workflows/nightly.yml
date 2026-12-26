@@ -130,7 +130,7 @@ jobs:
             git status --short >&2
             exit 3
           }
-          entries="$(grep -c '^Name: ' NOTICE)"
+          entries="$(grep -c '^  \* ' NOTICE)"
           test "$entries" -gt 0 || {
             echo 'generated NOTICE has no dependency entries' >&2
             exit 4
