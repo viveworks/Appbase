@@ -47,6 +47,8 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -145,6 +147,10 @@ class GcsObjectStoreAccessorTest {
         Assertions.assertNotNull(lastReceipt);
 
         StepVerifier.create(accessor.completeMultipartUpload(
+                        "complete", upload, List.of(lastReceipt, firstReceipt)))
+                .expectError(ObjectStoreException.class)
+                .verify();
+        StepVerifier.create(accessor.completeMultipartUpload(
                         "complete", upload, List.of(firstReceipt, lastReceipt)))
                 .verifyComplete();
 
@@ -154,6 +160,81 @@ class GcsObjectStoreAccessorTest {
                 last,
                 java.util.Arrays.copyOfRange(written.toByteArray(), first.length, written.size()));
         verify(writer).close();
+    }
+
+    @Test
+    void explicitAbortCancelsAndDrainsActivePartsAndReleasesTheirSlots() {
+        final AtomicInteger cancelled = new AtomicInteger();
+        final AtomicInteger finalized = new AtomicInteger();
+        for (int index = 0; index < ObjectStoreAccessor.MAX_CONCURRENT_MULTIPART_PART_UPLOADS; index++) {
+            final MultipartUpload upload = accessor.beginMultipartUpload(
+                    "begin", "abort-" + index, PutCondition.always()).block();
+            Assertions.assertNotNull(upload);
+            accessor.uploadPart(
+                            "part",
+                            upload,
+                            1,
+                            Flux.<ByteBuffer>never()
+                                    .doOnCancel(cancelled::incrementAndGet)
+                                    .doFinally(ignored -> finalized.incrementAndGet()))
+                    .subscribe(ignored -> { }, ignored -> { });
+
+            StepVerifier.create(accessor.abortMultipartUpload("abort", upload))
+                    .verifyComplete();
+        }
+
+        Assertions.assertEquals(
+                ObjectStoreAccessor.MAX_CONCURRENT_MULTIPART_PART_UPLOADS, cancelled.get());
+        Assertions.assertEquals(
+                ObjectStoreAccessor.MAX_CONCURRENT_MULTIPART_PART_UPLOADS, finalized.get());
+        assertAnotherPartCanUseTheReleasedSlot("after-abort");
+    }
+
+    @Test
+    void closeCancelsAndDrainsActivePartsAndReleasesTheirSlots() {
+        final AtomicInteger cancelled = new AtomicInteger();
+        final AtomicInteger finalized = new AtomicInteger();
+        for (int index = 0; index < ObjectStoreAccessor.MAX_CONCURRENT_MULTIPART_PART_UPLOADS; index++) {
+            final MultipartUpload upload = accessor.beginMultipartUpload(
+                    "begin", "close-" + index, PutCondition.always()).block();
+            Assertions.assertNotNull(upload);
+            accessor.uploadPart(
+                            "part",
+                            upload,
+                            1,
+                            Flux.<ByteBuffer>never()
+                                    .doOnCancel(cancelled::incrementAndGet)
+                                    .doFinally(ignored -> finalized.incrementAndGet()))
+                    .subscribe(ignored -> { }, ignored -> { });
+        }
+
+        accessor.close();
+
+        Assertions.assertEquals(
+                ObjectStoreAccessor.MAX_CONCURRENT_MULTIPART_PART_UPLOADS, cancelled.get());
+        Assertions.assertEquals(
+                ObjectStoreAccessor.MAX_CONCURRENT_MULTIPART_PART_UPLOADS, finalized.get());
+        assertAnotherPartCanUseTheReleasedSlot("after-close");
+    }
+
+    @Test
+    void multipartPartRequestsAtMostOneUpstreamBufferAtATime() {
+        final MultipartUpload upload = accessor.beginMultipartUpload(
+                "begin", "bounded-demand", PutCondition.always()).block();
+        Assertions.assertNotNull(upload);
+        final AtomicLong maximumRequest = new AtomicLong();
+        final Flux<ByteBuffer> content = Flux.just(
+                        ByteBuffer.wrap(new byte[] {1}),
+                        ByteBuffer.wrap(new byte[] {2}),
+                        ByteBuffer.wrap(new byte[] {3}))
+                .doOnRequest(request -> maximumRequest.accumulateAndGet(request, Math::max));
+
+        final MultipartPart part = accessor.uploadPart("part", upload, 1, content).block();
+
+        Assertions.assertNotNull(part);
+        Assertions.assertTrue(
+                maximumRequest.get() <= 1L,
+                () -> "expected one-at-a-time demand, got " + maximumRequest.get());
     }
 
     @Test
@@ -198,5 +279,14 @@ class GcsObjectStoreAccessorTest {
         Assertions.assertThrows(
                 IllegalArgumentException.class,
                 () -> new GcsObjectStoreConfiguration(" ", BUCKET));
+    }
+
+    private void assertAnotherPartCanUseTheReleasedSlot(final String key) {
+        final MultipartUpload upload = accessor.beginMultipartUpload(
+                "begin", key, PutCondition.always()).block();
+        Assertions.assertNotNull(upload);
+        final MultipartPart part = accessor.uploadPart(
+                "part", upload, 1, Flux.just(ByteBuffer.wrap(new byte[] {1}))).block();
+        Assertions.assertNotNull(part);
     }
 }

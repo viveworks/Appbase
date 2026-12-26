@@ -40,6 +40,8 @@ import com.viveworks.appbase.client.cloud.storage.objectstore.ObjectStoreExcepti
 import com.viveworks.appbase.client.cloud.storage.objectstore.PutCondition;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.SignalType;
+import reactor.core.publisher.Sinks;
 import reactor.core.scheduler.Scheduler;
 import reactor.core.scheduler.Schedulers;
 
@@ -233,11 +235,29 @@ public final class GcsObjectStoreAccessor implements ObjectStoreAccessor {
                 activePartUploads.decrementAndGet();
                 return Mono.error(ObjectStoreException.multipartLimitExceeded(op));
             }
-            return collectPart(op, content)
+            try {
+                session.beginPart(op);
+            } catch (final ObjectStoreException failure) {
+                activePartUploads.decrementAndGet();
+                throw failure;
+            }
+            final AtomicBoolean finalized = new AtomicBoolean();
+            return collectPart(op, content.takeUntilOther(session.abortSignal()))
                     .map(bytes -> session.store(op, partNumber, bytes))
-                    .doOnError(ignored -> abortSession(upload, session))
-                    .doOnCancel(() -> abortSession(upload, session))
-                    .doFinally(ignored -> activePartUploads.decrementAndGet());
+                    .onErrorResume(failure -> {
+                        finishPart(session, finalized);
+                        if (session.isAborting()) {
+                            return Mono.error(failure);
+                        }
+                        return abortSession(upload, session).then(Mono.error(failure));
+                    })
+                    .doFinally(signal -> {
+                        finishPart(session, finalized);
+                        if (signal == SignalType.CANCEL) {
+                            abortSession(upload, session).subscribe(
+                                    ignored -> { }, ignored -> { });
+                        }
+                    });
         });
     }
 
@@ -248,13 +268,20 @@ public final class GcsObjectStoreAccessor implements ObjectStoreAccessor {
         SafeIdentifiers.require(op, "op");
         return Mono.defer(() -> {
             final MultipartSession session = requireSession(op, upload);
+            final AtomicBoolean completionStarted = new AtomicBoolean();
             return Mono.fromCallable(() -> session.complete(op, parts))
+                    .doOnNext(ignored -> completionStarted.set(true))
                     .flatMap(ordered -> {
                         final Flux<ByteBuffer> content = Flux.fromIterable(ordered)
                                 .map(bytes -> ByteBuffer.wrap(bytes).asReadOnlyBuffer());
                         return put(op, upload.getKey(), content, session.condition);
                     })
-                    .doFinally(ignored -> multipartSessions.remove(upload.getUploadId(), session));
+                    .doFinally(ignored -> {
+                        if (completionStarted.get()) {
+                            session.finishCompletion();
+                            multipartSessions.remove(upload.getUploadId(), session);
+                        }
+                    });
         });
     }
 
@@ -269,15 +296,15 @@ public final class GcsObjectStoreAccessor implements ObjectStoreAccessor {
         if (!session.upload.equals(upload)) {
             return Mono.error(ObjectStoreException.multipartRejected(op));
         }
-        multipartSessions.remove(upload.getUploadId(), session);
-        session.abort();
-        return Mono.empty();
+        return abortSession(upload, session);
     }
 
     @Override
     public void close() {
-        multipartSessions.values().forEach(MultipartSession::abort);
-        multipartSessions.clear();
+        Flux.fromIterable(List.copyOf(multipartSessions.values()))
+                .flatMap(session -> abortSession(session.upload, session))
+                .then()
+                .block();
     }
 
     private static String requireNonBlank(final String value, final String name) {
@@ -368,7 +395,8 @@ public final class GcsObjectStoreAccessor implements ObjectStoreAccessor {
     }
 
     private Mono<byte[]> collectPart(final String op, final Flux<ByteBuffer> content) {
-        return content.publishOn(blockingScheduler)
+        return content.limitRate(1)
+                .publishOn(blockingScheduler, 1)
                 .collect(ByteArrayOutputStream::new, (output, buffer) -> {
                     final ByteBuffer copy = buffer.asReadOnlyBuffer();
                     if ((long) output.size() + copy.remaining() > MAX_MULTIPART_PART_BYTES) {
@@ -390,9 +418,20 @@ public final class GcsObjectStoreAccessor implements ObjectStoreAccessor {
         return session;
     }
 
-    private void abortSession(final MultipartUpload upload, final MultipartSession session) {
-        multipartSessions.remove(upload.getUploadId(), session);
-        session.abort();
+    private Mono<Void> abortSession(
+            final MultipartUpload upload, final MultipartSession session)
+    {
+        return session.abort()
+                .doOnSuccess(ignored -> multipartSessions.remove(upload.getUploadId(), session));
+    }
+
+    private void finishPart(
+            final MultipartSession session, final AtomicBoolean finalized)
+    {
+        if (finalized.compareAndSet(false, true)) {
+            session.finishPart();
+            activePartUploads.decrementAndGet();
+        }
     }
 
     private static void writeFully(final WriteChannel channel, final ByteBuffer buffer) {
@@ -456,22 +495,36 @@ public final class GcsObjectStoreAccessor implements ObjectStoreAccessor {
 
     private static final class MultipartSession {
 
+        private enum State {
+            ACTIVE,
+            COMPLETING,
+            ABORTING,
+            TERMINAL
+        }
+
         private final MultipartUpload upload;
         private final PutCondition condition;
         private final Map<Integer, StoredPart> parts = new ConcurrentHashMap<>();
-        private final AtomicBoolean active = new AtomicBoolean(true);
+        private final Sinks.One<Void> abortSignal = Sinks.one();
+        private final Sinks.One<Void> drained = Sinks.one();
+        private Mono<Void> abortOperation;
+        private State state = State.ACTIVE;
+        private int inFlight;
 
         private MultipartSession(final MultipartUpload upload, final PutCondition condition) {
             this.upload = upload;
             this.condition = condition;
         }
 
+        private synchronized void beginPart(final String op) {
+            requireActive(op);
+            inFlight++;
+        }
+
         private synchronized MultipartPart store(
                 final String op, final int partNumber, final byte[] bytes)
         {
-            if (!active.get()) {
-                throw ObjectStoreException.multipartRejected(op);
-            }
+            requireActive(op);
             final long retained = parts.values().stream()
                     .mapToLong(value -> value.bytes.length)
                     .sum();
@@ -489,7 +542,8 @@ public final class GcsObjectStoreAccessor implements ObjectStoreAccessor {
                 final String op, final List<MultipartPart> receipts)
         {
             java.util.Objects.requireNonNull(receipts, "parts");
-            if (!active.compareAndSet(true, false) || receipts.isEmpty()) {
+            requireActive(op);
+            if (inFlight != 0 || receipts.isEmpty()) {
                 throw ObjectStoreException.multipartRejected(op);
             }
             final List<MultipartPart> ordered = receipts.stream()
@@ -515,12 +569,57 @@ public final class GcsObjectStoreAccessor implements ObjectStoreAccessor {
             if (result.size() != parts.size()) {
                 throw ObjectStoreException.multipartRejected(op);
             }
+            state = State.COMPLETING;
             return result;
         }
 
-        private synchronized void abort() {
-            active.set(false);
+        private synchronized void finishPart() {
+            if (inFlight > 0) {
+                inFlight--;
+            }
+            if (state == State.ABORTING && inFlight == 0) {
+                drained.tryEmitEmpty();
+            }
+        }
+
+        private Mono<Void> abortSignal() {
+            return abortSignal.asMono();
+        }
+
+        private synchronized boolean isAborting() {
+            return state == State.ABORTING;
+        }
+
+        private synchronized Mono<Void> abort() {
+            if (abortOperation != null) {
+                return abortOperation;
+            }
+            state = State.ABORTING;
+            abortSignal.tryEmitEmpty();
+            final Mono<Void> drain;
+            if (inFlight == 0) {
+                drain = Mono.empty();
+            } else {
+                drain = drained.asMono();
+            }
+            abortOperation = drain.doOnSuccess(ignored -> finishAbort()).cache();
+            return abortOperation;
+        }
+
+        private synchronized void finishCompletion() {
+            state = State.TERMINAL;
             parts.clear();
+        }
+
+        private synchronized void finishAbort() {
+            state = State.TERMINAL;
+            parts.clear();
+        }
+
+        private void requireActive(final String op) {
+            if (state != State.ACTIVE) {
+                throw ObjectStoreException.multipartRejected(op);
+            }
         }
     }
 
