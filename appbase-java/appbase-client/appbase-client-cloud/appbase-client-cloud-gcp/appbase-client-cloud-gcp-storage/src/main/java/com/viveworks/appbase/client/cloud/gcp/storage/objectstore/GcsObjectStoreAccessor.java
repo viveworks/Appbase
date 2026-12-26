@@ -180,6 +180,15 @@ public final class GcsObjectStoreAccessor implements ObjectStoreAccessor {
     }
 
     @Override
+    public Flux<Blob> list(final String op, final String prefix) {
+        return listPage(op, prefix, Optional.empty(), MAX_PAGE_SIZE)
+                .expand(page -> page.getNextCursor()
+                        .map(next -> listPage(op, prefix, Optional.of(next), MAX_PAGE_SIZE))
+                        .orElseGet(Mono::empty))
+                .concatMap(page -> Flux.fromIterable(page.getBlobs()));
+    }
+
+    @Override
     public Mono<Void> delete(final String op, final String key) {
         validateCall(op, key);
         return Mono.fromRunnable(() -> storage.delete(BlobId.of(bucket, key)))
