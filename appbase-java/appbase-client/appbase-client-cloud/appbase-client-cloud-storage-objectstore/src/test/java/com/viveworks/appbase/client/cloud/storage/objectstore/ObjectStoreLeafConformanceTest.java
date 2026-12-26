@@ -28,6 +28,7 @@ import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -45,6 +46,7 @@ import java.util.UUID;
 public abstract class ObjectStoreLeafConformanceTest {
 
     private static final Duration TIMEOUT = Duration.ofSeconds(10);
+    private static final int MULTIPART_CHUNK_BYTES = 64 * 1024;
 
     protected abstract ObjectStoreAccessor accessor();
 
@@ -148,8 +150,79 @@ public abstract class ObjectStoreLeafConformanceTest {
         }
     }
 
+    @Test
+    void providerLeafMultipartPreservesChunkedContentIntegrity() throws Exception {
+        final ObjectStoreAccessor accessor = accessor();
+        final String key = uniqueKey("multipart-integrity");
+        MultipartUpload upload = null;
+        try {
+            final byte[] firstPart = new byte[ObjectStoreAccessor.MIN_MULTIPART_NON_FINAL_PART_BYTES];
+            Arrays.fill(firstPart, (byte) 'a');
+            final byte[] finalPart = "provider-neutral-final-part".getBytes(StandardCharsets.UTF_8);
+            final byte[] expected = Arrays.copyOf(firstPart, firstPart.length + finalPart.length);
+            System.arraycopy(finalPart, 0, expected, firstPart.length, finalPart.length);
+
+            upload = accessor.beginMultipartUpload(
+                    "begin", key, PutCondition.always()).block(TIMEOUT);
+            Assertions.assertNotNull(upload);
+            final MultipartPart firstReceipt = accessor.uploadPart(
+                    "part-one", upload, 1, chunkedBody(firstPart)).block(TIMEOUT);
+            final MultipartPart finalReceipt = accessor.uploadPart(
+                    "part-two", upload, 2, chunkedBody(finalPart)).block(TIMEOUT);
+            Assertions.assertNotNull(firstReceipt);
+            Assertions.assertNotNull(finalReceipt);
+
+            accessor.completeMultipartUpload(
+                    "complete", upload, List.of(firstReceipt, finalReceipt)).block(TIMEOUT);
+
+            final InputStream result = accessor.get("get", key).block(TIMEOUT);
+            Assertions.assertNotNull(result);
+            Assertions.assertArrayEquals(expected, result.readAllBytes());
+        } finally {
+            cleanupMultipart(accessor, upload);
+            cleanup(accessor, key);
+        }
+    }
+
+    @Test
+    void providerLeafMultipartAbortIsIdempotentAndPublishesNothing() {
+        final ObjectStoreAccessor accessor = accessor();
+        final String key = uniqueKey("multipart-abort");
+        MultipartUpload upload = null;
+        try {
+            upload = accessor.beginMultipartUpload(
+                    "begin", key, PutCondition.always()).block(TIMEOUT);
+            Assertions.assertNotNull(upload);
+            final MultipartPart receipt = accessor.uploadPart(
+                    "part", upload, 1, bodyOf("never-published")).block(TIMEOUT);
+            Assertions.assertNotNull(receipt);
+
+            StepVerifier.create(accessor.abortMultipartUpload("abort", upload))
+                    .verifyComplete();
+            StepVerifier.create(accessor.abortMultipartUpload("abort-again", upload))
+                    .verifyComplete();
+            StepVerifier.create(accessor.get("get-aborted", key))
+                    .expectError(ObjectStoreException.class)
+                    .verify(TIMEOUT);
+        } finally {
+            cleanupMultipart(accessor, upload);
+            cleanup(accessor, key);
+        }
+    }
+
     private static Flux<ByteBuffer> bodyOf(final String text) {
         return Flux.just(ByteBuffer.wrap(text.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private static Flux<ByteBuffer> chunkedBody(final byte[] content) {
+        final int chunkCount = (content.length + MULTIPART_CHUNK_BYTES - 1) /
+                MULTIPART_CHUNK_BYTES;
+        return Flux.range(0, chunkCount)
+                .map(index -> {
+                    final int offset = index * MULTIPART_CHUNK_BYTES;
+                    final int length = Math.min(MULTIPART_CHUNK_BYTES, content.length - offset);
+                    return ByteBuffer.wrap(content, offset, length).slice();
+                });
     }
 
     private static String readAll(final InputStream input) throws Exception {
@@ -164,5 +237,15 @@ public abstract class ObjectStoreLeafConformanceTest {
         accessor.delete("cleanup", key)
                 .onErrorResume(ignored -> reactor.core.publisher.Mono.empty())
                 .block(TIMEOUT);
+    }
+
+    private static void cleanupMultipart(
+            final ObjectStoreAccessor accessor, final MultipartUpload upload)
+    {
+        if (upload != null) {
+            accessor.abortMultipartUpload("cleanup-multipart", upload)
+                    .onErrorResume(ignored -> reactor.core.publisher.Mono.empty())
+                    .block(TIMEOUT);
+        }
     }
 }
