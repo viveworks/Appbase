@@ -46,6 +46,8 @@ public abstract class IdentityValidatorContractTest {
 
     protected abstract IdentityToken tokenFailingWith(IdentityValidationFailureReason reason);
 
+    protected abstract long workStartCount();
+
     @Test
     void validatesTheSuccessfulFixture() {
         StepVerifier.create(validator().validate(successfulToken(), policy()))
@@ -64,23 +66,11 @@ public abstract class IdentityValidatorContractTest {
     }
 
     @Test
-    void isDeferredAndCancellationDoesNotRunValidation() {
-        final IdentityValidator selected = validator();
-        final long before;
-        if (selected instanceof com.viveworks.appbase.client.cloud.identity.InMemoryIdentityValidator) {
-            final com.viveworks.appbase.client.cloud.identity.InMemoryIdentityValidator fake =
-                    (com.viveworks.appbase.client.cloud.identity.InMemoryIdentityValidator) selected;
-            before = fake.getValidationCount();
-        } else {
-            before = -1L;
-        }
-        StepVerifier.create(selected.validate(successfulToken(), policy()), 0)
+    void cancellationBeforeDemandDoesNotStartProviderWork() {
+        final long before = workStartCount();
+        StepVerifier.create(validator().validate(successfulToken(), policy()), 0)
                 .thenCancel()
                 .verify();
-        if (selected instanceof com.viveworks.appbase.client.cloud.identity.InMemoryIdentityValidator) {
-            final com.viveworks.appbase.client.cloud.identity.InMemoryIdentityValidator fake =
-                    (com.viveworks.appbase.client.cloud.identity.InMemoryIdentityValidator) selected;
-            Assertions.assertEquals(before, fake.getValidationCount());
-        }
+        Assertions.assertEquals(before, workStartCount());
     }
 }

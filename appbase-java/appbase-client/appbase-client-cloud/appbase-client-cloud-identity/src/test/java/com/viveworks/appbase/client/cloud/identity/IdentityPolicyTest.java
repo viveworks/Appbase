@@ -45,6 +45,13 @@ class IdentityPolicyTest {
     }
 
     @Test
+    void allowsSubjectOnlyProjectionWithNoClaims() {
+        final IdentityPolicy policy = policy(Set.of("RS256"), Set.of());
+
+        Assertions.assertTrue(policy.getAllowedClaims().isEmpty());
+    }
+
+    @Test
     void rejectsUnboundedOrUnsafeSourcesAndTimeRules() {
         Assertions.assertThrows(IllegalArgumentException.class, () -> new IdentityPolicy(
                 "tenant", "connection", "issuer", "audience", Set.of("RS256"),

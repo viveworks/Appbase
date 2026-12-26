@@ -74,7 +74,7 @@ public final class IdentityPolicy {
         this.connectionId = SafeIdentifiers.require(connectionId, "connectionId");
         this.issuer = requireText(issuer, "issuer");
         this.audience = requireText(audience, "audience");
-        this.allowedAlgorithms = immutableIdentifiers(allowedAlgorithms, "algorithm");
+        this.allowedAlgorithms = immutableIdentifiers(allowedAlgorithms, "algorithm", false);
         this.jwksUri = requireJwksUri(jwksUri);
         this.jwksCacheTtl = requireDuration(jwksCacheTtl, Duration.ofSeconds(1), MAX_CACHE_TTL, "jwksCacheTtl");
         this.keyRotationGrace = requireDuration(
@@ -82,7 +82,7 @@ public final class IdentityPolicy {
         this.tokenType = SafeIdentifiers.require(tokenType, "tokenType");
         this.clockSkew = requireDuration(clockSkew, Duration.ZERO, MAX_CLOCK_SKEW, "clockSkew");
         this.maxTokenAge = requireDuration(maxTokenAge, Duration.ofSeconds(1), MAX_TOKEN_AGE, "maxTokenAge");
-        this.allowedClaims = immutableIdentifiers(allowedClaims, "claimName");
+        this.allowedClaims = immutableIdentifiers(allowedClaims, "claimName", true);
     }
 
     public String getTenantId() {
@@ -143,8 +143,10 @@ public final class IdentityPolicy {
         return value;
     }
 
-    private static Set<String> immutableIdentifiers(final Set<String> values, final String argumentName) {
-        if (values == null || values.isEmpty()) {
+    private static Set<String> immutableIdentifiers(
+            final Set<String> values, final String argumentName, final boolean allowEmpty)
+    {
+        if (values == null || (!allowEmpty && values.isEmpty())) {
             throw new IllegalArgumentException(argumentName + " allowlist must not be empty");
         }
         final Set<String> copy = new LinkedHashSet<>();

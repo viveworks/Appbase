@@ -104,6 +104,11 @@ class InMemoryIdentityValidatorTest extends IdentityValidatorContractTest {
         return failures.get(reason);
     }
 
+    @Override
+    protected long workStartCount() {
+        return fake.getValidationCount();
+    }
+
     @Test
     void rotationInvalidatesTheOldKeyAndActivatesTheNewOne() {
         fake.replaceActiveKey(TENANT, CONNECTION, "key-2");
