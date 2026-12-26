@@ -33,6 +33,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Small, reusable live-backend conformance contract for every provider leaf. The exhaustive
@@ -208,6 +210,81 @@ public abstract class ObjectStoreLeafConformanceTest {
             cleanupMultipart(accessor, upload);
             cleanup(accessor, key);
         }
+    }
+
+    @Test
+    void providerLeafMultipartAbortCancelsAndDrainsInFlightContent() {
+        final ObjectStoreAccessor accessor = accessor();
+        final String key = uniqueKey("multipart-cancel");
+        final MultipartUpload upload = accessor.beginMultipartUpload(
+                "begin", key, PutCondition.always()).block(TIMEOUT);
+        Assertions.assertNotNull(upload);
+        final AtomicBoolean cancelled = new AtomicBoolean();
+        accessor.uploadPart(
+                        "part",
+                        upload,
+                        1,
+                        Flux.<ByteBuffer>never().doOnCancel(() -> cancelled.set(true)))
+                .subscribe(ignored -> { }, ignored -> { });
+
+        StepVerifier.create(accessor.abortMultipartUpload("abort", upload))
+                .verifyComplete();
+
+        Assertions.assertTrue(cancelled.get(), "abort must cancel and drain in-flight content");
+        StepVerifier.create(accessor.uploadPart("late-part", upload, 2, bodyOf("late")))
+                .expectError(ObjectStoreException.class)
+                .verify(TIMEOUT);
+        cleanup(accessor, key);
+    }
+
+    @Test
+    void providerLeafMultipartPartRequestsOneBufferAtATime() {
+        final ObjectStoreAccessor accessor = accessor();
+        final String key = uniqueKey("multipart-backpressure");
+        final MultipartUpload upload = accessor.beginMultipartUpload(
+                "begin", key, PutCondition.always()).block(TIMEOUT);
+        Assertions.assertNotNull(upload);
+        final AtomicLong maximumRequest = new AtomicLong();
+        final Flux<ByteBuffer> content = Flux.just(
+                        ByteBuffer.wrap(new byte[] {1}),
+                        ByteBuffer.wrap(new byte[] {2}),
+                        ByteBuffer.wrap(new byte[] {3}))
+                .doOnRequest(request -> maximumRequest.accumulateAndGet(request, Math::max));
+
+        final MultipartPart receipt = accessor.uploadPart(
+                "part", upload, 1, content).block(TIMEOUT);
+
+        Assertions.assertNotNull(receipt);
+        Assertions.assertTrue(
+                maximumRequest.get() <= 1L,
+                () -> "expected one-at-a-time demand, got " + maximumRequest.get());
+        cleanupMultipart(accessor, upload);
+        cleanup(accessor, key);
+    }
+
+    @Test
+    void providerLeafSanitizesPartSourceFailureAndRejectsLateContent() {
+        final ObjectStoreAccessor accessor = accessor();
+        final String key = uniqueKey("multipart-source-failure");
+        final MultipartUpload upload = accessor.beginMultipartUpload(
+                "begin", key, PutCondition.always()).block(TIMEOUT);
+        Assertions.assertNotNull(upload);
+
+        StepVerifier.create(accessor.uploadPart(
+                        "part",
+                        upload,
+                        1,
+                        Flux.error(new IllegalStateException("provider-secret"))))
+                .expectErrorSatisfies(error -> {
+                    Assertions.assertInstanceOf(ObjectStoreException.class, error);
+                    Assertions.assertFalse(error.getMessage().contains("provider-secret"));
+                })
+                .verify(TIMEOUT);
+        StepVerifier.create(accessor.uploadPart("late-part", upload, 2, bodyOf("late")))
+                .expectError(ObjectStoreException.class)
+                .verify(TIMEOUT);
+        cleanupMultipart(accessor, upload);
+        cleanup(accessor, key);
     }
 
     private static Flux<ByteBuffer> bodyOf(final String text) {
