@@ -262,6 +262,7 @@ Published to Maven Central; the latest released version is 1.0.0.
 | `com.viveworks.appbase:appbase-client-cloud-aws-s3` | client |
 | `com.viveworks.appbase:appbase-client-cloud-azure-blob` | client |
 | `com.viveworks.appbase:appbase-client-cloud-core` | client |
+| `com.viveworks.appbase:appbase-client-cloud-identity` | client |
 | `com.viveworks.appbase:appbase-client-cloud-gcp-storage` | client |
 | `com.viveworks.appbase:appbase-client-cloud-storage-objectstore` | client |
 | `com.viveworks.appbase:appbase-client-core` | client |

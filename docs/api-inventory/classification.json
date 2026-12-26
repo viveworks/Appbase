@@ -633,6 +633,19 @@
       "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
       "limitations": "Shared conventions only -- no provider leaf ships in this task; AWS/GCP/Azure leaves land under P02-E01-T02 and later tasks of this epic. Release coordinate: `2.0.0`."
     },
+    "com.viveworks.appbase:appbase-client-cloud-identity": {
+      "family": "client",
+      "support": "supported-public",
+      "evidence": "navaneeth-mysore/Appbase#3364 (Secrets and Identity SPIs with Three-cloud Leaves) -- RA-approved Spec+Plan #3082, architecture doc docs/planning/2.0.0/architecture/02-cloud.md §2.1",
+      "entry_points": [
+        "`IdentityValidator`, `IdentityToken`, `IdentityPolicy`, `ValidatedIdentity`",
+        "`IdentityValidationException`, `IdentityValidationFailureReason`",
+        "`InMemoryIdentityValidator`, `IdentityValidatorContractTest`"
+      ],
+      "backend": "None in this module -- the deterministic fake stores only bearer fingerprints; real verification backends are supplied by later provider/service adapters.",
+      "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+      "limitations": "Neutral reactive identity foundation only. Provider leaves, Firebase/OAuth adapters, secrets, managed-provider evidence, and native blocking siblings remain later #3364/#3072 work. Release coordinate: `2.0.0`."
+    },
     "com.viveworks.appbase:appbase-client-cloud-gcp": {
       "family": "build",
       "support": "internal-implementation",
