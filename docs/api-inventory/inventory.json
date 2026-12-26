@@ -660,7 +660,7 @@
     "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-gcp/appbase-client-cloud-gcp-storage",
     "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-gcp/appbase-client-cloud-gcp-storage",
     "packages": [
-      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.gcp.storage.objectstore", "public_members": 16, "public_type_count": 2, "public_types": ["GcsObjectStoreAccessor", "GcsObjectStoreConfiguration"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.gcp.storage.objectstore", "public_members": 17, "public_type_count": 2, "public_types": ["GcsObjectStoreAccessor", "GcsObjectStoreConfiguration"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "supported-public",
