@@ -5,14 +5,14 @@
   "package_classification": {
     "explicit": 14,
     "package_rule": "owner-approved rule-based default recorded on 2026-09-27",
-    "rule": 286
+    "rule": 287
   },
   "schema": 1,
   "summary": {
     "deferred-unsupported": 5,
     "generated-only": 1,
     "internal-implementation": 11,
-    "supported-public": 51
+    "supported-public": 52
   },
   "artifacts": [
    {
@@ -705,6 +705,29 @@
     "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-gcp/appbase-client-cloud-gcp-storage",
     "packages": [
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.gcp.storage.objectstore", "public_members": 17, "public_type_count": 2, "public_types": ["GcsObjectStoreAccessor", "GcsObjectStoreConfiguration"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "supported-public",
+    "type": "maven-jar",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-client-cloud-identity",
+    "backend": "None in this module -- the deterministic fake stores only bearer fingerprints; real verification backends are supplied by later provider/service adapters.",
+    "doc_issue": 1404,
+    "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+    "entry_points": ["`IdentityValidator`, `IdentityToken`, `IdentityPolicy`, `ValidatedIdentity`", "`IdentityValidationException`, `IdentityValidationFailureReason`", "`InMemoryIdentityValidator`, `IdentityValidatorContractTest`"],
+    "evidence": "navaneeth-mysore/Appbase#3364 (Secrets and Identity SPIs with Three-cloud Leaves) -- RA-approved Spec+Plan #3082, architecture doc docs/planning/2.0.0/architecture/02-cloud.md §2.1",
+    "exported_by_bom": true,
+    "family": "client",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-client-cloud-identity",
+    "limitations": "Neutral reactive identity foundation only. Provider leaves, Firebase/OAuth adapters, secrets, managed-provider evidence, and native blocking siblings remain later #3364/#3072 work. Release coordinate: `2.0.0`.",
+    "module_group": "cloud",
+    "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-identity",
+    "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-identity",
+    "packages": [
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.identity", "public_members": 32, "public_type_count": 7, "public_types": ["IdentityPolicy", "IdentityToken", "IdentityValidationException", "IdentityValidationFailureReason", "IdentityValidator", "InMemoryIdentityValidator", "ValidatedIdentity"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 22, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "supported-public",
