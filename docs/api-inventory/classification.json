@@ -445,13 +445,13 @@
     "com.viveworks.appbase:appbase-service-user-account-firebaseauth": {
       "family": "service",
       "support": "supported-public",
-      "evidence": "§4.1 Firebase Auth (derived user-account adapter) — Release 1.0 Lean Requirements baseline (reconciled 2026-08-28)",
+      "evidence": "§4.1 Firebase Auth (derived user-account adapter) — Release 1.0 Lean Requirements baseline (reconciled 2026-08-28); navaneeth-mysore/Appbase#3364 N03/T01 neutral identity adapter on viveworks/Appbase#72",
       "entry_points": [
-        "`FirebaseAuthService`, `DefaultFirebaseAuthServiceConfiguration`"
+        "`FirebaseAuthService`, `DefaultFirebaseAuthServiceConfiguration`, `FirebaseIdentityValidator`"
       ],
       "backend": "YAML configuration plus `appbase-client-firebase` (a Firebase project and credentials)",
-      "docs_destination": "stack-test configuration `appbase-stacktest/src/main/resources/appbase-stacktest-firebase-auth.yaml`; Javadoc is not published yet (internal work item 1403)",
-      "limitations": "Requires a Firebase project or the emulators. Release coordinate: `1.0.0`."
+      "docs_destination": "This module's own README.md and stack-test configuration `appbase-stacktest/src/main/resources/appbase-stacktest-firebase-auth.yaml`; Javadoc is not published yet (internal work item 1403)",
+      "limitations": "Requires a Firebase project or the emulators. The neutral adapter reuses Firebase Admin token verification; user creation and account management remain outside the SPI. Release coordinate: `1.0.0`."
     },
     "com.viveworks.appbase:appbase-service-user-account-jdbi": {
       "family": "service",
