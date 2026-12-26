@@ -8,7 +8,9 @@ It does not implement AWS, GCP, Azure, Firebase, OAuth service adapters, secrets
 ## Dependencies and configuration
 
 The module depends only on Appbase cloud core/client core/core. Reactor Core arrives transitively
-through client core; `reactor-test` is test scope. No provider or service SDK is present.
+through client core; `reactor-test` is test scope. A module-local Maven Enforcer rule rejects direct
+provider, Firebase, and service dependencies so the neutral dependency direction cannot silently
+regress.
 
 Construct an `IdentityPolicy` for one tenant and connection with exact issuer, audience, HTTPS JWKS
 source, signing-algorithm allowlist, JWKS cache TTL, key-rotation grace, token type, clock skew,
