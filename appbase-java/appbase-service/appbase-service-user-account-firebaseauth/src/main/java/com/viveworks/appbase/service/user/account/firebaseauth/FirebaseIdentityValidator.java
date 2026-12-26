@@ -127,7 +127,7 @@ public final class FirebaseIdentityValidator implements IdentityValidator {
                 final ApiFuture<FirebaseToken> future;
                 try {
                     future = beginVerification(token, policy);
-                } catch (RuntimeException error) {
+                } catch (IdentityValidationException | IllegalArgumentException error) {
                     sink.error(error);
                     return;
                 }
