@@ -125,7 +125,7 @@ public class LuceneLogStoreTest {
         final LogRecord logRecord1 = CoreTestFixtures.getLogRecord1();
         luceneLogStore.writeLogRecord(logRecord1);
 
-        final LogRecord logRecord2 = CoreTestFixtures.getLogRecord2();
+        final LogRecord logRecord2 = CoreTestFixtures.getLogRecord2(logRecord1.getTimestamp() + 1);
         luceneLogStore.asyncWriteLogRecord(logRecord2).get();
 
 

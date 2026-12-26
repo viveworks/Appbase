@@ -90,4 +90,57 @@ public class ObjectStoreException extends CloudClientException {
                 "Object store operation '" + op + "': put precondition not satisfied for key: " + key);
     }
 
+    /**
+     * A multipart handle or receipt set is unknown, stale, or inconsistent. The opaque upload
+     * identifier and provider completion coordinates are deliberately absent from the failure text.
+     *
+     * @param op operation name
+     * @return a new {@link ObjectStoreException}
+     */
+    public static ObjectStoreException multipartRejected(final String op) {
+        return new ObjectStoreException("Object store operation '" + op + "': multipart upload rejected");
+    }
+
+    /**
+     * A finite multipart session, part, or retained-byte bound was reached. Bound values and
+     * opaque provider coordinates stay out of the failure text.
+     *
+     * @param op operation name
+     * @return a new {@link ObjectStoreException}
+     */
+    public static ObjectStoreException multipartLimitExceeded(final String op) {
+        return new ObjectStoreException("Object store operation '" + op + "': multipart resource limit exceeded");
+    }
+
+    /**
+     * Bounded provider cleanup could not prove that a multipart upload is absent. Provider
+     * coordinates and messages are deliberately excluded from the subscriber-visible message.
+     *
+     * @param op operation name
+     * @param cause originating cleanup failure
+     * @return a sanitized cleanup failure
+     */
+    public static ObjectStoreException multipartCleanupFailed(final String op, final Throwable cause) {
+        return new ObjectStoreException(
+                "Object store operation '" + op + "': multipart cleanup could not be confirmed",
+                cause);
+    }
+
+    /**
+     * A provider operation failed. The provider's message is deliberately not copied into this
+     * exception's own message; the cause remains attached under the documented cloud-exception
+     * cause-chain policy.
+     *
+     * @param op operation name
+     * @param key object key
+     * @param cause originating provider failure
+     * @return a sanitized {@link ObjectStoreException}
+     */
+    public static ObjectStoreException operationFailed(
+            final String op, final String key, final Throwable cause)
+    {
+        return new ObjectStoreException(
+                "Object store operation '" + op + "' failed for key: " + key,
+                cause);
+    }
 }

@@ -44,7 +44,9 @@ import java.util.stream.Collectors;
  * obtained, same as any other JDK stream, but obtaining it (opening the connection, resolving
  * ranges/conditions) is the part this SPI makes reactive.
  *
- * <p>Conditional/versioned put and cursor pagination are provider-neutral contracts.
+ * <p>Conditional/versioned put, cursor pagination, and multipart begin/part/complete/abort are
+ * provider-neutral contracts. Multipart content stays invisible until atomic completion;
+ * cancelling a part subscription aborts its upload so provider-side parts are not orphaned.
  *
  * <p>Every {@code op} argument below is held to
  * {@link com.viveworks.appbase.client.cloud.core.SafeIdentifiers#SAFE_IDENTIFIER} (round-3
@@ -63,7 +65,7 @@ import java.util.stream.Collectors;
  * @author Navaneeth Mysore G
  * @since 2.0.0
  */
-public interface ObjectStoreAccessor {
+public interface ObjectStoreAccessor extends AutoCloseable {
 
     /**
      * The most blobs {@link #listPage} may return in one page, and the page size {@link #list}
@@ -72,6 +74,21 @@ public interface ObjectStoreAccessor {
      * letting leaves silently diverge on how large a page can get.
      */
     int MAX_PAGE_SIZE = 1000;
+
+    /** Provider-neutral upper bound shared by S3, GCS, and Azure multipart leaves. */
+    int MAX_MULTIPART_PARTS = 10000;
+
+    /** Portable minimum bytes required in every completed non-final multipart part. */
+    int MIN_MULTIPART_NON_FINAL_PART_BYTES = 5 * 1024 * 1024;
+
+    /** Portable maximum bytes accepted in one multipart part. */
+    int MAX_MULTIPART_PART_BYTES = 8 * 1024 * 1024;
+
+    /** Portable maximum bytes retained by one multipart object before completion. */
+    int MAX_MULTIPART_OBJECT_BYTES = 64 * 1024 * 1024;
+
+    /** Portable maximum simultaneously buffering part publishers per accessor. */
+    int MAX_CONCURRENT_MULTIPART_PART_UPLOADS = 16;
 
     /**
      * Streams {@code content} to {@code key}, overwriting whatever was there, unconditionally
@@ -199,6 +216,83 @@ public interface ObjectStoreAccessor {
      * @return completes once the delete is durable
      */
     Mono<Void> delete(String op, String key);
+
+    /**
+     * Begins an upload whose object remains invisible until {@link #completeMultipartUpload}.
+     * The default preserves compatibility for legacy implementations and reports the capability
+     * as unsupported; multipart-capable implementations override all four multipart methods.
+     *
+     * @param op operation name
+     * @param key destination object key
+     * @param condition condition evaluated atomically when the upload completes
+     * @return the opaque upload handle
+     */
+    default Mono<MultipartUpload> beginMultipartUpload(
+            final String op, final String key, final PutCondition condition)
+    {
+        return Mono.error(new UnsupportedOperationException(
+                "This object-store implementation does not support multipart upload"));
+    }
+
+    /**
+     * Streams one numbered part with bounded upstream demand. The returned receipt carries an
+     * opaque provider completion coordinate: an S3 etag, Azure block id, or GCS committed-offset
+     * token. Cancelling or failing the subscription starts abort, cancels/drains every in-flight
+     * part, and permanently rejects late success; {@link #abortMultipartUpload} does not complete
+     * until that drain has reached a terminal state.
+     *
+     * @param op operation name
+     * @param upload upload handle
+     * @param partNumber part number, 1 to {@link #MAX_MULTIPART_PARTS}
+     * @param content backpressure-aware part content
+     * @return the provider-neutral receipt required for completion
+     */
+    default Mono<MultipartPart> uploadPart(
+            final String op,
+            final MultipartUpload upload,
+            final int partNumber,
+            final Flux<ByteBuffer> content)
+    {
+        return Mono.error(new UnsupportedOperationException(
+                "This object-store implementation does not support multipart upload"));
+    }
+
+    /**
+     * Atomically publishes uploaded parts in strictly increasing part-number order.
+     *
+     * @param op operation name
+     * @param upload upload handle
+     * @param parts non-empty provider receipts in strictly increasing order
+     * @return completes once the assembled object is durable
+     */
+    default Mono<Void> completeMultipartUpload(
+            final String op, final MultipartUpload upload, final List<MultipartPart> parts)
+    {
+        return Mono.error(new UnsupportedOperationException(
+                "This object-store implementation does not support multipart upload"));
+    }
+
+    /**
+     * Idempotently aborts an upload and releases its uploaded parts. Completion means every
+     * in-flight part has been cancelled/drained and no late part success can be accepted.
+     *
+     * @param op operation name
+     * @param upload upload handle
+     * @return completes when the session is absent
+     */
+    default Mono<Void> abortMultipartUpload(final String op, final MultipartUpload upload) {
+        return Mono.error(new UnsupportedOperationException(
+                "This object-store implementation does not support multipart upload"));
+    }
+
+    /**
+     * Releases client resources and aborts/drains every active multipart session. The default
+     * preserves compatibility for legacy implementations that own no multipart resources.
+     */
+    @Override
+    default void close() {
+        // Legacy accessors own no multipart session lifecycle.
+    }
 
     private static ListPage legacyPage(final List<Blob> remaining, final int pageSize) {
         final List<Blob> page = remaining.stream().limit(pageSize).collect(Collectors.toList());

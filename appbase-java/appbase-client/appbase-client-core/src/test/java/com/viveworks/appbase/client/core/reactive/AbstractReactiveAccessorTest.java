@@ -69,12 +69,16 @@ class AbstractReactiveAccessorTest {
             return mono(source);
         }
 
-        <T> Flux<T> exposeFlux(final Supplier<Flux<T>> source) {
-            return flux(source);
-        }
-
         <T> Mono<T> exposeMono(final String op, final Supplier<Mono<T>> source) {
             return mono(op, source);
+        }
+
+        <T> Mono<T> exposeMonoWithoutRetry(final String op, final Supplier<Mono<T>> source) {
+            return monoWithoutRetry(op, source);
+        }
+
+        <T> Flux<T> exposeFlux(final Supplier<Flux<T>> source) {
+            return flux(source);
         }
 
         <T> Flux<T> exposeFlux(final String op, final Supplier<Flux<T>> source) {
@@ -175,11 +179,33 @@ class AbstractReactiveAccessorTest {
                         .retryMaxBackoff(Duration.ofMillis(5))
                         .build());
         final Mono<String> flaky = Mono.defer(() ->
-                attempts.incrementAndGet() < 3 ? Mono.error(new IllegalStateException("retry"))
-                        : Mono.just("recovered"));
+                attempts.incrementAndGet() < 3 ? Mono.error(new IllegalStateException("retry")) :
+                        Mono.just("recovered"));
         StepVerifier.create(accessor.exposeMono(() -> flaky))
                 .expectNext("recovered")
                 .verifyComplete();
+    }
+
+    @Test
+    void monoWithoutRetryPreservesTheSpineButSubscribesOnlyOnce() {
+        final AtomicInteger subscriptions = new AtomicInteger();
+        final TestAccessor accessor = accessor(
+                DefaultReactiveOperationConfiguration.builder()
+                        .retryMaxAttempts(3)
+                        .retryMinBackoff(Duration.ofMillis(1))
+                        .retryMaxBackoff(Duration.ofMillis(5))
+                        .build());
+
+        StepVerifier.create(accessor.exposeMonoWithoutRetry(
+                        "multipart-create",
+                        () -> Mono.defer(() -> {
+                            subscriptions.incrementAndGet();
+                            return Mono.error(new IllegalStateException("ambiguous"));
+                        })))
+                .expectError(ReactiveOperationException.class)
+                .verify();
+
+        assertEquals(1, subscriptions.get());
     }
 
     @Test
@@ -258,9 +284,10 @@ class AbstractReactiveAccessorTest {
     @Test
     void namedMonoRecordsTimerAndErrorCounterOnFailure() {
         final AppbaseCore appbaseCore = mockAppbaseCore();
+        // Metrics remain enabled by default.
         final TestAccessor accessor = new TestAccessor(appbaseCore, mockReactorService(),
                 DefaultReactiveOperationConfiguration.builder()
-                        .retryEnabled(false).build());   // metricsEnabled defaults true
+                        .retryEnabled(false).build());
         StepVerifier.create(accessor.exposeMono("get", () -> Mono.error(new IllegalStateException("x"))))
                 .expectError(ReactiveOperationException.class).verify();
         Mockito.verify(mockErrorCounter(appbaseCore)).inc();

@@ -12,7 +12,7 @@ License at http://www.apache.org/licenses/LICENSE-2.0
 THIRD-PARTY DEPENDENCIES
 ================================================================================
 
-This product redistributes the 500 third-party works listed below, on a compile or
+This product redistributes the 550 third-party works listed below, on a compile or
 runtime path. Test- and provided-scope dependencies are excluded: they are not
 redistributed, so Apache-2.0 section 4(d) attribution does not attach to them.
 
@@ -55,6 +55,8 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
   * Animal Sniffer Annotations (org.codehaus.mojo:animal-sniffer-annotations:1.14)
       MIT license
   * Animal Sniffer Annotations (org.codehaus.mojo:animal-sniffer-annotations:1.23)
+      MIT license
+  * Animal Sniffer Annotations (org.codehaus.mojo:animal-sniffer-annotations:1.27)
       MIT license
   * annotations-api (org.apache.tomcat:annotations-api:6.0.53)
       Apache License, Version 2.0
@@ -114,6 +116,8 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       Apache License, Version 2.0
   * Apache HTTP transport v2 for the Google HTTP Client Library for Java. (com.google.http-client:google-http-client-apache-v2:1.44.1)
       The Apache Software License, Version 2.0
+  * Apache HTTP transport v2 for the Google HTTP Client Library for Java. (com.google.http-client:google-http-client-apache-v2:2.2.1)
+      The Apache Software License, Version 2.0
   * Apache HttpAsyncClient (org.apache.httpcomponents:httpasyncclient:4.1.5)
       Apache License, Version 2.0
   * Apache HttpClient (org.apache.httpcomponents:httpclient:4.5.14)
@@ -172,6 +176,8 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       The Apache Software License, Version 2.0
   * API Common (com.google.api:api-common:2.31.0)
       BSD-3-Clause
+  * API Common (com.google.api:api-common:2.76.0)
+      BSD-3-Clause
   * Arrow Format (org.apache.arrow:arrow-format:0.15.1)
       Apache License, Version 2.0
   * Arrow Memory (org.apache.arrow:arrow-memory:0.15.1)
@@ -189,6 +195,8 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
   * asm-util (org.ow2.asm:asm-util:9.2)
       BSD-3-Clause
   * AutoValue Annotations (com.google.auto.value:auto-value-annotations:1.10.4)
+      Apache 2.0
+  * AutoValue Annotations (com.google.auto.value:auto-value-annotations:1.11.0)
       Apache 2.0
   * AWS Event Stream (software.amazon.eventstream:eventstream:1.0.1)
       Apache License, Version 2.0
@@ -238,6 +246,12 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       Apache License, Version 2.0
   * CDI APIs (javax.enterprise:cdi-api:2.0.SP1)
       Apache License 2.0
+  * CEL Java Common (dev.cel:common:0.13.1)
+      Apache License, Version 2.0
+  * CEL Java Protobuf adapter (dev.cel:protobuf:0.13.1)
+      Apache License, Version 2.0
+  * CEL Java Runtime (dev.cel:runtime:0.13.1)
+      Apache License, Version 2.0
   * Checker Qual (org.checkerframework:checker-qual:3.55.1)
       The MIT License
   * chill (com.twitter:chill_2.12:0.9.5)
@@ -252,7 +266,7 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       Apache License, Version 2.0
   * Claude API (com.anthropic:anthropic-java-core:3.17.0)
       Apache-2.0
-  * Cloud Storage JSON API v1-rev20240319-2.0.0 (com.google.apis:google-api-services-storage:v1-rev20240319-2.0.0)
+  * Cloud Storage JSON API v1-rev20260524-2.0.0 (com.google.apis:google-api-services-storage:v1-rev20260524-2.0.0)
       The Apache Software License, Version 2.0
   * Commons CLI (commons-cli:commons-cli:1.2)
       The Apache Software License, Version 2.0
@@ -318,13 +332,13 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       Apache License, Version 2.0
   * FlatBuffers Java API (com.google.flatbuffers:flatbuffers-java:1.9.0)
       Apache License V2.0
-  * gapic-google-cloud-storage-v2 (com.google.api.grpc:gapic-google-cloud-storage-v2:2.38.0-alpha)
+  * gapic-google-cloud-storage-v2 (com.google.api.grpc:gapic-google-cloud-storage-v2:2.81.0)
       Apache-2.0
-  * GAX (Google Api eXtensions) for Java (Core) (com.google.api:gax:2.48.0)
+  * GAX (Google Api eXtensions) for Java (Core) (com.google.api:gax:2.93.0)
       BSD-3-Clause
-  * GAX (Google Api eXtensions) for Java (gRPC) (com.google.api:gax-grpc:2.48.0)
+  * GAX (Google Api eXtensions) for Java (gRPC) (com.google.api:gax-grpc:2.93.0)
       BSD-3-Clause
-  * GAX (Google Api eXtensions) for Java (HTTP JSON) (com.google.api:gax-httpjson:2.48.0)
+  * GAX (Google Api eXtensions) for Java (HTTP JSON) (com.google.api:gax-httpjson:2.93.0)
       BSD-3-Clause
   * GeantyRef (io.leangen.geantyref:geantyref:1.3.13)
       The Apache Software License, Version 2.0
@@ -332,31 +346,43 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       Apache 2.0
   * Google APIs Client Library for Java (com.google.api-client:google-api-client:2.4.0)
       The Apache Software License, Version 2.0
-  * Google App Engine extensions to the Google HTTP Client Library for Java. (com.google.http-client:google-http-client-appengine:1.44.1)
+  * Google APIs Client Library for Java (com.google.api-client:google-api-client:2.9.4)
+      The Apache Software License, Version 2.0
+  * Google App Engine extensions to the Google HTTP Client Library for Java. (com.google.http-client:google-http-client-appengine:2.2.1)
       The Apache Software License, Version 2.0
   * Google Auth Library for Java - Credentials (com.google.auth:google-auth-library-credentials:1.23.0)
       BSD New license
+  * Google Auth Library for Java - Credentials (com.google.auth:google-auth-library-credentials:1.60.0)
+      BSD New license
   * Google Auth Library for Java - OAuth2 HTTP (com.google.auth:google-auth-library-oauth2-http:1.23.0)
       BSD New license
-  * Google Cloud Core (com.google.cloud:google-cloud-core:2.38.0)
+  * Google Auth Library for Java - OAuth2 HTTP (com.google.auth:google-auth-library-oauth2-http:1.60.0)
+      BSD New license
+  * Google Cloud Core (com.google.cloud:google-cloud-core:2.83.0)
       Apache-2.0
-  * Google Cloud Core gRPC (com.google.cloud:google-cloud-core-grpc:2.38.0)
+  * Google Cloud Core gRPC (com.google.cloud:google-cloud-core-grpc:2.83.0)
       Apache-2.0
-  * Google Cloud Core HTTP (com.google.cloud:google-cloud-core-http:2.38.0)
+  * Google Cloud Core HTTP (com.google.cloud:google-cloud-core-http:2.83.0)
       Apache-2.0
   * Google Cloud Firestore (com.google.cloud:google-cloud-firestore:3.21.1)
       Apache-2.0
-  * Google Cloud Storage (com.google.cloud:google-cloud-storage:2.38.0)
+  * Google Cloud Monitoring (com.google.cloud:google-cloud-monitoring:3.106.0)
+      Apache-2.0
+  * Google Cloud Storage (com.google.cloud:google-cloud-storage:2.81.0)
       Apache-2.0
   * Google Guice - Core Library (com.google.inject:guice:4.2.2)
       The Apache Software License, Version 2.0
   * Google HTTP Client Library for Java (com.google.http-client:google-http-client:1.44.1)
       The Apache Software License, Version 2.0
+  * Google HTTP Client Library for Java (com.google.http-client:google-http-client:2.2.1)
+      The Apache Software License, Version 2.0
   * Google OAuth Client Library for Java (com.google.oauth-client:google-oauth-client:1.35.0)
+      The Apache Software License, Version 2.0
+  * Google OAuth Client Library for Java (com.google.oauth-client:google-oauth-client:1.40.0)
       The Apache Software License, Version 2.0
   * Graphite Integration for Metrics (io.dropwizard.metrics:metrics-graphite:4.1.1)
       Apache License 2.0
-  * grpc-google-cloud-storage-v2 (com.google.api.grpc:grpc-google-cloud-storage-v2:2.38.0-alpha)
+  * grpc-google-cloud-storage-v2 (com.google.api.grpc:grpc-google-cloud-storage-v2:2.81.0)
       Apache-2.0
   * Gson (com.google.code.gson:gson:2.10.1)
       Apache-2.0
@@ -364,8 +390,12 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       The Apache Software License, Version 2.0
   * GSON extensions to the Google HTTP Client Library for Java. (com.google.http-client:google-http-client-gson:1.44.1)
       The Apache Software License, Version 2.0
+  * GSON extensions to the Google HTTP Client Library for Java. (com.google.http-client:google-http-client-gson:2.2.1)
+      The Apache Software License, Version 2.0
   * Guava InternalFutureFailureAccess and InternalFutures (com.google.guava:failureaccess:1.0.2)
       The Apache Software License, Version 2.0
+  * Guava InternalFutureFailureAccess and InternalFutures (com.google.guava:failureaccess:1.0.3)
+      Apache License, Version 2.0
   * Guava ListenableFuture only (com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava)
       The Apache Software License, Version 2.0
   * Guava: Google Core Libraries for Java (com.google.guava:guava:33.2.1-jre)
@@ -446,6 +476,8 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       Apache 2.0
   * io.grpc:grpc-netty-shaded (io.grpc:grpc-netty-shaded:1.64.2)
       Apache 2.0
+  * io.grpc:grpc-opentelemetry (io.grpc:grpc-opentelemetry:1.64.2)
+      Apache 2.0
   * io.grpc:grpc-protobuf (io.grpc:grpc-protobuf:1.64.2)
       Apache 2.0
   * io.grpc:grpc-protobuf-lite (io.grpc:grpc-protobuf-lite:1.64.2)
@@ -468,7 +500,7 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       Apache License, Version 2.0
   * Jackson (org.codehaus.jackson:jackson-core-asl:1.9.13)
       The Apache Software License, Version 2.0
-  * Jackson 2 extensions to the Google HTTP Client Library for Java. (com.google.http-client:google-http-client-jackson2:1.44.1)
+  * Jackson 2 extensions to the Google HTTP Client Library for Java. (com.google.http-client:google-http-client-jackson2:2.2.1)
       The Apache Software License, Version 2.0
   * Jackson dataformat: CBOR (com.fasterxml.jackson.dataformat:jackson-dataformat-cbor:2.22.1)
       The Apache Software License, Version 2.0
@@ -489,6 +521,8 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
   * Jackson-core (com.fasterxml.jackson.core:jackson-core:2.22.1)
       The Apache Software License, Version 2.0
   * jackson-databind (com.fasterxml.jackson.core:jackson-databind:2.22.1)
+      The Apache Software License, Version 2.0
+  * Jackson-dataformat-XML (com.fasterxml.jackson.dataformat:jackson-dataformat-xml:2.22.1)
       The Apache Software License, Version 2.0
   * Jackson-dataformat-YAML (com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.22.1)
       The Apache Software License, Version 2.0
@@ -548,8 +582,12 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       The Apache License, Version 2.0
   * Java Native Access (net.java.dev.jna:jna:4.2.1)
       ASL, version 2 or LGPL, version 2.1
+  * Java Native Access (net.java.dev.jna:jna:5.13.0)
+      Apache-2.0 or LGPL-2.1-or-later
   * Java Native Access Platform (net.java.dev.jna:jna-platform:4.2.1)
       ASL, version 2 or LGPL, version 2.1
+  * Java Native Access Platform (net.java.dev.jna:jna-platform:5.17.0)
+      Apache-2.0 or LGPL-2.1-or-later
   * Java Servlet API (javax.servlet:javax.servlet-api:3.1.0)
       CDDL + GPLv2 with classpath exception
   * JavaBeans Activation Framework API jar (javax.activation:javax.activation-api:1.2.0)
@@ -668,6 +706,8 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       CDDL 1.0 or GPLv2 with Classpath Exception (CDDL-1.0 OR GPL-2.0-only WITH Classpath-exception-2.0)
       Upstream source attribution: Copyright 2005 Sun Microsystems, Inc. All rights reserved.
       Portions Copyright Apache Software Foundation.
+  * JSpecify annotations (org.jspecify:jspecify:1.0.1)
+      The Apache License, Version 2.0
   * JSR107 API and SPI (javax.cache:cache-api:1.1.0)
       Apache License, Version 2.0
   * JUL to SLF4J bridge (org.slf4j:jul-to-slf4j:1.7.30)
@@ -756,6 +796,20 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       Apache License, Version 2.0
   * MicroProfile Metrics API (org.eclipse.microprofile.metrics:microprofile-metrics-api:3.0-M1)
       Apache License, Version 2.0
+  * Microsoft Azure client library for Blob Storage (com.azure:azure-storage-blob:12.37.3)
+      The MIT License (MIT)
+  * Microsoft Azure common module for Storage (com.azure:azure-storage-common:12.36.3)
+      The MIT License (MIT)
+  * Microsoft Azure internal Avro module for Storage (com.azure:azure-storage-internal-avro:12.22.3)
+      The MIT License (MIT)
+  * Microsoft Azure Java Core Library (com.azure:azure-core:1.62.0)
+      The MIT License (MIT)
+  * Microsoft Azure Java JSON Library (com.azure:azure-json:1.5.1)
+      The MIT License (MIT)
+  * Microsoft Azure Java XML Library (com.azure:azure-xml:1.2.1)
+      The MIT License (MIT)
+  * Microsoft Azure Netty HTTP Client Library (com.azure:azure-core-http-netty:1.18.0)
+      The MIT License (MIT)
   * MIME streaming extension (org.jvnet.mimepull:mimepull:1.9.15)
       Eclipse Distribution License - v 1.0
   * MinLog (com.esotericsoftware:minlog:1.3.0)
@@ -764,11 +818,19 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       Apache License, Version 2.0
   * Netty/Codec (io.netty:netty-codec:4.1.137.Final)
       Apache License, Version 2.0
+  * Netty/Codec/Base (io.netty:netty-codec-base:4.2.21.Final)
+      Apache License, Version 2.0
+  * Netty/Codec/Classes/Quic (io.netty:netty-codec-classes-quic:4.2.21.Final)
+      Apache License, Version 2.0
   * Netty/Codec/DNS (io.netty:netty-codec-dns:4.1.137.Final)
       Apache License, Version 2.0
   * Netty/Codec/HTTP (io.netty:netty-codec-http:4.1.137.Final)
       Apache License, Version 2.0
   * Netty/Codec/HTTP2 (io.netty:netty-codec-http2:4.1.137.Final)
+      Apache License, Version 2.0
+  * Netty/Codec/Http3 (io.netty:netty-codec-http3:4.2.21.Final)
+      Apache License, Version 2.0
+  * Netty/Codec/Native/Quic (io.netty:netty-codec-native-quic:4.2.21.Final)
       Apache License, Version 2.0
   * Netty/Codec/SMTP (io.netty:netty-codec-smtp:4.1.137.Final)
       Apache License, Version 2.0
@@ -846,9 +908,39 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       https://repo1.maven.org/maven2/net/openhft/affinity/3.0.6/affinity-3.0.6-sources.jar
   * OpenTelemetry Java (io.opentelemetry:opentelemetry-api:1.62.0)
       The Apache License, Version 2.0
+  * OpenTelemetry Java (io.opentelemetry:opentelemetry-api:1.68.0)
+      The Apache License, Version 2.0
   * OpenTelemetry Java (io.opentelemetry:opentelemetry-common:1.62.0)
       The Apache License, Version 2.0
+  * OpenTelemetry Java (io.opentelemetry:opentelemetry-common:1.68.0)
+      The Apache License, Version 2.0
   * OpenTelemetry Java (io.opentelemetry:opentelemetry-context:1.62.0)
+      The Apache License, Version 2.0
+  * OpenTelemetry Java (io.opentelemetry:opentelemetry-context:1.68.0)
+      The Apache License, Version 2.0
+  * OpenTelemetry Java (io.opentelemetry:opentelemetry-sdk:1.68.0)
+      The Apache License, Version 2.0
+  * OpenTelemetry Java (io.opentelemetry:opentelemetry-sdk-common:1.68.0)
+      The Apache License, Version 2.0
+  * OpenTelemetry Java (io.opentelemetry:opentelemetry-sdk-extension-autoconfigure-spi:1.68.0)
+      The Apache License, Version 2.0
+  * OpenTelemetry Java (io.opentelemetry:opentelemetry-sdk-logs:1.68.0)
+      The Apache License, Version 2.0
+  * OpenTelemetry Java (io.opentelemetry:opentelemetry-sdk-metrics:1.68.0)
+      The Apache License, Version 2.0
+  * OpenTelemetry Java (io.opentelemetry:opentelemetry-sdk-trace:1.68.0)
+      The Apache License, Version 2.0
+  * OpenTelemetry Java Contrib (io.opentelemetry.contrib:opentelemetry-gcp-resources:1.37.0-alpha)
+      The Apache License, Version 2.0
+  * OpenTelemetry Operations Java (com.google.cloud.opentelemetry:detector-resources-support:0.31.0)
+      The Apache License, Version 2.0
+  * OpenTelemetry Operations Java (com.google.cloud.opentelemetry:exporter-metrics:0.37.0)
+      The Apache License, Version 2.0
+  * OpenTelemetry Operations Java (com.google.cloud.opentelemetry:shared-resourcemapping:0.37.0)
+      The Apache License, Version 2.0
+  * OpenTelemetry Semantic Conventions Java (io.opentelemetry.semconv:opentelemetry-semconv:1.45.0)
+      The Apache License, Version 2.0
+  * OpenTelemetry Semantic Conventions Java (io.opentelemetry.semconv:opentelemetry-semconv-incubating:1.41.0-alpha)
       The Apache License, Version 2.0
   * OpenTracing API (io.opentracing:opentracing-api:0.33.0)
       The Apache Software License, Version 2.0
@@ -862,7 +954,7 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       Apache License, Version 2.0
   * ORC Shims (org.apache.orc:orc-shims:1.5.10)
       Apache License, Version 2.0
-  * org.conscrypt:conscrypt-openjdk-uber (org.conscrypt:conscrypt-openjdk-uber:2.5.2)
+  * org.conscrypt:conscrypt-openjdk-uber (org.conscrypt:conscrypt-openjdk-uber:2.10.0)
       Apache 2
   * org.jetbrains.kotlin:kotlin-stdlib (org.jetbrains.kotlin:kotlin-stdlib:1.4.10)
       The Apache License, Version 2.0
@@ -887,15 +979,17 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       Apache-2.0
   * proto-google-cloud-firestore-v1 (com.google.api.grpc:proto-google-cloud-firestore-v1:3.21.1)
       Apache-2.0
-  * proto-google-cloud-storage-v2 (com.google.api.grpc:proto-google-cloud-storage-v2:2.38.0-alpha)
+  * proto-google-cloud-monitoring-v3 (com.google.api.grpc:proto-google-cloud-monitoring-v3:3.106.0)
+      Apache-2.0
+  * proto-google-cloud-storage-v2 (com.google.api.grpc:proto-google-cloud-storage-v2:2.81.0)
       Apache-2.0
   * proto-google-common-protos (com.google.api.grpc:proto-google-common-protos:2.39.0)
       Apache-2.0
-  * proto-google-iam-v1 (com.google.api.grpc:proto-google-iam-v1:1.34.0)
+  * proto-google-iam-v1 (com.google.api.grpc:proto-google-iam-v1:1.79.0)
       Apache-2.0
   * Protocol Buffers [Core] (com.google.protobuf:protobuf-java:3.25.3)
       BSD-3-Clause
-  * Protocol Buffers [Util] (com.google.protobuf:protobuf-java-util:3.25.3)
+  * Protocol Buffers [Util] (com.google.protobuf:protobuf-java-util:4.33.6)
       BSD-3-Clause
   * Py4J (net.sf.py4j:py4j:0.10.9)
       The New BSD License
@@ -903,7 +997,7 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       MIT License
   * R2DBC driver for MariaDB (org.mariadb:r2dbc-mariadb:1.3.0)
       Apache License 2.0
-  * RE2/J (com.google.re2j:re2j:1.7)
+  * RE2/J (com.google.re2j:re2j:1.8)
       Go License
   * Reactive Relational Database Connectivity - Connection Pooling (io.r2dbc:r2dbc-pool:1.0.2.RELEASE)
       Apache License 2.0
@@ -1013,6 +1107,8 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       https://repo1.maven.org/maven2/com/github/spotbugs/spotbugs-annotations/4.10.3/spotbugs-annotations-4.10.3-sources.jar
   * standardwebhooks (com.standardwebhooks:standardwebhooks:1.2.0)
       The MIT License
+  * Stax2 API (org.codehaus.woodstox:stax2-api:4.3.0)
+      The BSD 2-Clause License
   * stream-lib (com.clearspring.analytics:stream:2.9.6)
       Apache License, Version 2.0
   * stringprep (com.ongres.stringprep:stringprep:1.1)
@@ -1039,9 +1135,11 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       Apache License 2.0
   * swagger-models-jakarta (io.swagger.core.v3:swagger-models-jakarta:2.2.55)
       Apache License 2.0
-  * ThreeTen backport (org.threeten:threetenbp:1.6.9)
+  * ThreeTen backport (org.threeten:threetenbp:1.7.0)
       BSD-3-Clause
   * ThreeTen-Extra (org.threeten:threeten-extra:1.5.0)
+      BSD 3-clause
+  * ThreeTen-Extra (org.threeten:threeten-extra:1.8.0)
       BSD 3-clause
   * tomcat-annotations-api (org.apache.tomcat:tomcat-annotations-api:10.1.57)
       Apache License, Version 2.0
@@ -1067,6 +1165,8 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       Apache License 2.0
   * wildfly-common (org.wildfly.common:wildfly-common:1.5.4.Final)
       Apache License 2.0
+  * Woodstox (com.fasterxml.woodstox:woodstox-core:7.2.0)
+      The Apache License, Version 2.0
   * Xerces2 Java Parser (xerces:xercesImpl:2.9.1)
       The Apache Software License, Version 2.0
   * XML Commons External Components XML APIs (xml-apis:xml-apis:1.3.04)

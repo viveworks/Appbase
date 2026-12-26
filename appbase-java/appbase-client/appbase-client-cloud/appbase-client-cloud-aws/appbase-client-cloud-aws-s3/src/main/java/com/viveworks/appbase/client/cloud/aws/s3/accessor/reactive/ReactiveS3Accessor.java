@@ -28,19 +28,31 @@ import com.viveworks.appbase.client.cloud.aws.s3.accessor.S3AccessorException;
 import com.viveworks.appbase.core.AppbaseCore;
 import com.viveworks.appbase.core.service.reactive.reactor.ReactorService;
 import com.viveworks.appbase.core.util.AppbaseUtil;
+import org.reactivestreams.Publisher;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.core.async.AsyncRequestBody;
 import software.amazon.awssdk.core.async.AsyncResponseTransformer;
 import software.amazon.awssdk.services.s3.S3AsyncClient;
+import software.amazon.awssdk.services.s3.model.AbortMultipartUploadRequest;
+import software.amazon.awssdk.services.s3.model.CompleteMultipartUploadRequest;
+import software.amazon.awssdk.services.s3.model.CompletedMultipartUpload;
+import software.amazon.awssdk.services.s3.model.CompletedPart;
+import software.amazon.awssdk.services.s3.model.CreateMultipartUploadRequest;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
+import software.amazon.awssdk.services.s3.model.ListPartsRequest;
+import software.amazon.awssdk.services.s3.model.ListPartsResponse;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Object;
+import software.amazon.awssdk.services.s3.model.UploadPartRequest;
 
+import java.nio.ByteBuffer;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -77,6 +89,9 @@ import java.util.function.Supplier;
  */
 public class ReactiveS3Accessor extends AbstractReactiveAccessor {
 
+    private static final String IF_MATCH = "If-Match";
+    private static final String IF_NONE_MATCH = "If-None-Match";
+
     private final Supplier<AppbaseClientIntegrationService<S3Clients, ClusterIdValue>> borrow;
 
     /**
@@ -91,7 +106,8 @@ public class ReactiveS3Accessor extends AbstractReactiveAccessor {
             final AppbaseCore appbaseCore,
             final ReactorService reactorService,
             final ReactiveOperationConfiguration configuration,
-            final Supplier<AppbaseClientIntegrationService<S3Clients, ClusterIdValue>> borrow) {
+            final Supplier<AppbaseClientIntegrationService<S3Clients, ClusterIdValue>> borrow)
+    {
         super(appbaseCore, reactorService, configuration);
         this.borrow = AppbaseUtil.notNull(borrow, "borrow");
     }
@@ -126,7 +142,8 @@ public class ReactiveS3Accessor extends AbstractReactiveAccessor {
         AppbaseUtil.notBlank(bucket, "bucket");
         AppbaseUtil.notBlank(key, "key");
         AppbaseUtil.notNull(destination, "destination");
-        return call(op, client -> client.getObject(getObjectRequest(bucket, key), AsyncResponseTransformer.toFile(destination)))
+        return call(op, client -> client.getObject(
+                        getObjectRequest(bucket, key), AsyncResponseTransformer.toFile(destination)))
                 .thenReturn(destination);
     }
 
@@ -149,6 +166,30 @@ public class ReactiveS3Accessor extends AbstractReactiveAccessor {
     }
 
     /**
+     * Stream an object without buffering the complete body in this accessor.
+     *
+     * @param op Operation name, used for metrics/tracing and failure reporting
+     * @param bucket S3 bucket name
+     * @param key S3 key to write to
+     * @param content Backpressure-aware byte-buffer publisher
+     * @return Wrapped {@link Mono} of {@code key}
+     */
+    public Mono<String> writeObject(
+            final String op,
+            final String bucket,
+            final String key,
+            final Publisher<ByteBuffer> content)
+    {
+        AppbaseUtil.notNull(op, "op");
+        AppbaseUtil.notBlank(bucket, "bucket");
+        AppbaseUtil.notBlank(key, "key");
+        AppbaseUtil.notNull(content, "content");
+        return call(op, client -> client.putObject(
+                putObjectRequest(bucket, key), AsyncRequestBody.fromPublisher(content)))
+                .thenReturn(key);
+    }
+
+    /**
      * Write an object from a local file.
      *
      * @param op Operation name, used for metrics/tracing and failure reporting
@@ -164,6 +205,265 @@ public class ReactiveS3Accessor extends AbstractReactiveAccessor {
         AppbaseUtil.notNull(sourcePath, "sourcePath");
         return call(op, client -> client.putObject(putObjectRequest(bucket, key), AsyncRequestBody.fromFile(sourcePath)))
                 .thenReturn(key);
+    }
+
+    /**
+     * Atomically stream an object only when the destination key is absent.
+     *
+     * @param op Operation name, used for metrics/tracing and failure reporting
+     * @param bucket S3 bucket name
+     * @param key S3 key to create
+     * @param content Backpressure-aware byte-buffer publisher
+     * @return Wrapped {@link Mono} of {@code key}
+     */
+    public Mono<String> writeObjectIfAbsent(
+            final String op,
+            final String bucket,
+            final String key,
+            final Publisher<ByteBuffer> content)
+    {
+        AppbaseUtil.notNull(op, "op");
+        AppbaseUtil.notBlank(bucket, "bucket");
+        AppbaseUtil.notBlank(key, "key");
+        AppbaseUtil.notNull(content, "content");
+        final PutObjectRequest request = conditionalPutObjectRequest(
+                bucket, key, IF_NONE_MATCH, "*");
+        return call(op, client -> client.putObject(request, AsyncRequestBody.fromPublisher(content)))
+                .thenReturn(key);
+    }
+
+    /**
+     * Atomically stream an object only when its current ETag exactly matches {@code expectedEtag}.
+     *
+     * @param op Operation name, used for metrics/tracing and failure reporting
+     * @param bucket S3 bucket name
+     * @param key S3 key to replace
+     * @param content Backpressure-aware byte-buffer publisher
+     * @param expectedEtag Exact current ETag required by S3
+     * @return Wrapped {@link Mono} of {@code key}
+     */
+    public Mono<String> writeObjectIfMatch(
+            final String op,
+            final String bucket,
+            final String key,
+            final Publisher<ByteBuffer> content,
+            final String expectedEtag)
+    {
+        AppbaseUtil.notNull(op, "op");
+        AppbaseUtil.notBlank(bucket, "bucket");
+        AppbaseUtil.notBlank(key, "key");
+        AppbaseUtil.notNull(content, "content");
+        AppbaseUtil.notBlank(expectedEtag, "expectedEtag");
+        final PutObjectRequest request = conditionalPutObjectRequest(
+                bucket, key, IF_MATCH, expectedEtag);
+        return call(op, client -> client.putObject(request, AsyncRequestBody.fromPublisher(content)))
+                .thenReturn(key);
+    }
+
+    /**
+     * Starts one native multipart upload without automatic reactive resubscription.
+     *
+     * @param op operation name
+     * @param bucket S3 bucket
+     * @param key destination key
+     * @return provider upload identifier
+     */
+    public Mono<String> createMultipartUpload(
+            final String op, final String bucket, final String key)
+    {
+        validateMultipartCoordinates(op, bucket, key, null);
+        final CreateMultipartUploadRequest request = CreateMultipartUploadRequest.builder()
+                .bucket(bucket)
+                .key(key)
+                .build();
+        return callWithoutRetry(op, client -> client.createMultipartUpload(request))
+                .map(response -> AppbaseUtil.notBlank(response.uploadId(), "response.uploadId()").toString());
+    }
+
+    /**
+     * Streams one native multipart part without buffering or automatic resubscription.
+     *
+     * @param op operation name
+     * @param bucket S3 bucket
+     * @param key destination key
+     * @param uploadId provider upload identifier
+     * @param partNumber part number
+     * @param content backpressure-aware content publisher
+     * @return provider ETag completion coordinate
+     */
+    public Mono<String> uploadMultipartPart(
+            final String op,
+            final String bucket,
+            final String key,
+            final String uploadId,
+            final int partNumber,
+            final Publisher<ByteBuffer> content)
+    {
+        validateMultipartCoordinates(op, bucket, key, uploadId);
+        AppbaseUtil.notNull(content, "content");
+        final UploadPartRequest request = UploadPartRequest.builder()
+                .bucket(bucket)
+                .key(key)
+                .uploadId(uploadId)
+                .partNumber(partNumber)
+                .build();
+        return callWithoutRetry(
+                        op,
+                        client -> client.uploadPart(request, AsyncRequestBody.fromPublisher(content)))
+                .map(response -> AppbaseUtil.notBlank(response.eTag(), "response.eTag()").toString());
+    }
+
+    /**
+     * Completes an unconditional native multipart upload without automatic resubscription.
+     *
+     * @param op operation name
+     * @param bucket S3 bucket
+     * @param key destination key
+     * @param uploadId provider upload identifier
+     * @param parts ordered native part receipts
+     * @return completion signal
+     */
+    public Mono<Void> completeMultipartUpload(
+            final String op,
+            final String bucket,
+            final String key,
+            final String uploadId,
+            final List<CompletedPart> parts)
+    {
+        return completeMultipartUpload(op, bucket, key, uploadId, parts, null, null);
+    }
+
+    private Mono<Void> completeMultipartUpload(
+            final String op,
+            final String bucket,
+            final String key,
+            final String uploadId,
+            final List<CompletedPart> parts,
+            final String conditionHeader,
+            final String conditionValue)
+    {
+        validateMultipartCoordinates(op, bucket, key, uploadId);
+        final List<CompletedPart> immutableParts = List.copyOf(AppbaseUtil.notNull(parts, "parts"));
+        final CompleteMultipartUploadRequest.Builder request = CompleteMultipartUploadRequest.builder()
+                .bucket(bucket)
+                .key(key)
+                .uploadId(uploadId)
+                .multipartUpload(CompletedMultipartUpload.builder().parts(immutableParts).build());
+        if (conditionHeader != null) {
+            request.overrideConfiguration(configuration ->
+                    configuration.putHeader(conditionHeader, conditionValue));
+        }
+        return callWithoutRetry(op, client -> client.completeMultipartUpload(request.build())).then();
+    }
+
+    /**
+     * Completes a create-only native multipart upload without automatic resubscription.
+     *
+     * @param op operation name
+     * @param bucket S3 bucket
+     * @param key destination key
+     * @param uploadId provider upload identifier
+     * @param parts ordered native part receipts
+     * @return completion signal
+     */
+    public Mono<Void> completeMultipartUploadIfAbsent(
+            final String op,
+            final String bucket,
+            final String key,
+            final String uploadId,
+            final List<CompletedPart> parts)
+    {
+        return completeMultipartUpload(op, bucket, key, uploadId, parts, IF_NONE_MATCH, "*");
+    }
+
+    /**
+     * Completes an ETag-conditional native multipart upload without automatic resubscription.
+     *
+     * @param op operation name
+     * @param bucket S3 bucket
+     * @param key destination key
+     * @param uploadId provider upload identifier
+     * @param parts ordered native part receipts
+     * @param expectedEtag exact current ETag required by S3
+     * @return completion signal
+     */
+    public Mono<Void> completeMultipartUploadIfMatch(
+            final String op,
+            final String bucket,
+            final String key,
+            final String uploadId,
+            final List<CompletedPart> parts,
+            final String expectedEtag)
+    {
+        AppbaseUtil.notBlank(expectedEtag, "expectedEtag");
+        return completeMultipartUpload(op, bucket, key, uploadId, parts, IF_MATCH, expectedEtag);
+    }
+
+    /**
+     * Sends one native abort attempt without automatic reactive resubscription.
+     *
+     * @param op operation name
+     * @param bucket S3 bucket
+     * @param key destination key
+     * @param uploadId provider upload identifier
+     * @return completion signal
+     */
+    public Mono<Void> abortMultipartUpload(
+            final String op, final String bucket, final String key, final String uploadId)
+    {
+        validateMultipartCoordinates(op, bucket, key, uploadId);
+        final AbortMultipartUploadRequest request = AbortMultipartUploadRequest.builder()
+                .bucket(bucket)
+                .key(key)
+                .uploadId(uploadId)
+                .build();
+        return callWithoutRetry(op, client -> client.abortMultipartUpload(request)).then();
+    }
+
+    /**
+     * Lists one native part page for bounded cleanup verification.
+     *
+     * @param op operation name
+     * @param bucket S3 bucket
+     * @param key destination key
+     * @param uploadId provider upload identifier
+     * @return native part page
+     */
+    public Mono<ListPartsResponse> listMultipartParts(
+            final String op, final String bucket, final String key, final String uploadId)
+    {
+        validateMultipartCoordinates(op, bucket, key, uploadId);
+        final ListPartsRequest request = ListPartsRequest.builder()
+                .bucket(bucket)
+                .key(key)
+                .uploadId(uploadId)
+                .build();
+        return callWithoutRetry(op, client -> client.listParts(request));
+    }
+
+    /**
+     * Read an inclusive byte range as bytes.
+     *
+     * @param op Operation name, used for metrics/tracing and failure reporting
+     * @param bucket S3 bucket name
+     * @param key S3 key to read
+     * @param rangeHeader HTTP range value such as {@code bytes=0-9}
+     * @return Wrapped {@link Mono} of the requested bytes
+     */
+    public Mono<byte[]> readObjectRangeAsBytes(
+            final String op, final String bucket, final String key, final String rangeHeader)
+    {
+        AppbaseUtil.notNull(op, "op");
+        AppbaseUtil.notBlank(bucket, "bucket");
+        AppbaseUtil.notBlank(key, "key");
+        AppbaseUtil.notBlank(rangeHeader, "rangeHeader");
+        final GetObjectRequest request = GetObjectRequest.builder()
+                .bucket(bucket)
+                .key(key)
+                .range(rangeHeader)
+                .build();
+        return call(op, client -> client.getObject(request, AsyncResponseTransformer.toBytes()))
+                .map(ResponseBytes::asByteArray);
     }
 
     /**
@@ -205,6 +505,35 @@ public class ReactiveS3Accessor extends AbstractReactiveAccessor {
                 svc -> Mono.fromFuture(() -> svc.getClient().getS3AsyncClient().listObjectsV2(request))
                         .flatMapMany(response -> Flux.fromIterable(response.contents()).map(S3Object::key)),
                 svc -> Mono.fromRunnable(svc::finalizeOperation)));
+    }
+
+    /**
+     * Fetch one native S3 listing page, preserving its continuation token and object metadata.
+     *
+     * @param op Operation name, used for metrics/tracing and failure reporting
+     * @param bucket S3 bucket name
+     * @param prefix Key prefix, including the empty prefix
+     * @param continuationToken Opaque token from the preceding page, or {@code null}
+     * @param pageSize Maximum number of objects requested
+     * @return Wrapped native page response
+     */
+    public Mono<ListObjectsV2Response> listObjectsPage(
+            final String op,
+            final String bucket,
+            final String prefix,
+            final String continuationToken,
+            final int pageSize)
+    {
+        AppbaseUtil.notNull(op, "op");
+        AppbaseUtil.notBlank(bucket, "bucket");
+        AppbaseUtil.notNull(prefix, "prefix");
+        final ListObjectsV2Request request = ListObjectsV2Request.builder()
+                .bucket(bucket)
+                .prefix(prefix)
+                .continuationToken(continuationToken)
+                .maxKeys(pageSize)
+                .build();
+        return call(op, client -> client.listObjectsV2(request));
     }
 
     /**
@@ -255,12 +584,42 @@ public class ReactiveS3Accessor extends AbstractReactiveAccessor {
                 svc -> Mono.fromRunnable(svc::finalizeOperation)));
     }
 
+    private <T> Mono<T> callWithoutRetry(
+            final String op, final Function<S3AsyncClient, CompletableFuture<T>> fn)
+    {
+        return monoWithoutRetry(op, () -> Mono.usingWhen(
+                Mono.fromSupplier(borrow),
+                svc -> Mono.fromFuture(() -> fn.apply(svc.getClient().getS3AsyncClient())),
+                svc -> Mono.fromRunnable(svc::finalizeOperation)));
+    }
+
+    private static void validateMultipartCoordinates(
+            final String op, final String bucket, final String key, final String uploadId)
+    {
+        AppbaseUtil.notNull(op, "op");
+        AppbaseUtil.notBlank(bucket, "bucket");
+        AppbaseUtil.notBlank(key, "key");
+        if (uploadId != null) {
+            AppbaseUtil.notBlank(uploadId, "uploadId");
+        }
+    }
+
     private static GetObjectRequest getObjectRequest(final String bucket, final String key) {
         return GetObjectRequest.builder().bucket(bucket).key(key).build();
     }
 
     private static PutObjectRequest putObjectRequest(final String bucket, final String key) {
         return PutObjectRequest.builder().bucket(bucket).key(key).build();
+    }
+
+    private static PutObjectRequest conditionalPutObjectRequest(
+            final String bucket, final String key, final String header, final String value)
+    {
+        return PutObjectRequest.builder()
+                .bucket(bucket)
+                .key(key)
+                .overrideConfiguration(configuration -> configuration.putHeader(header, value))
+                .build();
     }
 
     private static DeleteObjectRequest deleteObjectRequest(final String bucket, final String key) {

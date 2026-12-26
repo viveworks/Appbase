@@ -78,13 +78,31 @@ public abstract class AbstractReactiveAccessor extends AbstractAppbaseAccessor i
      * @return Wrapped {@link Mono}
      */
     protected <T> Mono<T> mono(final String op, final Supplier<Mono<T>> source) {
+        return mono(op, source, true);
+    }
+
+    /**
+     * Wrap a driver call returning a single value. Delegates to {@link #mono(String, Supplier)}
+     * with the generic operation name {@code "reactiveOperation"}.
+     *
+     * @param source Supplier of the driver's {@link Mono}
+     * @param <T> Value type
+     * @return Wrapped {@link Mono}
+     */
+    protected <T> Mono<T> mono(final Supplier<Mono<T>> source) {
+        return mono("reactiveOperation", source);
+    }
+
+    private <T> Mono<T> mono(
+            final String op, final Supplier<Mono<T>> source, final boolean permitConfiguredRetry)
+    {
         AppbaseUtil.notNull(op, "op");
         AppbaseUtil.notNull(source, "source");
         return Mono.defer(() -> {
             final Timer.Context timerContext = startTimer(op);
             final Span span = startSpan(op);
             Mono<T> mono = source.get().timeout(configuration.getTimeout());
-            if (configuration.isRetryEnabled()) {
+            if (permitConfiguredRetry && configuration.isRetryEnabled()) {
                 mono = mono.retryWhen(retrySpec());
             }
             return mono
@@ -97,6 +115,19 @@ public abstract class AbstractReactiveAccessor extends AbstractAppbaseAccessor i
                         }
                     });
         }).subscribeOn(scheduler());
+    }
+
+    /**
+     * Wrap a non-replayable driver call with the normal timeout, scheduler, metrics, tracing,
+     * error mapping, and finalization spine, but without automatic resubscription.
+     *
+     * @param op Operation name, used for metrics/tracing and failure reporting
+     * @param source Supplier of the driver's {@link Mono}
+     * @param <T> Value type
+     * @return Wrapped {@link Mono} that subscribes to {@code source} exactly once
+     */
+    protected <T> Mono<T> monoWithoutRetry(final String op, final Supplier<Mono<T>> source) {
+        return mono(op, source, false);
     }
 
     /**
@@ -135,6 +166,18 @@ public abstract class AbstractReactiveAccessor extends AbstractAppbaseAccessor i
     }
 
     /**
+     * Wrap a driver call returning a stream. Delegates to {@link #flux(String, Supplier)} with
+     * the generic operation name {@code "reactiveOperation"}.
+     *
+     * @param source Supplier of the driver's {@link Flux}
+     * @param <T> Value type
+     * @return Wrapped {@link Flux}
+     */
+    protected <T> Flux<T> flux(final Supplier<Flux<T>> source) {
+        return flux("reactiveOperation", source);
+    }
+
+    /**
      * Lighter reactive spine for LONG-LIVED streams (e.g. a Kafka consumer
      * {@code KafkaReceiver.receive()}), where the full {@link #flux(String, Supplier)} chain is
      * actively harmful. Each per-operation operator assumes ONE bounded call and breaks on an
@@ -168,30 +211,6 @@ public abstract class AbstractReactiveAccessor extends AbstractAppbaseAccessor i
                 .onErrorMap(this::mapError)
                 .doOnError(e -> onOperationError(op, e))
                 .subscribeOn(scheduler());
-    }
-
-    /**
-     * Wrap a driver call returning a single value. Delegates to {@link #mono(String, Supplier)}
-     * with the generic operation name {@code "reactiveOperation"}.
-     *
-     * @param source Supplier of the driver's {@link Mono}
-     * @param <T> Value type
-     * @return Wrapped {@link Mono}
-     */
-    protected <T> Mono<T> mono(final Supplier<Mono<T>> source) {
-        return mono("reactiveOperation", source);
-    }
-
-    /**
-     * Wrap a driver call returning a stream. Delegates to {@link #flux(String, Supplier)} with
-     * the generic operation name {@code "reactiveOperation"}.
-     *
-     * @param source Supplier of the driver's {@link Flux}
-     * @param <T> Value type
-     * @return Wrapped {@link Flux}
-     */
-    protected <T> Flux<T> flux(final Supplier<Flux<T>> source) {
-        return flux("reactiveOperation", source);
     }
 
     /**

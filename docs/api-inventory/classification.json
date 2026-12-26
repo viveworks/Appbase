@@ -601,6 +601,23 @@
       "docs_destination": "dartdoc (internal work item 1406)",
       "evidence": "publish_to: none (appbase-config-wizard/frontend/pubspec.yaml); built into and shipped only inside the appbase-config-wizard jar."
     },
+    "com.viveworks.appbase:appbase-client-cloud-azure": {
+      "family": "build",
+      "support": "internal-implementation",
+      "evidence": "aggregator (packaging=pom); it groups Azure provider leaves and exposes no callable API of its own."
+    },
+    "com.viveworks.appbase:appbase-client-cloud-azure-blob": {
+      "family": "client",
+      "support": "supported-public",
+      "evidence": "navaneeth-mysore/Appbase#3361 and #4085 (Object-store SPI and S3, GCS, and Blob Leaves) -- RA-approved Spec+Plan #3082, architecture doc docs/planning/2.0.0/architecture/02-cloud.md §2.1",
+      "entry_points": [
+        "`AzureBlobObjectStoreAccessor`",
+        "`AzureBlobObjectStoreConfiguration`"
+      ],
+      "backend": "Azure Blob Storage Java SDK using an injected BlobContainerAsyncClient; endpoint, account, and container are non-secret configuration.",
+      "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+      "limitations": "Focused SDK-boundary tests are hosted-CI evidence. The identical shared live-provider contract is gated on integration/staging workload identity and an existing test container; no managed credentials are available in ordinary CI. Multipart parts are bounded process-local buffers followed by one conditional atomic Blob upload, not native staged blocks. Release coordinate: `2.0.0`."
+    },
     "com.viveworks.appbase:appbase-client-cloud-core": {
       "family": "client",
       "support": "supported-public",
@@ -615,6 +632,36 @@
       "backend": "None -- provider-neutral; a leaf's own backend (an SDK client, a config source) is supplied by whatever CloudClientFactory a deployment wires in, never by this module.",
       "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
       "limitations": "Shared conventions only -- no provider leaf ships in this task; AWS/GCP/Azure leaves land under P02-E01-T02 and later tasks of this epic. Release coordinate: `2.0.0`."
+    },
+    "com.viveworks.appbase:appbase-client-cloud-identity": {
+      "family": "client",
+      "support": "supported-public",
+      "evidence": "navaneeth-mysore/Appbase#3364 (Secrets and Identity SPIs with Three-cloud Leaves) -- RA-approved Spec+Plan #3082, architecture doc docs/planning/2.0.0/architecture/02-cloud.md §2.1",
+      "entry_points": [
+        "`IdentityValidator`, `IdentityToken`, `IdentityPolicy`, `ValidatedIdentity`",
+        "`IdentityValidationException`, `IdentityValidationFailureReason`",
+        "`InMemoryIdentityValidator`, `IdentityValidatorContractTest`"
+      ],
+      "backend": "None in this module -- the deterministic fake stores only bearer fingerprints; real verification backends are supplied by later provider/service adapters.",
+      "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+      "limitations": "Neutral reactive identity foundation only. Provider leaves, Firebase/OAuth adapters, secrets, managed-provider evidence, and native blocking siblings remain later #3364/#3072 work. Release coordinate: `2.0.0`."
+    },
+    "com.viveworks.appbase:appbase-client-cloud-gcp": {
+      "family": "build",
+      "support": "internal-implementation",
+      "evidence": "aggregator (packaging=pom); it groups GCP provider leaves and exposes no callable API of its own."
+    },
+    "com.viveworks.appbase:appbase-client-cloud-gcp-storage": {
+      "family": "client",
+      "support": "supported-public",
+      "evidence": "navaneeth-mysore/Appbase#3361 and #4085 (Object-store SPI and S3, GCS, and Blob Leaves) -- RA-approved Spec+Plan #3082, architecture doc docs/planning/2.0.0/architecture/02-cloud.md §2.1",
+      "entry_points": [
+        "`GcsObjectStoreAccessor`",
+        "`GcsObjectStoreConfiguration`"
+      ],
+      "backend": "Google Cloud Storage Java SDK using an injected Storage client or Google Application Default Credentials; project and bucket are non-secret configuration.",
+      "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+      "limitations": "Focused SDK-boundary tests are hosted-CI evidence. The identical shared live-provider contract is gated on integration/staging credentials and an existing test bucket; no managed credentials are available in ordinary CI. Release coordinate: `2.0.0`."
     },
     "com.viveworks.appbase:appbase-client-cloud-storage-objectstore": {
       "family": "client",

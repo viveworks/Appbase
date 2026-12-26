@@ -36,6 +36,11 @@
             <version>${appbase.version}</version>
         </dependency>
         <dependency>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-client-cloud-storage-objectstore</artifactId>
+            <version>${appbase.version}</version>
+        </dependency>
+        <dependency>
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>s3</artifactId>
         </dependency>
@@ -51,6 +56,14 @@
         <dependency>
             <groupId>com.viveworks.appbase</groupId>
             <artifactId>appbase-client-core</artifactId>
+            <version>${appbase.version}</version>
+            <classifier>tests</classifier>
+            <scope>test</scope>
+        </dependency>
+        <!-- Published provider-neutral leaf conformance contract, exercised by the gated MinIO IT. -->
+        <dependency>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-client-cloud-storage-objectstore</artifactId>
             <version>${appbase.version}</version>
             <classifier>tests</classifier>
             <scope>test</scope>

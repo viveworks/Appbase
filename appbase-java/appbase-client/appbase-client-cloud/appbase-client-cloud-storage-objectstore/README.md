@@ -12,6 +12,10 @@ object-store leaf is a dependency/config change, never a caller-code change.
 | An inclusive byte range for a ranged `get` | `ByteRange` |
 | Conditional/versioned writes | `PutCondition` |
 | Cursor-based listing | `ListCursor`, `ListPage` |
+| Multipart upload handle and part receipt | `MultipartUpload`, `MultipartPart` |
+| Policy-bearing object staging | `MaterializationRequest`, `MaterializationAdmission`, `MaterializationPolicy`, `MaterializationLease`, `MaterializationLeaseManager`, `MaterializationLeaseException` |
+| Sanitized durable admission audit | `MaterializationAuditEvent`, `MaterializationAuditSink` |
+| Tenant-scoped provider-leaf acquisition | `ObjectStoreClientFactory` |
 | The accessor contract every leaf implements | `ObjectStoreAccessor` |
 | Sanitized failure type | `ObjectStoreException` (extends `appbase-client-cloud-core`'s `CloudClientException`) |
 | The neutral fake every leaf's own test also runs against | `InMemoryObjectStoreAccessor` |
@@ -22,9 +26,9 @@ object-store leaf is a dependency/config change, never a caller-code change.
 - **Not a provider SDK dependency.** This module has zero AWS/GCP/Azure SDK classes on its
   classpath -- `appbase-client-cloud-aws-s3` (an existing module) and the GCS/Azure leaves this
   epic still owes depend on this module and on `appbase-client-cloud-core`, never the reverse.
-- **Not a provider leaf.** This authorized increment covers conditional/versioned writes and
-  cursor pagination. Multipart/cancellation, AWS/GCP/Azure adapters, shared provider conformance,
-  and migration proof remain named successor work tracked by navaneeth-mysore/Appbase#4085.
+- **Not a provider leaf.** The neutral contract now covers conditional/versioned writes, cursor
+  pagination, and multipart begin/part/complete/abort. AWS/GCP/Azure adapters and their shared
+  provider conformance remain tracked by navaneeth-mysore/Appbase#4085.
 - **Not a health checker.** `appbase-service-core`'s existing `S3HealthChecker` (and its GCS/Azure
   counterparts, once they exist) stay exactly where they are -- they already do active,
   provider-specific probes and depend on the relevant client module; this module, one layer
@@ -41,6 +45,60 @@ exactly. This is the same "reactive handle onto a blocking resource" pattern
 `AbstractReactiveAccessor.monoFromBlocking` already documents elsewhere in Appbase: obtaining the
 stream (resolving the range/condition, opening the connection) is the part made reactive; the
 `InputStream` itself, once obtained, is read synchronously like any other JDK stream.
+
+Multipart uploads are explicit sessions. Parts are numbered and streamed with bounded demand;
+the object is not visible until `completeMultipartUpload` atomically publishes a strictly ordered
+receipt list. Each receipt holds a redacted opaque completion coordinate rather than an S3-only
+etag: S3 uses its part etag, Azure uses its block id, and GCS uses its committed-offset token.
+Cancelling or failing an in-flight part starts abort; `abortMultipartUpload` is idempotent and
+does not complete until in-flight parts are cancelled/drained, so late provider success cannot
+resurrect an aborted session. Closing an accessor applies the same abort-and-drain protocol to
+every active session. The write condition is re-evaluated at completion, preventing a long-running
+upload from overwriting a newer object after its version changed.
+
+The contract is intentionally finite: every non-final completed part is at least 5 MiB, each part
+is at most 8 MiB, each multipart object is at most 64 MiB, and at most 16 part publishers buffer
+concurrently per accessor. The neutral fake additionally admits at
+most 128 active sessions with a 15-minute TTL. It retains bounded chunks instead of an unbounded
+`ByteArrayOutputStream`; exceeding a byte bound aborts the session and fails closed. Real provider
+leaves stream directly into their SDK while enforcing the same portable boundary.
+
+## Object materialization leases
+
+Downstream cloud services never receive an S3/GCS/Blob URI or construct a duplicate storage
+client. They submit a `MaterializationRequest` naming a tenant, exact source identity/version, purpose/consent,
+target provider/region and bounded TTL to the object-store-owned `MaterializationLeaseManager`.
+The manager authorizes the tenant, enforces same-region/cross-region policy, encrypts and audits
+the staging operation, and returns a `MaterializationLease` containing only a narrow opaque
+bearer capability, provider, region, expiry and fencing generation. A provider leaf resolves that
+reference internally. Renewal rotates the capability and advances the generation; an old
+generation cannot resolve, renew or release the replacement lease. The absolute term remains
+capped at 24 hours from acquisition.
+
+`withLease` binds success, failure, deadline and local cancellation to distinct cleanup reasons.
+Cancellation cleanup is subscribed as asynchronous resource cleanup and continues after the
+caller stops waiting; it does not claim that unrelated remote provider work was terminated.
+Cleanup failure never masks the original provider-operation error; after a successful provider
+operation, inability to prove cleanup remains subscriber-visible. `MaterializationLeaseException`
+provides stable conflict, authorization, stale/expired, cleanup-pending and outcome-unknown
+classifications without copying sensitive coordinates into its message.
+Implementations additionally schedule TTL cleanup, make release idempotent, and delete both the
+staged content and opaque-reference mapping. Lease and request diagnostics redact object,
+consent, and opaque-reference values.
+
+Before acquisition, `MaterializationAdmission` selects an exact tenant configuration through the
+provider-neutral `MaterializationPolicy` port and requires durable acceptance by a
+`MaterializationAuditSink`. Missing tenant configuration fails closed. Provider, region, purpose,
+requested term, and cross-region permission are deployment configuration rather than hardcoded
+choices; cross-region work requires approval in both the request and the selected policy. Audit
+events retain only stable outcomes and a one-way fingerprint over tenant, source identity/version,
+provider/region, and purpose. They never retain raw tenant/source values or policy configuration,
+provider URIs, credentials, consent references, or provider failure payloads.
+
+`ObjectStoreClientFactory` is the single acquisition seam used by callers. It requires one leaf
+factory for each closed `CloudProvider`, dispatches the exact tenant-scoped credential reference,
+and never caches or exposes provider SDK clients. Missing leaves and null-returning leaves fail
+closed, while each provider factory remains responsible for resolving its own credential material.
 
 ```java
 ObjectStoreAccessor accessor = objectStoreClientFactory.createClient(credentialReference);
@@ -77,23 +135,33 @@ provider emulator (e.g. S3-compatible `MinIO`/LocalStack for the AWS leaf).
 
 ## Configuration
 
-None. This module has no Spring configuration of its own -- a leaf module wires its own accessor
-bean using this module's types plus `appbase-client-cloud-core`'s `CloudClientFactory`/
-`CloudCredentialReference`.
+This module has no Spring configuration of its own. A deployment supplies an immutable exact
+tenant-to-`MaterializationPolicyConfiguration` map to `ConfiguredMaterializationPolicy` and wires
+its durable `MaterializationAuditSink`; missing tenant entries and empty allowlists deny by default.
+A leaf module separately wires its accessor bean using this module's types plus
+`appbase-client-cloud-core`'s `CloudClientFactory`/`CloudCredentialReference`.
 
 ## Tests
 
 - `BlobTest`, `ByteRangeTest` -- model-type validation and equality.
-- `PutConditionTest`, `ListCursorTest`, `ListPageTest` -- conditional and pagination value
-  contracts.
+- `PutConditionTest`, `ListCursorTest`, `ListPageTest`, `MultipartUploadTest`,
+  `MultipartPartTest` -- conditional, pagination, and multipart value contracts.
+- `MaterializationRequestTest`, `MaterializationAdmissionTest`, `MaterializationLeaseTest`,
+  `MaterializationLeaseManagerTest`, `MaterializationLeaseExceptionTest` -- region/TTL policy,
+  capability rotation/generation fencing, opaque-reference boundary, redaction, sanitized failure
+  classes, and cleanup on success/failure/deadline/cancellation without masking the original error.
+- `ObjectStoreClientFactoryTest` -- exact provider dispatch, tenant/reference propagation,
+  independent acquisition, and fail-closed incomplete/null leaf registration.
 - `ObjectStoreExceptionTest` -- hierarchy and message-content checks.
 - `ObjectStoreAccessorContractTest` -- the shared behavioral suite (round-trip, ranged read,
-  conditional write, paginated list, concurrent conditional-write races, idempotent delete,
-  missing-key failure, and overwrite).
+  conditional write, paginated list, multipart completion/abort/cancellation/backpressure,
+  provider-failure cleanup, abort drain, late-success and completion races, part bounds,
+  concurrent conditional-write races, idempotent delete, missing-key failure, and overwrite).
 - `ObjectStoreAccessorCompatibilityTest` -- compile-time control proving a legacy implementor
-  remains source-compatible, plus the conditional-put and pagination compatibility adapters.
-- `InMemoryObjectStoreAccessorTest` -- extends the contract suite, plus state-isolation and
-  out-of-range checks specific to the fake.
+  remains source-compatible, plus the conditional-put, pagination, and multipart compatibility
+  adapters.
+- `InMemoryObjectStoreAccessorTest` -- extends the contract suite, plus state-isolation,
+  out-of-range, active-session/expiry, part-byte, and session-byte bounds specific to the fake.
 
 ## See also
 
