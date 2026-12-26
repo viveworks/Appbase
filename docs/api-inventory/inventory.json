@@ -5,14 +5,14 @@
   "package_classification": {
     "explicit": 14,
     "package_rule": "owner-approved rule-based default recorded on 2026-09-27",
-    "rule": 284
+    "rule": 285
   },
   "schema": 1,
   "summary": {
     "deferred-unsupported": 5,
     "generated-only": 1,
-    "internal-implementation": 9,
-    "supported-public": 49
+    "internal-implementation": 10,
+    "supported-public": 50
   },
   "artifacts": [
    {
@@ -617,6 +617,50 @@
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.core.identity", "public_members": 3, "public_type_count": 3, "public_types": ["CloudCredentialReferenceResolver", "CloudIdentityPrecedence", "CloudIdentityResolutionException"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.core.naming", "public_members": 1, "public_type_count": 1, "public_types": ["CloudClientNames"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.core.retry", "public_members": 3, "public_type_count": 4, "public_types": ["CloudRetryClassification", "CloudRetryClassifier", "CloudRetrySpecs", "DefaultCloudRetryClassifier"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 1, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "supported-public",
+    "type": "maven-jar",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-client-cloud-gcp",
+    "backend": null,
+    "doc_issue": 1404,
+    "docs_destination": null,
+    "entry_points": null,
+    "evidence": "aggregator (packaging=pom); it groups GCP provider leaves and exposes no callable API of its own.",
+    "exported_by_bom": false,
+    "family": "build",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-client-cloud-gcp",
+    "limitations": null,
+    "module_group": "cloud",
+    "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-gcp",
+    "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-gcp",
+    "packages": [],
+    "reactor_profile": null,
+    "support": "internal-implementation",
+    "type": "maven-pom",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-client-cloud-gcp-storage",
+    "backend": "Google Cloud Storage Java SDK using an injected Storage client or Google Application Default Credentials; project and bucket are non-secret configuration.",
+    "doc_issue": 1404,
+    "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+    "entry_points": ["`GcsObjectStoreAccessor`", "`GcsObjectStoreConfiguration`"],
+    "evidence": "navaneeth-mysore/Appbase#3361 and #4085 (Object-store SPI and S3, GCS, and Blob Leaves) -- RA-approved Spec+Plan #3082, architecture doc docs/planning/2.0.0/architecture/02-cloud.md §2.1",
+    "exported_by_bom": true,
+    "family": "client",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-client-cloud-gcp-storage",
+    "limitations": "Focused SDK-boundary tests are hosted-CI evidence. The identical shared live-provider contract is gated on integration/staging credentials and an existing test bucket; no managed credentials are available in ordinary CI. Release coordinate: `2.0.0`.",
+    "module_group": "cloud",
+    "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-gcp/appbase-client-cloud-gcp-storage",
+    "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-gcp/appbase-client-cloud-gcp-storage",
+    "packages": [
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.gcp.storage.objectstore", "public_members": 16, "public_type_count": 2, "public_types": ["GcsObjectStoreAccessor", "GcsObjectStoreConfiguration"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "supported-public",
