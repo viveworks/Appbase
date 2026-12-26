@@ -246,6 +246,8 @@
         <aerospike-client.version>8.1.5</aerospike-client.version>
         <aerospike-reactor-client.version>8.1.2</aerospike-reactor-client.version>
         <aws-java-sdk.version>2.17.290</aws-java-sdk.version>
+        <azure-identity.version>1.19.0</azure-identity.version>
+        <azure-storage-blob.version>12.37.3</azure-storage-blob.version>
         <calcite-avatica.version>1.25.0</calcite-avatica.version>
         <cassandra-client.version>4.17.0</cassandra-client.version>
         <curation.version>5.1.0</curation.version>
@@ -1094,6 +1096,16 @@
                 <groupId>com.google.firebase</groupId>
                 <artifactId>firebase-admin</artifactId>
                 <version>${firebase-admin.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.azure</groupId>
+                <artifactId>azure-identity</artifactId>
+                <version>${azure-identity.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.azure</groupId>
+                <artifactId>azure-storage-blob</artifactId>
+                <version>${azure-storage-blob.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.google.cloud</groupId>

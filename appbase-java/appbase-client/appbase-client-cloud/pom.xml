@@ -39,6 +39,7 @@
         <module>appbase-client-cloud-core</module>
         <module>appbase-client-cloud-storage-objectstore</module>
         <module>appbase-client-cloud-aws</module>
+        <module>appbase-client-cloud-azure</module>
         <module>appbase-client-cloud-gcp</module>
     </modules>
 </project>

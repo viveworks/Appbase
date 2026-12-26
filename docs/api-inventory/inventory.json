@@ -5,14 +5,14 @@
   "package_classification": {
     "explicit": 14,
     "package_rule": "owner-approved rule-based default recorded on 2026-09-27",
-    "rule": 285
+    "rule": 286
   },
   "schema": 1,
   "summary": {
     "deferred-unsupported": 5,
     "generated-only": 1,
-    "internal-implementation": 10,
-    "supported-public": 50
+    "internal-implementation": 11,
+    "supported-public": 51
   },
   "artifacts": [
    {
@@ -588,6 +588,50 @@
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.aws.s3.accessor.reactive", "public_members": 20, "public_type_count": 1, "public_types": ["ReactiveS3Accessor"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.aws.s3.configuration", "public_members": 35, "public_type_count": 5, "public_types": ["AwsSdkS3Configuration", "DefaultS3ClientsIntegrationServiceConfiguration", "DefaultS3ClientsServiceConfiguration", "S3ClientsIntegrationServiceConfiguration", "S3ClientsServiceConfiguration"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.aws.s3.objectstore", "public_members": 33, "public_type_count": 4, "public_types": ["S3MaterializationConfiguration", "S3MaterializationLeaseManager", "S3MultipartConfiguration", "S3ObjectStoreAccessor"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "supported-public",
+    "type": "maven-jar",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-client-cloud-azure",
+    "backend": null,
+    "doc_issue": 1404,
+    "docs_destination": null,
+    "entry_points": null,
+    "evidence": "aggregator (packaging=pom); it groups Azure provider leaves and exposes no callable API of its own.",
+    "exported_by_bom": false,
+    "family": "build",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-client-cloud-azure",
+    "limitations": null,
+    "module_group": "cloud",
+    "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-azure",
+    "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-azure",
+    "packages": [],
+    "reactor_profile": null,
+    "support": "internal-implementation",
+    "type": "maven-pom",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-client-cloud-azure-blob",
+    "backend": "Azure Blob Storage Java SDK using an injected BlobContainerAsyncClient; endpoint, account, and container are non-secret configuration.",
+    "doc_issue": 1404,
+    "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+    "entry_points": ["`AzureBlobObjectStoreAccessor`", "`AzureBlobObjectStoreConfiguration`"],
+    "evidence": "navaneeth-mysore/Appbase#3361 and #4085 (Object-store SPI and S3, GCS, and Blob Leaves) -- RA-approved Spec+Plan #3082, architecture doc docs/planning/2.0.0/architecture/02-cloud.md §2.1",
+    "exported_by_bom": true,
+    "family": "client",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-client-cloud-azure-blob",
+    "limitations": "Focused SDK-boundary tests are hosted-CI evidence. The identical shared live-provider contract is gated on integration/staging workload identity and an existing test container; no managed credentials are available in ordinary CI. Multipart parts are bounded process-local buffers followed by one conditional atomic Blob upload, not native staged blocks. Release coordinate: `2.0.0`.",
+    "module_group": "cloud",
+    "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-azure/appbase-client-cloud-azure-blob",
+    "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-azure/appbase-client-cloud-azure-blob",
+    "packages": [
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.azure.storage.objectstore", "public_members": 18, "public_type_count": 2, "public_types": ["AzureBlobObjectStoreAccessor", "AzureBlobObjectStoreConfiguration"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "supported-public",

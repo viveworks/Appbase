@@ -601,6 +601,23 @@
       "docs_destination": "dartdoc (internal work item 1406)",
       "evidence": "publish_to: none (appbase-config-wizard/frontend/pubspec.yaml); built into and shipped only inside the appbase-config-wizard jar."
     },
+    "com.viveworks.appbase:appbase-client-cloud-azure": {
+      "family": "build",
+      "support": "internal-implementation",
+      "evidence": "aggregator (packaging=pom); it groups Azure provider leaves and exposes no callable API of its own."
+    },
+    "com.viveworks.appbase:appbase-client-cloud-azure-blob": {
+      "family": "client",
+      "support": "supported-public",
+      "evidence": "navaneeth-mysore/Appbase#3361 and #4085 (Object-store SPI and S3, GCS, and Blob Leaves) -- RA-approved Spec+Plan #3082, architecture doc docs/planning/2.0.0/architecture/02-cloud.md §2.1",
+      "entry_points": [
+        "`AzureBlobObjectStoreAccessor`",
+        "`AzureBlobObjectStoreConfiguration`"
+      ],
+      "backend": "Azure Blob Storage Java SDK using an injected BlobContainerAsyncClient; endpoint, account, and container are non-secret configuration.",
+      "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+      "limitations": "Focused SDK-boundary tests are hosted-CI evidence. The identical shared live-provider contract is gated on integration/staging workload identity and an existing test container; no managed credentials are available in ordinary CI. Multipart parts are bounded process-local buffers followed by one conditional atomic Blob upload, not native staged blocks. Release coordinate: `2.0.0`."
+    },
     "com.viveworks.appbase:appbase-client-cloud-core": {
       "family": "client",
       "support": "supported-public",
