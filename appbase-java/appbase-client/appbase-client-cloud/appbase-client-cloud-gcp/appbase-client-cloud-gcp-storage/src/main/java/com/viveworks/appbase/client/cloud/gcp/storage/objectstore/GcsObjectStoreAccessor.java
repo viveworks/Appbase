@@ -535,7 +535,7 @@ public final class GcsObjectStoreAccessor implements ObjectStoreAccessor {
         }
     }
 
-    private static class ChannelInputStream extends InputStream {
+    private static final class ChannelInputStream extends InputStream {
 
         private final ReadChannel channel;
 
