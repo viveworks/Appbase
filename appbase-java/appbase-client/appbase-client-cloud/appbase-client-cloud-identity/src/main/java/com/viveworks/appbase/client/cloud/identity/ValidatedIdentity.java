@@ -26,7 +26,11 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
-/** Immutable subject plus the normalized claim projection explicitly allowed by policy. */
+/**
+ * Immutable subject plus the normalized claim projection explicitly allowed by policy.
+ *
+ * @author Navaneeth Mysore G
+ */
 public final class ValidatedIdentity {
 
     /** Maximum normalized claim value length retained by the neutral model. */

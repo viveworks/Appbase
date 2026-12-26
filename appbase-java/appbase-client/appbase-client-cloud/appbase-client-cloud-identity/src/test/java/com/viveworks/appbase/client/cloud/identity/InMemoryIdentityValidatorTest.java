@@ -74,6 +74,21 @@ class InMemoryIdentityValidatorTest extends IdentityValidatorContractTest {
         return policy;
     }
 
+    private static IdentityPolicy policy(
+            final String tenantId,
+            final String connectionId,
+            final String issuer,
+            final String audience,
+            final Set<String> algorithms,
+            final String tokenType,
+            final Set<String> claims)
+    {
+        return new IdentityPolicy(
+                tenantId, connectionId, issuer, audience, algorithms,
+                URI.create("https://identity.example/jwks"), Duration.ofMinutes(5), Duration.ofMinutes(5),
+                tokenType, Duration.ofSeconds(30), Duration.ofHours(1), claims);
+    }
+
     @Override
     protected IdentityToken successfulToken() {
         return success;
@@ -195,21 +210,6 @@ class InMemoryIdentityValidatorTest extends IdentityValidatorContractTest {
 
     private static IdentityToken token(final String name) {
         return new IdentityToken("test-bearer-" + name);
-    }
-
-    private static IdentityPolicy policy(
-            final String tenantId,
-            final String connectionId,
-            final String issuer,
-            final String audience,
-            final Set<String> algorithms,
-            final String tokenType,
-            final Set<String> claims)
-    {
-        return new IdentityPolicy(
-                tenantId, connectionId, issuer, audience, algorithms,
-                URI.create("https://identity.example/jwks"), Duration.ofMinutes(5), Duration.ofMinutes(5),
-                tokenType, Duration.ofSeconds(30), Duration.ofHours(1), claims);
     }
 
     private static IdentityValidationFailureReason reason(final Throwable failure) {

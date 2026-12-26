@@ -41,6 +41,9 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class InMemoryIdentityValidator implements IdentityValidator {
 
+    private static final int BYTE_MASK = 0xff;
+    private static final int MAX_TEXT_LENGTH = 2048;
+
     private final Clock clock;
     private final ConcurrentMap<String, Entry> entries = new ConcurrentHashMap<>();
     private final ConcurrentMap<String, Set<String>> activeKeys = new ConcurrentHashMap<>();
@@ -220,7 +223,7 @@ public final class InMemoryIdentityValidator implements IdentityValidator {
     private static String fingerprintKey(final IdentityToken token) {
         final StringBuilder result = new StringBuilder();
         for (byte value : token.fingerprint()) {
-            result.append(String.format("%02x", value & 0xff));
+            result.append(String.format("%02x", value & BYTE_MASK));
         }
         return result.toString();
     }
@@ -231,7 +234,7 @@ public final class InMemoryIdentityValidator implements IdentityValidator {
     }
 
     private static String requireText(final String value, final String argumentName) {
-        if (value == null || value.isBlank() || value.length() > 2048 ||
+        if (value == null || value.isBlank() || value.length() > MAX_TEXT_LENGTH ||
                 value.codePoints().anyMatch(Character::isISOControl))
         {
             throw new IllegalArgumentException(argumentName + " must be non-blank, bounded, and safe");

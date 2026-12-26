@@ -29,7 +29,11 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import reactor.test.StepVerifier;
 
-/** Shared behavioral suite every neutral/provider identity validator must extend unchanged. */
+/**
+ * Shared behavioral suite every neutral/provider identity validator must extend unchanged.
+ *
+ * @author Navaneeth Mysore G
+ */
 public abstract class IdentityValidatorContractTest {
 
     protected abstract IdentityValidator validator();
