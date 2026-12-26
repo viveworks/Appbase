@@ -111,6 +111,24 @@ class FirebaseIdentityValidatorTest extends IdentityValidatorContractTest {
         return policy;
     }
 
+    private static IdentityPolicy policy(
+            final String tenantId, final String connectionId, final Set<String> allowedClaims)
+    {
+        return new IdentityPolicy(
+                tenantId,
+                connectionId,
+                ISSUER,
+                AUDIENCE,
+                Set.of("RS256"),
+                FIREBASE_JWKS,
+                Duration.ofHours(1),
+                Duration.ofMinutes(5),
+                "JWT",
+                Duration.ofSeconds(30),
+                Duration.ofHours(1),
+                allowedClaims);
+    }
+
     @Override
     protected IdentityToken successfulToken() {
         return success;
@@ -204,21 +222,4 @@ class FirebaseIdentityValidatorTest extends IdentityValidatorContractTest {
         return token;
     }
 
-    private static IdentityPolicy policy(
-            final String tenantId, final String connectionId, final Set<String> allowedClaims)
-    {
-        return new IdentityPolicy(
-                tenantId,
-                connectionId,
-                ISSUER,
-                AUDIENCE,
-                Set.of("RS256"),
-                FIREBASE_JWKS,
-                Duration.ofHours(1),
-                Duration.ofMinutes(5),
-                "JWT",
-                Duration.ofSeconds(30),
-                Duration.ofHours(1),
-                allowedClaims);
-    }
 }

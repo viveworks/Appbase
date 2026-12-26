@@ -35,12 +35,15 @@ import com.viveworks.appbase.client.cloud.identity.IdentityValidator;
 import com.viveworks.appbase.client.cloud.identity.ValidatedIdentity;
 import com.viveworks.appbase.client.service.firebase.auth.FirebaseAuthClientIntegrationService;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.MonoSink;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Adapts the existing Firebase Admin SDK verifier to the provider-neutral identity contract.
@@ -96,12 +99,50 @@ public final class FirebaseIdentityValidator implements IdentityValidator {
         if (token == null || policy == null) {
             return Mono.error(failure(IdentityValidationFailureReason.POLICY_MISMATCH));
         }
-        return Mono.fromSupplier(() -> beginVerification(token, policy))
-                .flatMap(FirebaseIdentityValidator::fromFuture)
+        return verifyOnDemand(token, policy)
                 .map(decoded -> validateDecoded(decoded, policy))
                 .onErrorMap(
                         error -> !(error instanceof IdentityValidationException),
                         FirebaseIdentityValidator::mapFailure);
+    }
+
+    private Mono<FirebaseToken> verifyOnDemand(
+            final IdentityToken token, final IdentityPolicy policy)
+    {
+        return Mono.create(sink -> {
+            final AtomicBoolean started = new AtomicBoolean();
+            final AtomicBoolean cancelled = new AtomicBoolean();
+            final AtomicReference<ApiFuture<FirebaseToken>> activeFuture = new AtomicReference<>();
+            sink.onCancel(() -> {
+                cancelled.set(true);
+                final ApiFuture<FirebaseToken> future = activeFuture.get();
+                if (future != null) {
+                    future.cancel(false);
+                }
+            });
+            sink.onRequest(ignored -> {
+                if (!started.compareAndSet(false, true) || cancelled.get()) {
+                    return;
+                }
+                final ApiFuture<FirebaseToken> future;
+                try {
+                    future = beginVerification(token, policy);
+                } catch (RuntimeException error) {
+                    sink.error(error);
+                    return;
+                }
+                if (future == null) {
+                    sink.error(failure(IdentityValidationFailureReason.KEY_UNAVAILABLE));
+                    return;
+                }
+                activeFuture.set(future);
+                if (cancelled.get()) {
+                    future.cancel(false);
+                    return;
+                }
+                attachFuture(future, sink);
+            });
+        });
     }
 
     private ApiFuture<FirebaseToken> beginVerification(
@@ -193,28 +234,24 @@ public final class FirebaseIdentityValidator implements IdentityValidator {
         return Instant.ofEpochSecond(((Number) value).longValue());
     }
 
-    private static Mono<FirebaseToken> fromFuture(final ApiFuture<FirebaseToken> future) {
-        if (future == null) {
-            return Mono.error(failure(IdentityValidationFailureReason.KEY_UNAVAILABLE));
-        }
-        return Mono.create(sink -> {
-            ApiFutures.addCallback(future, new ApiFutureCallback<FirebaseToken>() {
-                @Override
-                public void onSuccess(final FirebaseToken value) {
-                    if (value == null) {
-                        sink.error(failure(IdentityValidationFailureReason.UNKNOWN_TOKEN));
-                    } else {
-                        sink.success(value);
-                    }
+    private static void attachFuture(
+            final ApiFuture<FirebaseToken> future, final MonoSink<FirebaseToken> sink)
+    {
+        ApiFutures.addCallback(future, new ApiFutureCallback<FirebaseToken>() {
+            @Override
+            public void onSuccess(final FirebaseToken value) {
+                if (value == null) {
+                    sink.error(failure(IdentityValidationFailureReason.UNKNOWN_TOKEN));
+                } else {
+                    sink.success(value);
                 }
+            }
 
-                @Override
-                public void onFailure(final Throwable error) {
-                    sink.error(error);
-                }
-            }, MoreExecutors.directExecutor());
-            sink.onCancel(() -> future.cancel(false));
-        });
+            @Override
+            public void onFailure(final Throwable error) {
+                sink.error(error);
+            }
+        }, MoreExecutors.directExecutor());
     }
 
     private static Throwable mapFailure(final Throwable error) {
