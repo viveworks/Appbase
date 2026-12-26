@@ -61,7 +61,21 @@ public final class InMemoryIdentityValidator implements IdentityValidator {
      * Registers one deterministic token fixture. Bearer material is reduced to a fingerprint
      * before retention; every other field is finite and sanitized by its public model boundary.
      *
+     * @param token opaque bearer fixture
+     * @param tenantId tenant scope
+     * @param connectionId connection scope
+     * @param issuer exact token issuer
+     * @param audience exact token audience
+     * @param algorithm signing algorithm
+     * @param keyId verification-key identifier
+     * @param tokenType exact token type
+     * @param issuedAt token issue time
+     * @param notBefore earliest valid time
+     * @param expiresAt token expiry time
+     * @param signatureValid whether deterministic signature verification succeeds
+     * @param identity sanitized identity returned after validation
      * @return this validator
+     * @throws IllegalArgumentException if required values are absent, unsafe, or temporally unordered
      */
     public InMemoryIdentityValidator register(
             final IdentityToken token,
@@ -101,7 +115,14 @@ public final class InMemoryIdentityValidator implements IdentityValidator {
         return this;
     }
 
-    /** Adds one active verification key within a tenant/connection scope. */
+    /**
+     * Adds one active verification key within a tenant/connection scope.
+     *
+     * @param tenantId tenant scope
+     * @param connectionId connection scope
+     * @param keyId verification-key identifier
+     * @return this validator
+     */
     public InMemoryIdentityValidator activateKey(
             final String tenantId, final String connectionId, final String keyId)
     {
@@ -115,7 +136,14 @@ public final class InMemoryIdentityValidator implements IdentityValidator {
         return this;
     }
 
-    /** Atomically replaces the active key set, simulating rotation/cache invalidation. */
+    /**
+     * Atomically replaces the active key set, simulating rotation/cache invalidation.
+     *
+     * @param tenantId tenant scope
+     * @param connectionId connection scope
+     * @param keyId sole active verification-key identifier
+     * @return this validator
+     */
     public InMemoryIdentityValidator replaceActiveKey(
             final String tenantId, final String connectionId, final String keyId)
     {

@@ -19,7 +19,12 @@
 
 package com.viveworks.appbase.client.cloud.identity;
 
-/** Stable, provider-neutral reasons for fail-closed identity validation. */
+/**
+ * Stable, provider-neutral reasons for fail-closed identity validation.
+ *
+ * @author Navaneeth Mysore G
+ * @since 2.0.0
+ */
 public enum IdentityValidationFailureReason {
     /** The bearer is unknown to the selected validator. */
     UNKNOWN_TOKEN,
