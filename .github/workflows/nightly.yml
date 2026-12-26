@@ -16,6 +16,13 @@ on:
         required: false
         type: boolean
         default: false
+      notice_capture_sha:
+        description: >-
+          Diagnostic-only: check out this exact 40-hex product SHA, regenerate root NOTICE, and
+          upload the byte-exact post-image while all ordinary nightly product jobs stay skipped.
+        required: false
+        type: string
+        default: ''
   schedule:
     - cron: '0 7 * * *'
 
@@ -26,7 +33,7 @@ env:
   VERIFY_REF: ${{ github.sha }}
 
 concurrency:
-  group: public-nightly-develop
+  group: public-nightly-${{ github.event.inputs.notice_capture_sha || 'develop' }}
   cancel-in-progress: true
 
 jobs:
@@ -52,6 +59,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Require the develop ref
+        if: github.event.inputs.notice_capture_sha == ''
         run: test "$GITHUB_REF" = refs/heads/develop
       - name: Select commits and relevant product jobs from the last 24 hours
         id: compute
@@ -59,10 +67,82 @@ jobs:
           # workflow_dispatch's own input when present; a schedule-triggered run has no `inputs` at
           # all, so this defaults to 'false' rather than erroring on the missing context value.
           FORCE_FULL: ${{ github.event.inputs.force_full || 'false' }}
+          NOTICE_CAPTURE_SHA: ${{ github.event.inputs.notice_capture_sha || '' }}
         run: |
           set -euo pipefail
+          if [[ -n "$NOTICE_CAPTURE_SHA" ]]; then
+            [[ "$NOTICE_CAPTURE_SHA" =~ ^[0-9a-f]{40}$ ]] || {
+              echo 'notice_capture_sha must be exactly 40 lowercase hexadecimal characters' >&2
+              exit 2
+            }
+            printf '%s\n' \
+              has_changes=false \
+              modules=NONE \
+              "head_sha=$NOTICE_CAPTURE_SHA" \
+              run_shell_suites=false \
+              run_console_suite=false \
+              run_emulator=false \
+              run_stacktest=false \
+              run_hosted_tiers=false \
+              run_unit_tests=false >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           cutoff="$(date -u -d '24 hours ago' +%s)"
           .github/scripts/nightly-scope.sh "$GITHUB_OUTPUT" HEAD "$cutoff" "$FORCE_FULL"
+
+  notice-capture:
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.notice_capture_sha != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out the exact product head
+        uses: actions/checkout@3d3c42e5aac5ba805825a76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.inputs.notice_capture_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact product head
+        env:
+          EXPECTED_SHA: ${{ github.event.inputs.notice_capture_sha }}
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          test "$actual" = "$EXPECTED_SHA" || {
+            echo "NOTICE capture checked out $actual, expected $EXPECTED_SHA" >&2
+            exit 2
+          }
+      - name: Set up Temurin JDK 25
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Restore the Maven repository cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /home/runner/.m2/repository
+          key: setup-java-${{ runner.os }}-x64-maven-${{ hashFiles('**/pom.xml', '**/.mvn/wrapper/maven-wrapper.properties', '**/.mvn/extensions.xml') }}
+      - name: Capture the byte-exact generated NOTICE post-image
+        run: |
+          set -euo pipefail
+          bash scripts/license/notice-check.sh --update --committed NOTICE
+          test "$(git diff --name-only)" = NOTICE || {
+            echo 'NOTICE capture changed a path other than root NOTICE' >&2
+            git status --short >&2
+            exit 3
+          }
+          entries="$(grep -c '^Name: ' NOTICE)"
+          test "$entries" -gt 0 || {
+            echo 'generated NOTICE has no dependency entries' >&2
+            exit 4
+          }
+          echo "Captured root NOTICE with $entries dependency entries"
+      - name: Upload only the generated NOTICE
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notice-post-image-${{ github.event.inputs.notice_capture_sha }}
+          path: NOTICE
+          if-no-files-found: error
+          retention-days: 1
   maven-compile:
     needs: changed-modules
     if: >-
