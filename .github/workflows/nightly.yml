@@ -115,13 +115,14 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/api-inventory.py generate
-          expected=$'docs/api-inventory/inventory.json\ndocs/spec/1.0.0/P06/decisions/E01-published-api-gap-list.md'
+          inventory='docs/api-inventory/inventory.json'
+          inventory_and_gap=$'docs/api-inventory/inventory.json\ndocs/spec/1.0.0/P06/decisions/E01-published-api-gap-list.md'
           actual="$(git diff --name-only)"
-          test "$actual" = "$expected" || {
+          if [[ "$actual" != "$inventory" && "$actual" != "$inventory_and_gap" ]]; then
             echo 'API inventory capture changed an unexpected path' >&2
             git status --short >&2
             exit 3
-          }
+          fi
           python3 -m json.tool docs/api-inventory/inventory.json >/dev/null
       - name: Upload only the canonical generated API evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
