@@ -116,7 +116,8 @@ class ReactiveNeutralIdentityOAuthFilterTest {
                 .thenReturn(Mono.just(new ValidatedIdentity("subject", Map.of())));
         when(chain.filter(exchange)).thenReturn(Mono.error(downstream));
 
-        StepVerifier.create(filter().filter(exchange, chain)).expectErrorSame(downstream).verify();
+        StepVerifier.create(filter().filter(exchange, chain))
+                .verifyErrorMatches(error -> error == downstream);
     }
 
     private ReactiveNeutralIdentityOAuthFilter filter() {
