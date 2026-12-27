@@ -37,7 +37,9 @@ import com.viveworks.appbase.client.service.firebase.auth.FirebaseAuthClientInte
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.MonoSink;
 
+import java.net.URI;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -47,6 +49,9 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Adapts the existing Firebase Admin SDK verifier to the provider-neutral identity contract.
+ * Policies must select Firebase's canonical Secure Token public-key endpoint and this adapter's
+ * fixed one-hour cache and five-minute rotation compatibility bounds. Firebase Admin remains the
+ * sole verifier and governs actual key refresh from the endpoint's cache-control response.
  *
  * @author Navaneeth Mysore G
  * @since 2.0.0
@@ -56,11 +61,14 @@ public final class FirebaseIdentityValidator implements IdentityValidator {
     private static final int MAX_SCOPE_LENGTH = 2048;
     private static final String FIREBASE_ALGORITHM = "RS256";
     private static final String FIREBASE_TOKEN_TYPE = "JWT";
+    private static final URI FIREBASE_PUBLIC_KEYS_URI = URI.create(
+            "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com");
+    private static final Duration FIREBASE_CACHE_COMPATIBILITY_BOUND = Duration.ofHours(1);
+    private static final Duration FIREBASE_ROTATION_COMPATIBILITY_GRACE = Duration.ofMinutes(5);
 
     private final String tenantId;
     private final String connectionId;
     private final FirebaseAuthClientIntegrationService integrationService;
-    private final boolean checkRevoked;
     private final Clock clock;
 
     /**
@@ -69,28 +77,24 @@ public final class FirebaseIdentityValidator implements IdentityValidator {
      * @param tenantId exact Appbase tenant scope
      * @param connectionId exact Appbase connection scope
      * @param integrationService existing Firebase Auth client integration
-     * @param checkRevoked whether Firebase should reject revoked ID tokens
      */
     public FirebaseIdentityValidator(
             final String tenantId,
             final String connectionId,
-            final FirebaseAuthClientIntegrationService integrationService,
-            final boolean checkRevoked)
+            final FirebaseAuthClientIntegrationService integrationService)
     {
-        this(tenantId, connectionId, integrationService, checkRevoked, Clock.systemUTC());
+        this(tenantId, connectionId, integrationService, Clock.systemUTC());
     }
 
     FirebaseIdentityValidator(
             final String tenantId,
             final String connectionId,
             final FirebaseAuthClientIntegrationService integrationService,
-            final boolean checkRevoked,
             final Clock clock)
     {
         this.tenantId = requireScope(tenantId, "tenantId");
         this.connectionId = requireScope(connectionId, "connectionId");
         this.integrationService = Objects.requireNonNull(integrationService, "integrationService");
-        this.checkRevoked = checkRevoked;
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -153,7 +157,7 @@ public final class FirebaseIdentityValidator implements IdentityValidator {
         if (firebaseAuth == null) {
             throw failure(IdentityValidationFailureReason.KEY_UNAVAILABLE);
         }
-        return token.useBearer(bearer -> firebaseAuth.verifyIdTokenAsync(bearer, checkRevoked));
+        return token.useBearer(bearer -> firebaseAuth.verifyIdTokenAsync(bearer, true));
     }
 
     private void requirePolicy(final IdentityPolicy policy) {
@@ -166,6 +170,12 @@ public final class FirebaseIdentityValidator implements IdentityValidator {
         if (!FIREBASE_TOKEN_TYPE.equals(policy.getTokenType())) {
             throw failure(IdentityValidationFailureReason.INVALID_TOKEN_TYPE);
         }
+        if (!FIREBASE_PUBLIC_KEYS_URI.equals(policy.getJwksUri()) ||
+                !FIREBASE_CACHE_COMPATIBILITY_BOUND.equals(policy.getJwksCacheTtl()) ||
+                !FIREBASE_ROTATION_COMPATIBILITY_GRACE.equals(policy.getKeyRotationGrace()))
+        {
+            throw failure(IdentityValidationFailureReason.POLICY_MISMATCH);
+        }
     }
 
     private ValidatedIdentity validateDecoded(
@@ -174,7 +184,7 @@ public final class FirebaseIdentityValidator implements IdentityValidator {
         if (!policy.getIssuer().equals(decoded.getIssuer())) {
             throw failure(IdentityValidationFailureReason.INVALID_ISSUER);
         }
-        if (decoded.getTenantId() != null && !tenantId.equals(decoded.getTenantId())) {
+        if (!tenantId.equals(decoded.getTenantId())) {
             throw failure(IdentityValidationFailureReason.POLICY_MISMATCH);
         }
 

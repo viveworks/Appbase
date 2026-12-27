@@ -40,6 +40,10 @@ public abstract class IdentityValidatorContractTest {
 
     protected abstract IdentityPolicy policy();
 
+    protected IdentityPolicy policyForFailure(final IdentityValidationFailureReason reason) {
+        return policy();
+    }
+
     protected abstract IdentityToken successfulToken();
 
     protected abstract ValidatedIdentity expectedIdentity();
@@ -58,7 +62,7 @@ public abstract class IdentityValidatorContractTest {
     @Test
     void returnsStableSanitizedFailuresForEveryContractReason() {
         for (IdentityValidationFailureReason reason : IdentityValidationFailureReason.values()) {
-            StepVerifier.create(validator().validate(tokenFailingWith(reason), policy()))
+            StepVerifier.create(validator().validate(tokenFailingWith(reason), policyForFailure(reason)))
                     .expectErrorMatches(failure -> failure instanceof IdentityValidationException &&
                             ((IdentityValidationException) failure).getReason() == reason)
                     .verify();

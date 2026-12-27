@@ -59,13 +59,16 @@ class FirebaseIdentityValidatorTest extends IdentityValidatorContractTest {
     private static final String AUDIENCE = "project";
     private static final String SUCCESS_BEARER = "firebase-success-bearer";
     private static final URI FIREBASE_JWKS = URI.create(
-            "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com");
+            "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com");
+    private static final Duration FIREBASE_CACHE_BOUND = Duration.ofHours(1);
+    private static final Duration FIREBASE_ROTATION_GRACE = Duration.ofMinutes(5);
 
     private final AtomicLong workStarts = new AtomicLong();
     private final Map<String, ApiFuture<FirebaseToken>> futures = new LinkedHashMap<>();
     private final Map<IdentityValidationFailureReason, IdentityToken> failures =
             new EnumMap<>(IdentityValidationFailureReason.class);
 
+    private FirebaseAuth firebaseAuth;
     private FirebaseIdentityValidator validator;
     private IdentityPolicy policy;
     private IdentityToken success;
@@ -77,7 +80,7 @@ class FirebaseIdentityValidatorTest extends IdentityValidatorContractTest {
         futures.clear();
         failures.clear();
 
-        final FirebaseAuth firebaseAuth = Mockito.mock(FirebaseAuth.class);
+        firebaseAuth = Mockito.mock(FirebaseAuth.class);
         Mockito.when(firebaseAuth.verifyIdTokenAsync(Mockito.anyString(), Mockito.eq(true)))
                 .thenAnswer(invocation -> {
                     workStarts.incrementAndGet();
@@ -88,17 +91,12 @@ class FirebaseIdentityValidatorTest extends IdentityValidatorContractTest {
         Mockito.when(integrationService.getClient()).thenReturn(firebaseAuth);
 
         validator = new FirebaseIdentityValidator(
-                TENANT, CONNECTION, integrationService, true, Clock.fixed(NOW, ZoneOffset.UTC));
+                TENANT, CONNECTION, integrationService, Clock.fixed(NOW, ZoneOffset.UTC));
         policy = policy(TENANT, CONNECTION, Set.of("role"));
         success = new IdentityToken(SUCCESS_BEARER);
         expected = new ValidatedIdentity("subject", Map.of("role", "reader"));
-        futures.put(SUCCESS_BEARER, ApiFutures.immediateFuture(firebaseToken(Map.of("role", "reader"))));
-
-        for (IdentityValidationFailureReason reason : IdentityValidationFailureReason.values()) {
-            final String bearer = "firebase-failure-" + reason.name();
-            failures.put(reason, new IdentityToken(bearer));
-            futures.put(bearer, ApiFutures.immediateFailedFuture(IdentityValidationException.forReason(reason)));
-        }
+        futures.put(SUCCESS_BEARER, immediateToken(TENANT, ISSUER, Map.of("role", "reader")));
+        configureFailureFixtures();
     }
 
     @Override
@@ -114,19 +112,49 @@ class FirebaseIdentityValidatorTest extends IdentityValidatorContractTest {
     private static IdentityPolicy policy(
             final String tenantId, final String connectionId, final Set<String> allowedClaims)
     {
+        return policy(tenantId, connectionId, Set.of("RS256"), "JWT", FIREBASE_JWKS,
+                FIREBASE_CACHE_BOUND, FIREBASE_ROTATION_GRACE, allowedClaims);
+    }
+
+    private static IdentityPolicy policy(
+            final String tenantId,
+            final String connectionId,
+            final Set<String> algorithms,
+            final String tokenType,
+            final URI jwksUri,
+            final Duration cacheBound,
+            final Duration rotationGrace,
+            final Set<String> allowedClaims)
+    {
         return new IdentityPolicy(
                 tenantId,
                 connectionId,
                 ISSUER,
                 AUDIENCE,
-                Set.of("RS256"),
-                FIREBASE_JWKS,
-                Duration.ofHours(1),
-                Duration.ofMinutes(5),
-                "JWT",
+                algorithms,
+                jwksUri,
+                cacheBound,
+                rotationGrace,
+                tokenType,
                 Duration.ofSeconds(30),
                 Duration.ofHours(1),
                 allowedClaims);
+    }
+
+    @Override
+    protected IdentityPolicy policyForFailure(final IdentityValidationFailureReason reason) {
+        if (reason == IdentityValidationFailureReason.DISALLOWED_ALGORITHM) {
+            return policy(TENANT, CONNECTION, Set.of("ES256"), "JWT", FIREBASE_JWKS,
+                    FIREBASE_CACHE_BOUND, FIREBASE_ROTATION_GRACE, Set.of("role"));
+        }
+        if (reason == IdentityValidationFailureReason.INVALID_TOKEN_TYPE) {
+            return policy(TENANT, CONNECTION, Set.of("RS256"), "OPAQUE", FIREBASE_JWKS,
+                    FIREBASE_CACHE_BOUND, FIREBASE_ROTATION_GRACE, Set.of("role"));
+        }
+        if (reason == IdentityValidationFailureReason.POLICY_MISMATCH) {
+            return policy("other-tenant", CONNECTION, Set.of("role"));
+        }
+        return policy;
     }
 
     @Override
@@ -147,6 +175,54 @@ class FirebaseIdentityValidatorTest extends IdentityValidatorContractTest {
     @Override
     protected long workStartCount() {
         return workStarts.get();
+    }
+
+    @Test
+    void alwaysChecksRevocationAndMapsRevokedTokens() {
+        final String bearer = failureBearer(IdentityValidationFailureReason.UNKNOWN_TOKEN);
+
+        StepVerifier.create(validator.validate(failures.get(IdentityValidationFailureReason.UNKNOWN_TOKEN), policy))
+                .expectErrorMatches(error -> hasReason(error, IdentityValidationFailureReason.UNKNOWN_TOKEN))
+                .verify();
+
+        Mockito.verify(firebaseAuth).verifyIdTokenAsync(bearer, true);
+    }
+
+    @Test
+    void acceptsOnlyExactDecodedTenant() {
+        final String nullTenantBearer = "firebase-null-tenant";
+        final String wrongTenantBearer = "firebase-wrong-tenant";
+        futures.put(nullTenantBearer, immediateToken(null, ISSUER, Map.of("role", "reader")));
+        futures.put(wrongTenantBearer, immediateToken("other-tenant", ISSUER, Map.of("role", "reader")));
+
+        StepVerifier.create(validator.validate(new IdentityToken(nullTenantBearer), policy))
+                .expectErrorMatches(error -> hasReason(error, IdentityValidationFailureReason.POLICY_MISMATCH))
+                .verify();
+        StepVerifier.create(validator.validate(new IdentityToken(wrongTenantBearer), policy))
+                .expectErrorMatches(error -> hasReason(error, IdentityValidationFailureReason.POLICY_MISMATCH))
+                .verify();
+        StepVerifier.create(validator.validate(success, policy))
+                .expectNext(expected)
+                .verifyComplete();
+    }
+
+    @Test
+    void rejectsUnsupportedFirebaseKeyPolicyBeforeProviderWork() {
+        final long before = workStarts.get();
+        final IdentityPolicy wrongUri = policy(TENANT, CONNECTION, Set.of("RS256"), "JWT",
+                URI.create("https://example.test/keys"), FIREBASE_CACHE_BOUND,
+                FIREBASE_ROTATION_GRACE, Set.of("role"));
+        final IdentityPolicy wrongCacheBound = policy(TENANT, CONNECTION, Set.of("RS256"), "JWT",
+                FIREBASE_JWKS, FIREBASE_CACHE_BOUND.plusSeconds(1),
+                FIREBASE_ROTATION_GRACE, Set.of("role"));
+        final IdentityPolicy wrongRotationGrace = policy(TENANT, CONNECTION, Set.of("RS256"), "JWT",
+                FIREBASE_JWKS, FIREBASE_CACHE_BOUND,
+                FIREBASE_ROTATION_GRACE.plusSeconds(1), Set.of("role"));
+
+        assertPolicyMismatch(wrongUri);
+        assertPolicyMismatch(wrongCacheBound);
+        assertPolicyMismatch(wrongRotationGrace);
+        Assertions.assertEquals(before, workStarts.get());
     }
 
     @Test
@@ -198,7 +274,7 @@ class FirebaseIdentityValidatorTest extends IdentityValidatorContractTest {
     @Test
     void rejectsStructuredAllowedClaim() {
         final String bearer = "firebase-structured-claim";
-        futures.put(bearer, ApiFutures.immediateFuture(firebaseToken(Map.of("role", Map.of("nested", "value")))));
+        futures.put(bearer, immediateToken(TENANT, ISSUER, Map.of("role", Map.of("nested", "value"))));
 
         StepVerifier.create(validator.validate(new IdentityToken(bearer), policy))
                 .expectErrorMatches(error -> error instanceof IdentityValidationException &&
@@ -207,17 +283,101 @@ class FirebaseIdentityValidatorTest extends IdentityValidatorContractTest {
                 .verify();
     }
 
+    @Test
+    void rejectsTokenOlderThanPolicyEvenWhenExpirationIsFuture() {
+        final String bearer = "firebase-over-age-token";
+        futures.put(bearer, immediateToken(TENANT, ISSUER, Map.of(
+                "iat", NOW.minus(Duration.ofHours(2)).getEpochSecond(),
+                "exp", NOW.plusSeconds(600).getEpochSecond(),
+                "role", "reader")));
+
+        StepVerifier.create(validator.validate(new IdentityToken(bearer), policy))
+                .expectErrorMatches(error -> hasReason(error, IdentityValidationFailureReason.TOKEN_EXPIRED))
+                .verify();
+    }
+
+    private void configureFailureFixtures() {
+        putFailure(IdentityValidationFailureReason.UNKNOWN_TOKEN,
+                failedProvider(AuthErrorCode.REVOKED_ID_TOKEN));
+        putFailure(IdentityValidationFailureReason.INVALID_SIGNATURE,
+                failedProvider(AuthErrorCode.INVALID_ID_TOKEN));
+        putFailure(IdentityValidationFailureReason.INVALID_ISSUER,
+                immediateToken(TENANT, "https://securetoken.google.com/other", Map.of("role", "reader")));
+        putFailure(IdentityValidationFailureReason.INVALID_AUDIENCE,
+                immediateToken(TENANT, ISSUER, Map.of("aud", "other-project", "role", "reader")));
+        putFailure(IdentityValidationFailureReason.DISALLOWED_ALGORITHM,
+                immediateToken(TENANT, ISSUER, Map.of("role", "reader")));
+        putFailure(IdentityValidationFailureReason.INVALID_TOKEN_TYPE,
+                immediateToken(TENANT, ISSUER, Map.of("role", "reader")));
+        putFailure(IdentityValidationFailureReason.KEY_UNAVAILABLE,
+                failedProvider(AuthErrorCode.CERTIFICATE_FETCH_FAILED));
+        putFailure(IdentityValidationFailureReason.TOKEN_NOT_YET_VALID,
+                immediateToken(TENANT, ISSUER, Map.of(
+                        "nbf", NOW.plusSeconds(120).getEpochSecond(), "role", "reader")));
+        putFailure(IdentityValidationFailureReason.TOKEN_EXPIRED,
+                immediateToken(TENANT, ISSUER, Map.of(
+                        "exp", NOW.minusSeconds(120).getEpochSecond(),
+                        "role", "reader")));
+        putFailure(IdentityValidationFailureReason.CLAIM_REJECTED,
+                immediateToken(TENANT, ISSUER, Map.of("iat", "not-a-timestamp", "role", "reader")));
+        putFailure(IdentityValidationFailureReason.POLICY_MISMATCH,
+                immediateToken(TENANT, ISSUER, Map.of("role", "reader")));
+    }
+
+    private void putFailure(
+            final IdentityValidationFailureReason reason, final ApiFuture<FirebaseToken> future)
+    {
+        final String bearer = failureBearer(reason);
+        failures.put(reason, new IdentityToken(bearer));
+        futures.put(bearer, future);
+    }
+
+    private void assertPolicyMismatch(final IdentityPolicy candidate) {
+        StepVerifier.create(validator.validate(success, candidate))
+                .expectErrorMatches(error -> hasReason(error, IdentityValidationFailureReason.POLICY_MISMATCH))
+                .verify();
+    }
+
+    private static String failureBearer(final IdentityValidationFailureReason reason) {
+        return "firebase-failure-" + reason.name();
+    }
+
+    private static boolean hasReason(
+            final Throwable error, final IdentityValidationFailureReason reason)
+    {
+        return error instanceof IdentityValidationException &&
+                ((IdentityValidationException) error).getReason() == reason;
+    }
+
+    private static ApiFuture<FirebaseToken> failedProvider(final AuthErrorCode code) {
+        final FirebaseAuthException failure = Mockito.mock(FirebaseAuthException.class);
+        Mockito.when(failure.getAuthErrorCode()).thenReturn(code);
+        return ApiFutures.immediateFailedFuture(failure);
+    }
+
+    private static ApiFuture<FirebaseToken> immediateToken(
+            final String tenantId, final String issuer, final Map<String, Object> claimOverrides)
+    {
+        return ApiFutures.immediateFuture(firebaseToken(tenantId, issuer, claimOverrides));
+    }
+
     private static FirebaseToken firebaseToken(final Map<String, Object> projectedClaims) {
+        return firebaseToken(TENANT, ISSUER, projectedClaims);
+    }
+
+    private static FirebaseToken firebaseToken(
+            final String tenantId, final String issuer, final Map<String, Object> claimOverrides)
+    {
         final FirebaseToken token = Mockito.mock(FirebaseToken.class);
         final Map<String, Object> claims = new LinkedHashMap<>();
         claims.put("aud", AUDIENCE);
         claims.put("iat", NOW.minusSeconds(60).getEpochSecond());
         claims.put("exp", NOW.plusSeconds(600).getEpochSecond());
         claims.put("unrequested", "must-not-project");
-        claims.putAll(projectedClaims);
+        claims.putAll(claimOverrides);
         Mockito.when(token.getUid()).thenReturn("subject");
-        Mockito.when(token.getTenantId()).thenReturn(TENANT);
-        Mockito.when(token.getIssuer()).thenReturn(ISSUER);
+        Mockito.when(token.getTenantId()).thenReturn(tenantId);
+        Mockito.when(token.getIssuer()).thenReturn(issuer);
         Mockito.when(token.getClaims()).thenReturn(claims);
         return token;
     }
