@@ -222,13 +222,14 @@
     "com.viveworks.appbase:appbase-client-cloud-aws-s3": {
       "family": "client",
       "support": "supported-public",
-      "evidence": "§4.1 S3 — Release 1.0 Lean Requirements baseline (reconciled 2026-08-28)",
+      "evidence": "navaneeth-mysore/Appbase#3361 and #4085 (Object-store SPI and S3, GCS, and Blob Leaves) -- RA-approved Spec+Plan #3082, architecture doc docs/planning/2.0.0/architecture/02-cloud.md §2.1; the Release 1 S3 surface remains compatible",
       "entry_points": [
-        "`S3ClientsService`, `S3ClientsServiceConfiguration`, `S3Clients`, `ObjectStoreAccessor`"
+        "`S3ClientsService`, `S3ClientsServiceConfiguration`, `S3Clients`",
+        "`ReactiveS3Accessor`, `S3ObjectStoreAccessor`"
       ],
-      "backend": "YAML S3 configuration; needs an S3 endpoint (AWS, or an S3-compatible local store) and credentials",
-      "docs_destination": "stack-test configuration `appbase-stacktest/src/main/resources/appbase-stacktest-aws-s3.yaml`; Javadoc is not published yet (internal work item 1404)",
-      "limitations": "Real AWS usage incurs cost; integration tests need an S3-compatible endpoint. AWS only in Release 1 — multi-provider cloud is P-018 (2.0.0); these modules move to a top-level `appbase-cloud` tree under P01. Release coordinate: `1.0.0`."
+      "backend": "AWS SDK S3AsyncClient using the existing YAML S3 configuration; needs AWS S3 or an S3-compatible endpoint and credentials.",
+      "docs_destination": "stack-test configuration `appbase-stacktest/src/main/resources/appbase-stacktest-aws-s3.yaml`; neutral object-store module README; Javadoc is not published yet (internal work item 1404)",
+      "limitations": "The compatibility adapter preserves the Release 1 S3 surface while implementing the provider-neutral object-store contract. Focused SDK-boundary and hosted S3-compatible emulator evidence are available; real AWS usage incurs cost and requires managed credentials. Release coordinates: legacy surface `1.0.0`, neutral adapter `2.0.0`."
     },
     "com.viveworks.appbase:appbase-client-core": {
       "family": "client",
@@ -616,7 +617,7 @@
       ],
       "backend": "Azure Blob Storage Java SDK using an injected BlobContainerAsyncClient; endpoint, account, and container are non-secret configuration.",
       "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
-      "limitations": "Focused SDK-boundary tests are hosted-CI evidence. The identical shared live-provider contract is gated on integration/staging workload identity and an existing test container; no managed credentials are available in ordinary CI. Multipart parts are bounded process-local buffers followed by one conditional atomic Blob upload, not native staged blocks. Release coordinate: `2.0.0`."
+      "limitations": "Focused SDK-boundary tests are hosted-CI evidence. The identical shared live-provider contract is gated on integration/staging workload identity and an existing test container; no managed credentials are available in ordinary CI, so the managed Azure Blob row is formally NOT_MEASURED there. Multipart parts are bounded process-local buffers followed by one conditional atomic Blob upload, not native staged blocks. Release coordinate: `2.0.0`."
     },
     "com.viveworks.appbase:appbase-client-cloud-core": {
       "family": "client",
@@ -661,20 +662,21 @@
       ],
       "backend": "Google Cloud Storage Java SDK using an injected Storage client or Google Application Default Credentials; project and bucket are non-secret configuration.",
       "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
-      "limitations": "Focused SDK-boundary tests are hosted-CI evidence. The identical shared live-provider contract is gated on integration/staging credentials and an existing test bucket; no managed credentials are available in ordinary CI. Release coordinate: `2.0.0`."
+      "limitations": "Focused SDK-boundary tests are hosted-CI evidence. The identical shared live-provider contract is gated on integration/staging credentials and an existing test bucket; no managed credentials are available in ordinary CI, so the managed GCS row is formally NOT_MEASURED there. Release coordinate: `2.0.0`."
     },
     "com.viveworks.appbase:appbase-client-cloud-storage-objectstore": {
       "family": "client",
       "support": "supported-public",
       "evidence": "navaneeth-mysore/Appbase#3361 (Object-store SPI and S3, GCS, and Blob Leaves) -- RA-approved Spec+Plan #3082, architecture doc docs/planning/2.0.0/architecture/02-cloud.md §2.1",
       "entry_points": [
-        "`ObjectStoreAccessor`, `Blob`, `ByteRange`",
-        "`ObjectStoreException`",
-        "`InMemoryObjectStoreAccessor`, `ObjectStoreAccessorContractTest`"
+        "`ObjectStoreAccessor`, `Blob`, `ByteRange`, `PutCondition`, `ListCursor`, `ListPage`",
+        "`MultipartUpload`, `MultipartPart`, `ObjectStoreException`",
+        "`ObjectStoreClientFactory`, `MaterializationLeaseManager`, `MaterializationAdmission`",
+        "`InMemoryObjectStoreAccessor`, `ObjectStoreAccessorContractTest`, `ObjectStoreLeafConformanceTest`"
       ],
-      "backend": "None in this module -- the neutral fake is in-memory only; a real backend (S3/GCS/Azure Blob) is supplied by the provider-specific leaf this task still owes.",
+      "backend": "None in this module -- the neutral fake is in-memory only; delivered S3, GCS, and Azure Blob leaves supply real provider backends without introducing provider SDK dependencies here.",
       "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
-      "limitations": "SPI contract (put/get/ranged-get/list/delete) and neutral fake only in this increment. Conditional/versioned put and cursor pagination are delivered here; multipart/cancellation, AWS/GCP/Azure leaves, cross-leaf conformance, and migration proof are authorized successor work tracked by navaneeth-mysore/Appbase#4085 (see this module's README). Release coordinate: `2.0.0`."
+      "limitations": "Provider-neutral conditional/versioned writes, cursor pagination, bounded multipart lifecycle/cancellation, tenant-scoped acquisition, materialization leases, and durable admission audit are delivered with exhaustive fake-contract and focused cross-leaf conformance coverage. The neutral module itself has no network/Docker backend. S3 has hosted emulator evidence; managed GCS and Azure live-provider rows are credential gated and formally NOT_MEASURED in ordinary CI. Release coordinate: `2.0.0`."
     },
     "com.viveworks.appbase:appbase-ai": {
       "family": "build",

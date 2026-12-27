@@ -24,15 +24,16 @@ object-store leaf is a dependency/config change, never a caller-code change.
 ## What this module is not
 
 - **Not a provider SDK dependency.** This module has zero AWS/GCP/Azure SDK classes on its
-  classpath -- `appbase-client-cloud-aws-s3` (an existing module) and the GCS/Azure leaves this
-  epic still owes depend on this module and on `appbase-client-cloud-core`, never the reverse.
+  classpath -- the delivered S3 compatibility adapter, GCS leaf, and Azure Blob leaf depend on
+  this module and on `appbase-client-cloud-core`, never the reverse.
 - **Not a provider leaf.** The neutral contract now covers conditional/versioned writes, cursor
-  pagination, and multipart begin/part/complete/abort. AWS/GCP/Azure adapters and their shared
-  provider conformance remain tracked by navaneeth-mysore/Appbase#4085.
-- **Not a health checker.** `appbase-service-core`'s existing `S3HealthChecker` (and its GCS/Azure
-  counterparts, once they exist) stay exactly where they are -- they already do active,
-  provider-specific probes and depend on the relevant client module; this module, one layer
-  below, never depends back up into `appbase-service-core`.
+  pagination, and multipart begin/part/complete/abort. The S3, GCS, and Azure Blob adapters bind
+  that contract and share the provider-leaf conformance suite tracked by
+  navaneeth-mysore/Appbase#4085.
+- **Not a health checker.** `appbase-service-core`'s existing `S3HealthChecker` stays exactly where
+  it is, and any GCS/Azure counterpart belongs at that same service layer. Active
+  provider-specific probes depend on the relevant client module; this module, one layer below,
+  never depends back up into `appbase-service-core`.
 
 ## Streaming shape
 
@@ -111,27 +112,31 @@ accessor.put("upload-report", "reports/2026-12.csv", Flux.just(chunk1, chunk2))
 
 ## Test kit
 
-A leaf's own test extends the published contract instead of re-deriving it:
+A leaf's own live test extends the focused shared provider contract instead of re-deriving it:
 
 ```java
-class S3ObjectStoreAccessorTest extends ObjectStoreAccessorContractTest {
+class ReactiveS3AccessorIT extends ObjectStoreLeafConformanceTest {
     @Override
     protected ObjectStoreAccessor accessor() {
-        return new S3ObjectStoreAccessor(testS3Client());
+        return configuredAccessor;
     }
 }
 ```
 
-`InMemoryObjectStoreAccessor` both dogfoods this contract (`InMemoryObjectStoreAccessorTest`) and
-is available for any other module's own tests that need an object store without a provider leaf
-on the classpath.
+`ObjectStoreAccessorContractTest` remains the exhaustive deterministic state-machine contract;
+`ObjectStoreLeafConformanceTest` is the smaller reusable live-backend subset bound by the S3,
+GCS, and Azure Blob leaves. `InMemoryObjectStoreAccessor` dogfoods the exhaustive contract in
+`InMemoryObjectStoreAccessorTest` and is available to modules that need an object store without a
+provider leaf on the classpath.
 
 ## Stacktest / Docker applicability
 
-None in this module. It has no provider SDK, no network calls, and no container dependency --
-`InMemoryObjectStoreAccessor` is a plain in-memory `ConcurrentHashMap`. Stacktest/emulator
-evidence belongs to the AWS/GCP/Azure leaf modules once they exist, against each leaf's own
-provider emulator (e.g. S3-compatible `MinIO`/LocalStack for the AWS leaf).
+None in this neutral module. It has no provider SDK, network calls, or container dependency --
+`InMemoryObjectStoreAccessor` is a plain in-memory `ConcurrentHashMap`. The S3 leaf has hosted
+S3-compatible emulator evidence in addition to focused SDK-boundary coverage. GCS and Azure Blob
+have focused hosted-CI SDK-boundary evidence; their managed live-provider rows are credential
+gated and are formally **NOT_MEASURED** in ordinary CI. Their leaf READMEs name the exact
+environment variables and managed verification commands.
 
 ## Configuration
 
@@ -157,6 +162,8 @@ A leaf module separately wires its accessor bean using this module's types plus
   conditional write, paginated list, multipart completion/abort/cancellation/backpressure,
   provider-failure cleanup, abort drain, late-success and completion races, part bounds,
   concurrent conditional-write races, idempotent delete, missing-key failure, and overwrite).
+- `ObjectStoreLeafConformanceTest` -- the reusable focused live-provider suite bound by the S3,
+  GCS, and Azure Blob integration tests.
 - `ObjectStoreAccessorCompatibilityTest` -- compile-time control proving a legacy implementor
   remains source-compatible, plus the conditional-put, pagination, and multipart compatibility
   adapters.

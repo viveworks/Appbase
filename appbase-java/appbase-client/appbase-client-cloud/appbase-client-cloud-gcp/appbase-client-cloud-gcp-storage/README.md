@@ -25,3 +25,12 @@ With those variables and Application Default Credentials configured, the managed
 mvn -pl appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-gcp/appbase-client-cloud-gcp-storage \
   -am verify -P develop-profile
 ```
+
+## Stacktest / Docker applicability
+
+No Docker or stacktest backend is required for this leaf's focused hosted-CI tests: they mock the
+Google Cloud Storage SDK boundary and exercise the neutral leaf contract deterministically. The
+shared live-provider row targets managed GCS rather than a repository-owned container. Because
+ordinary CI has neither managed credentials nor an existing test bucket, that row is formally
+**NOT_MEASURED** there; a disabled row is not reported as a pass. Run the command above only in a
+managed environment that supplies both named variables and Application Default Credentials.

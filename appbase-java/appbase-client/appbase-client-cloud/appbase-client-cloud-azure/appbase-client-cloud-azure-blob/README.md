@@ -26,3 +26,13 @@ The managed row uses `DefaultAzureCredential`, including workload identity when 
 mvn -pl appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-azure/appbase-client-cloud-azure-blob \
   -am verify -P develop-profile
 ```
+
+## Stacktest / Docker applicability
+
+No Docker or stacktest backend is required for this leaf's focused hosted-CI tests: they mock the
+Azure Blob SDK boundary and exercise the neutral leaf contract deterministically. The shared
+live-provider row targets managed Azure Blob Storage rather than a repository-owned container.
+Because ordinary CI has neither managed workload identity nor an existing test container, that
+row is formally **NOT_MEASURED** there; a disabled row is not reported as a pass. Run the command
+above only in a managed environment that supplies all three named variables and
+`DefaultAzureCredential`.
