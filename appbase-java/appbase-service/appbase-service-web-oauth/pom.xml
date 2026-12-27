@@ -24,6 +24,13 @@
     </distributionManagement>
 
     <dependencies>
+        <!-- Opt-in provider-neutral identity validation. The legacy TokenValidator path remains intact;
+             NeutralIdentityOAuthFilter is a distinct compatibility path with no outer token cache. -->
+        <dependency>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-client-cloud-identity</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- Servlet API is provided by the web container; the OAuth filter compiles against it only. -->
         <dependency>
             <groupId>jakarta.servlet</groupId>

@@ -24,6 +24,12 @@
     </distributionManagement>
 
     <dependencies>
+        <!-- Direct neutral-identity dependency for the opt-in non-blocking web adapter. -->
+        <dependency>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-client-cloud-identity</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- The validation core and SPIs (TokenValidator, TokenCache, ValidatedToken, OAuthConfiguration,
              TokenKeyHasher). The reactive filter reuses them unchanged; only the filter shell differs. -->
         <dependency>
