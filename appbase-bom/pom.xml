@@ -87,6 +87,11 @@
             </dependency>
             <dependency>
                 <groupId>com.viveworks.appbase</groupId>
+                <artifactId>appbase-client-cloud-aws-cognito</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.viveworks.appbase</groupId>
                 <artifactId>appbase-client-cloud-aws-common</artifactId>
                 <version>${project.version}</version>
             </dependency>
@@ -113,6 +118,11 @@
             <dependency>
                 <groupId>com.viveworks.appbase</groupId>
                 <artifactId>appbase-client-cloud-identity</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.viveworks.appbase</groupId>
+                <artifactId>appbase-client-cloud-identity-jwks</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

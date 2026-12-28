@@ -200,7 +200,7 @@
     "com.viveworks.appbase:appbase-client-cloud-aws-cognito": {
       "family": "client",
       "support": "supported-public",
-      "evidence": "navaneeth-mysore/Appbase#3364 (Secrets and Identity SPIs with Three-cloud Leaves) -- owner-approved N03 Option 1 shared-JWKS architecture",
+      "evidence": "navaneeth-mysore/Appbase#3364 (Secrets and Identity SPIs with Three-cloud Leaves) -- owner-approved N03 Option 1 shared-JWKS architecture; test: CognitoIdentityValidatorTest",
       "entry_points": [
         "`CognitoIdentityValidator`"
       ],
@@ -661,7 +661,7 @@
     "com.viveworks.appbase:appbase-client-cloud-identity-jwks": {
       "family": "client",
       "support": "supported-public",
-      "evidence": "navaneeth-mysore/Appbase#3364 (Secrets and Identity SPIs with Three-cloud Leaves) -- owner-approved N03 Option 1 shared-JWKS architecture",
+      "evidence": "navaneeth-mysore/Appbase#3364 (Secrets and Identity SPIs with Three-cloud Leaves) -- owner-approved N03 Option 1 shared-JWKS architecture; test: NimbusJwksVerifierTest",
       "entry_points": [
         "`JwksTokenVerifier`, `NimbusJwksVerifier`, `JwksVerificationPolicy`",
         "`JwksVerifiedToken`, `JwksVerificationException`, `JwksVerificationFailureReason`"
