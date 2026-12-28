@@ -12,7 +12,7 @@ License at http://www.apache.org/licenses/LICENSE-2.0
 THIRD-PARTY DEPENDENCIES
 ================================================================================
 
-This product redistributes the 550 third-party works listed below, on a compile or
+This product redistributes the 559 third-party works listed below, on a compile or
 runtime path. Test- and provided-scope dependencies are excluded: they are not
 redistributed, so Apache-2.0 section 4(d) attribution does not attach to them.
 
@@ -798,9 +798,13 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       Apache License, Version 2.0
   * Microsoft Azure client library for Blob Storage (com.azure:azure-storage-blob:12.37.3)
       The MIT License (MIT)
+  * Microsoft Azure client library for Identity (com.azure:azure-identity:1.19.0)
+      The MIT License (MIT)
   * Microsoft Azure common module for Storage (com.azure:azure-storage-common:12.36.3)
       The MIT License (MIT)
   * Microsoft Azure internal Avro module for Storage (com.azure:azure-storage-internal-avro:12.22.3)
+      The MIT License (MIT)
+  * Microsoft Azure Java Core Library (com.azure:azure-core:1.61.0)
       The MIT License (MIT)
   * Microsoft Azure Java Core Library (com.azure:azure-core:1.62.0)
       The MIT License (MIT)
@@ -808,17 +812,27 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       The MIT License (MIT)
   * Microsoft Azure Java XML Library (com.azure:azure-xml:1.2.1)
       The MIT License (MIT)
+  * Microsoft Azure Netty HTTP Client Library (com.azure:azure-core-http-netty:1.17.0)
+      The MIT License (MIT)
   * Microsoft Azure Netty HTTP Client Library (com.azure:azure-core-http-netty:1.18.0)
       The MIT License (MIT)
   * MIME streaming extension (org.jvnet.mimepull:mimepull:1.9.15)
       Eclipse Distribution License - v 1.0
   * MinLog (com.esotericsoftware:minlog:1.3.0)
       New BSD License
+  * msal4j (com.microsoft.azure:msal4j:1.26.0)
+      MIT License
+  * msal4j-persistence-extension (com.microsoft.azure:msal4j-persistence-extension:1.3.0)
+      MIT License
   * Netty/Buffer (io.netty:netty-buffer:4.1.137.Final)
       Apache License, Version 2.0
   * Netty/Codec (io.netty:netty-codec:4.1.137.Final)
       Apache License, Version 2.0
+  * Netty/Codec/Base (io.netty:netty-codec-base:4.2.19.Final)
+      Apache License, Version 2.0
   * Netty/Codec/Base (io.netty:netty-codec-base:4.2.21.Final)
+      Apache License, Version 2.0
+  * Netty/Codec/Classes/Quic (io.netty:netty-codec-classes-quic:4.2.19.Final)
       Apache License, Version 2.0
   * Netty/Codec/Classes/Quic (io.netty:netty-codec-classes-quic:4.2.21.Final)
       Apache License, Version 2.0
@@ -828,7 +842,11 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       Apache License, Version 2.0
   * Netty/Codec/HTTP2 (io.netty:netty-codec-http2:4.1.137.Final)
       Apache License, Version 2.0
+  * Netty/Codec/Http3 (io.netty:netty-codec-http3:4.2.19.Final)
+      Apache License, Version 2.0
   * Netty/Codec/Http3 (io.netty:netty-codec-http3:4.2.21.Final)
+      Apache License, Version 2.0
+  * Netty/Codec/Native/Quic (io.netty:netty-codec-native-quic:4.2.19.Final)
       Apache License, Version 2.0
   * Netty/Codec/Native/Quic (io.netty:netty-codec-native-quic:4.2.21.Final)
       Apache License, Version 2.0
