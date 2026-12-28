@@ -31,6 +31,11 @@
             <artifactId>appbase-client-cloud-identity</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <dependency>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-client-cloud-identity-jwks</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- Servlet API is provided by the web container; the OAuth filter compiles against it only. -->
         <dependency>
             <groupId>jakarta.servlet</groupId>
@@ -41,12 +46,6 @@
         <dependency>
             <groupId>com.github.ben-manes.caffeine</groupId>
             <artifactId>caffeine</artifactId>
-        </dependency>
-        <!-- Nimbus JOSE + JWT: the local JWKS/JWT validation engine (JWKSourceBuilder,
-             DefaultJWTProcessor). No per-request round trip to the provider. -->
-        <dependency>
-            <groupId>com.nimbusds</groupId>
-            <artifactId>nimbus-jose-jwt</artifactId>
         </dependency>
         <!-- Serializes a ValidatedToken to bytes for the external (Aerospike/Redis) TokenCache backends
              via ValidatedTokenCodec; the in-memory Caffeine default keeps objects and never touches it

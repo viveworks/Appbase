@@ -36,6 +36,7 @@
 
     <modules>
         <module>appbase-client-cloud-aws-common</module>
+        <module>appbase-client-cloud-aws-cognito</module>
         <module>appbase-client-cloud-aws-httpclient</module>
         <module>appbase-client-cloud-aws-s3</module>
     </modules>
