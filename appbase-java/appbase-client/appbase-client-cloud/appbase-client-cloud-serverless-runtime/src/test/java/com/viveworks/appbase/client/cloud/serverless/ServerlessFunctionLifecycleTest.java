@@ -408,6 +408,7 @@ class ServerlessFunctionLifecycleTest {
         final ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
             for (int i = 0; i < iterations; i++) {
+                final int iteration = i;
                 final AtomicInteger factoryCalls = new AtomicInteger();
                 final CountDownLatch start = new CountDownLatch(1);
                 final ServerlessFunctionLifecycle<String, String> lifecycle =
@@ -421,7 +422,7 @@ class ServerlessFunctionLifecycleTest {
                 final Future<Object> handlerOutcome = pool.submit(() -> {
                     start.await();
                     try {
-                        return lifecycle.handle("race " + i);
+                        return lifecycle.handle("race " + iteration);
                     } catch (IllegalStateException rejectedAsClosed) {
                         return rejectedAsClosed;
                     }
@@ -437,10 +438,11 @@ class ServerlessFunctionLifecycleTest {
                 closerOutcome.get(5, TimeUnit.SECONDS);
 
                 assertTrue(factoryCalls.get() == 0 || factoryCalls.get() == 1,
-                        "iteration " + i + ": the bootstrap factory ran " + factoryCalls.get() + " times");
+                        "iteration " + iteration + ": the bootstrap factory ran " + factoryCalls.get() + " times");
                 if (factoryCalls.get() == 0) {
                     assertTrue(handlerResult instanceof IllegalStateException,
-                            "iteration " + i + ": no bootstrap ran, so the handler must have been rejected as closed");
+                            "iteration " + iteration + ": no bootstrap ran, so the handler must have been " +
+                            "rejected as closed");
                 }
             }
         } finally {
