@@ -43,6 +43,8 @@ public final class NimbusTokenValidator implements TokenValidator {
     private final TokenKeyHasher hasher;
 
     /**
+     * Creates a Nimbus-backed token validator.
+     *
      * @param configuration OAuth endpoint and expected claims
      * @param hasher non-reversible token-key derivation
      */
