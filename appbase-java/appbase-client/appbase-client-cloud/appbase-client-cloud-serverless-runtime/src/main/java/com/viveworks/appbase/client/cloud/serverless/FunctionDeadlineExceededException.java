@@ -26,10 +26,13 @@ import java.time.Instant;
  * deadline has already passed before the delegate {@link AppbaseFunction} is invoked. The
  * provider adapter owns translating its own platform deadline (e.g. a Lambda remaining-time
  * callback) into the {@link Instant} passed in.
+ *
+ * @author Navaneeth Mysore G
+ * @since 2.0.0
  */
 public class FunctionDeadlineExceededException extends RuntimeException {
 
-    public FunctionDeadlineExceededException(Instant deadline, Instant now) {
+    public FunctionDeadlineExceededException(final Instant deadline, final Instant now) {
         super("Deadline " + deadline + " already passed at " + now + " -- declining to invoke");
     }
 }

@@ -26,6 +26,8 @@ package com.viveworks.appbase.client.cloud.serverless;
  *
  * @param <I> the provider-neutral request model
  * @param <O> the provider-neutral response model
+ * @author Navaneeth Mysore G
+ * @since 2.0.0
  */
 @FunctionalInterface
 public interface AppbaseFunction<I, O> {
@@ -34,6 +36,10 @@ public interface AppbaseFunction<I, O> {
      * Handles one invocation. Implementations must not perform one-time setup here; that belongs
      * in the factory passed to {@link ServerlessFunctionLifecycle}, so it runs exactly once per
      * cold start rather than once per request.
+     *
+     * @param input the provider-neutral request model
+     * @return the provider-neutral response model
+     * @throws Exception the implementation's own failure, mapped by the caller
      */
     O handle(I input) throws Exception;
 }

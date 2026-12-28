@@ -24,10 +24,13 @@ package com.viveworks.appbase.client.cloud.serverless;
  * {@link AppbaseFunction}. The lifecycle always fails closed: it never falls back to a default or
  * partially-initialized handler, and a failed attempt is never cached, so the next invocation
  * retries bootstrap from scratch.
+ *
+ * @author Navaneeth Mysore G
+ * @since 2.0.0
  */
 public class FunctionBootstrapException extends RuntimeException {
 
-    public FunctionBootstrapException(String message, Throwable cause) {
+    public FunctionBootstrapException(final String message, final Throwable cause) {
         super(message, cause);
     }
 }

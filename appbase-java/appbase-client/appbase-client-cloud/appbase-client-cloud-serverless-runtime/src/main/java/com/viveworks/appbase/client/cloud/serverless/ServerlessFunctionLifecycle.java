@@ -43,8 +43,12 @@ import java.util.function.Supplier;
  *
  * @param <I> the provider-neutral request model
  * @param <O> the provider-neutral response model
+ * @author Navaneeth Mysore G
+ * @since 2.0.0
  */
 public final class ServerlessFunctionLifecycle<I, O> implements Closeable {
+
+    private static final Duration DEFAULT_CLOSE_TIMEOUT = Duration.ofSeconds(10);
 
     private final Supplier<? extends AppbaseFunction<I, O>> factory;
     private final FunctionTelemetry telemetry;
@@ -52,39 +56,52 @@ public final class ServerlessFunctionLifecycle<I, O> implements Closeable {
     private final AtomicReference<CompletableFuture<AppbaseFunction<I, O>>> delegateRef =
             new AtomicReference<>();
 
-    public ServerlessFunctionLifecycle(Supplier<? extends AppbaseFunction<I, O>> factory) {
-        this(factory, FunctionTelemetry.NOOP, Duration.ofSeconds(10));
+    public ServerlessFunctionLifecycle(final Supplier<? extends AppbaseFunction<I, O>> factory) {
+        this(factory, FunctionTelemetry.NOOP, DEFAULT_CLOSE_TIMEOUT);
     }
 
-    public ServerlessFunctionLifecycle(Supplier<? extends AppbaseFunction<I, O>> factory,
-                                        FunctionTelemetry telemetry,
-                                        Duration closeTimeout) {
+    public ServerlessFunctionLifecycle(final Supplier<? extends AppbaseFunction<I, O>> factory,
+                                        final FunctionTelemetry telemetry,
+                                        final Duration closeTimeout)
+    {
         this.factory = Objects.requireNonNull(factory, "factory");
         this.telemetry = telemetry == null ? FunctionTelemetry.NOOP : telemetry;
         this.closeTimeout = Objects.requireNonNull(closeTimeout, "closeTimeout");
     }
 
-    /** Invokes the delegate with no deadline. */
-    public O handle(I input) throws Exception {
+    /**
+     * Invokes the delegate with no deadline.
+     *
+     * @param input the provider-neutral request model
+     * @return the provider-neutral response model
+     * @throws Exception the mapped failure, if the delegate call fails
+     */
+    public O handle(final I input) throws Exception {
         return handle(input, null);
     }
 
     /**
      * Invokes the delegate, failing closed with {@link FunctionDeadlineExceededException} if
      * {@code deadline} has already passed. Pass {@code null} when the caller owns no deadline.
+     *
+     * @param input the provider-neutral request model
+     * @param deadline the latest instant the delegate may still be invoked at, or {@code null}
+     *     when the caller owns no deadline
+     * @return the provider-neutral response model
+     * @throws Exception the mapped failure, if the delegate call fails
      */
-    public O handle(I input, Instant deadline) throws Exception {
+    public O handle(final I input, final Instant deadline) throws Exception {
         if (deadline != null) {
-            Instant now = Instant.now();
+            final Instant now = Instant.now();
             if (now.isAfter(deadline)) {
                 throw new FunctionDeadlineExceededException(deadline, now);
             }
         }
-        AppbaseFunction<I, O> delegate = delegateOrInit();
+        final AppbaseFunction<I, O> delegate = delegateOrInit();
         telemetry.onInvokeStart();
-        long start = System.nanoTime();
+        final long start = System.nanoTime();
         try {
-            O result = delegate.handle(input);
+            final O result = delegate.handle(input);
             telemetry.onInvokeComplete(System.nanoTime() - start);
             return result;
         } catch (Exception e) {
@@ -101,9 +118,9 @@ public final class ServerlessFunctionLifecycle<I, O> implements Closeable {
      */
     private AppbaseFunction<I, O> delegateOrInit() {
         while (true) {
-            CompletableFuture<AppbaseFunction<I, O>> existing = delegateRef.get();
+            final CompletableFuture<AppbaseFunction<I, O>> existing = delegateRef.get();
             if (existing == null) {
-                CompletableFuture<AppbaseFunction<I, O>> candidate = new CompletableFuture<>();
+                final CompletableFuture<AppbaseFunction<I, O>> candidate = new CompletableFuture<>();
                 if (delegateRef.compareAndSet(null, candidate)) {
                     initializeOnce(candidate);
                     return awaitDelegate(candidate);
@@ -118,11 +135,11 @@ public final class ServerlessFunctionLifecycle<I, O> implements Closeable {
         }
     }
 
-    private void initializeOnce(CompletableFuture<AppbaseFunction<I, O>> target) {
+    private void initializeOnce(final CompletableFuture<AppbaseFunction<I, O>> target) {
         telemetry.onInitStart();
-        long start = System.nanoTime();
+        final long start = System.nanoTime();
         try {
-            AppbaseFunction<I, O> instance = factory.get();
+            final AppbaseFunction<I, O> instance = factory.get();
             if (Thread.currentThread().isInterrupted()) {
                 // The factory may have caught its own InterruptedException and returned a value
                 // anyway (restoring the flag per convention); a result produced during a requested
@@ -139,7 +156,7 @@ public final class ServerlessFunctionLifecycle<I, O> implements Closeable {
             target.complete(instance);
             telemetry.onInitSuccess(System.nanoTime() - start);
         } catch (Throwable t) {
-            FunctionBootstrapException bootstrapFailure = t instanceof FunctionBootstrapException
+            final FunctionBootstrapException bootstrapFailure = t instanceof FunctionBootstrapException
                     ? (FunctionBootstrapException) t
                     : new FunctionBootstrapException(
                             "Bootstrap initialization failed -- failing closed", t);
@@ -150,11 +167,11 @@ public final class ServerlessFunctionLifecycle<I, O> implements Closeable {
         }
     }
 
-    private AppbaseFunction<I, O> awaitDelegate(CompletableFuture<AppbaseFunction<I, O>> future) {
+    private AppbaseFunction<I, O> awaitDelegate(final CompletableFuture<AppbaseFunction<I, O>> future) {
         try {
             return future.get();
         } catch (ExecutionException e) {
-            Throwable cause = e.getCause();
+            final Throwable cause = e.getCause();
             if (cause instanceof FunctionBootstrapException) {
                 throw (FunctionBootstrapException) cause;
             }
@@ -169,14 +186,17 @@ public final class ServerlessFunctionLifecycle<I, O> implements Closeable {
      * Closes the delegate, if it both finished initializing successfully and implements {@link
      * Closeable}, bounded by the configured close timeout. Never calls {@code factory} again, and
      * never blocks past the bound even if the delegate's own close hangs.
+     *
+     * @throws IOException if the delegate's own close fails, hangs past the bound, or is
+     *     interrupted
      */
     @Override
     public void close() throws IOException {
-        CompletableFuture<AppbaseFunction<I, O>> existing = delegateRef.getAndSet(null);
+        final CompletableFuture<AppbaseFunction<I, O>> existing = delegateRef.getAndSet(null);
         if (existing == null || !existing.isDone() || existing.isCompletedExceptionally()) {
             return;
         }
-        AppbaseFunction<I, O> delegate;
+        final AppbaseFunction<I, O> delegate;
         try {
             delegate = existing.get();
         } catch (InterruptedException e) {
@@ -191,8 +211,8 @@ public final class ServerlessFunctionLifecycle<I, O> implements Closeable {
         }
     }
 
-    private void boundedClose(Closeable delegate) throws IOException {
-        CompletableFuture<Void> closeTask = CompletableFuture.runAsync(() -> {
+    private void boundedClose(final Closeable delegate) throws IOException {
+        final CompletableFuture<Void> closeTask = CompletableFuture.runAsync(() -> {
             try {
                 delegate.close();
             } catch (IOException e) {
@@ -207,7 +227,7 @@ public final class ServerlessFunctionLifecycle<I, O> implements Closeable {
             Thread.currentThread().interrupt();
             throw new IOException("close() interrupted before the bound of " + closeTimeout, e);
         } catch (ExecutionException e) {
-            Throwable cause = e.getCause();
+            final Throwable cause = e.getCause();
             if (cause instanceof IOException) {
                 throw (IOException) cause;
             }

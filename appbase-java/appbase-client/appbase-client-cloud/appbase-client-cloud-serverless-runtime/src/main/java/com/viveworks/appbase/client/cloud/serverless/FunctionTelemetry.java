@@ -22,6 +22,9 @@ package com.viveworks.appbase.client.cloud.serverless;
 /**
  * Cross-cutting telemetry hooks a {@link ServerlessFunctionLifecycle} reports into. Every method
  * has a no-op default so a caller can override only what it needs.
+ *
+ * @author Navaneeth Mysore G
+ * @since 2.0.0
  */
 public interface FunctionTelemetry {
 
@@ -31,18 +34,18 @@ public interface FunctionTelemetry {
     default void onInitStart() {
     }
 
-    default void onInitSuccess(long elapsedNanos) {
+    default void onInitSuccess(final long elapsedNanos) {
     }
 
-    default void onInitFailure(Throwable cause) {
+    default void onInitFailure(final Throwable cause) {
     }
 
     default void onInvokeStart() {
     }
 
-    default void onInvokeComplete(long elapsedNanos) {
+    default void onInvokeComplete(final long elapsedNanos) {
     }
 
-    default void onInvokeFailure(Throwable cause) {
+    default void onInvokeFailure(final Throwable cause) {
     }
 }

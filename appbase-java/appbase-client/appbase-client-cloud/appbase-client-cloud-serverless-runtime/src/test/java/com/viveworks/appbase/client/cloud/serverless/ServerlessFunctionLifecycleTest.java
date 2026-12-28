@@ -48,9 +48,9 @@ class ServerlessFunctionLifecycleTest {
     @Test
     @Timeout(10)
     void concurrentFirstInvoke_initializesExactlyOnce() throws Exception {
-        AtomicInteger factoryCalls = new AtomicInteger();
-        CountDownLatch releaseInit = new CountDownLatch(1);
-        ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(() -> {
+        final AtomicInteger factoryCalls = new AtomicInteger();
+        final CountDownLatch releaseInit = new CountDownLatch(1);
+        final ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(() -> {
             factoryCalls.incrementAndGet();
             try {
                 releaseInit.await();
@@ -60,14 +60,14 @@ class ServerlessFunctionLifecycleTest {
             return input -> "handled:" + input;
         });
 
-        int threadCount = 8;
-        ExecutorService pool = Executors.newFixedThreadPool(threadCount);
-        CountDownLatch ready = new CountDownLatch(threadCount);
-        CountDownLatch go = new CountDownLatch(1);
+        final int threadCount = 8;
+        final ExecutorService pool = Executors.newFixedThreadPool(threadCount);
+        final CountDownLatch ready = new CountDownLatch(threadCount);
+        final CountDownLatch go = new CountDownLatch(1);
         try {
-            List<Future<String>> futures = new CopyOnWriteArrayList<>();
+            final List<Future<String>> futures = new CopyOnWriteArrayList<>();
             for (int i = 0; i < threadCount; i++) {
-                int id = i;
+                final int id = i;
                 futures.add(pool.submit(() -> {
                     ready.countDown();
                     go.await();
@@ -93,8 +93,8 @@ class ServerlessFunctionLifecycleTest {
 
     @Test
     void cachedSuccess_doesNotReinitialize() throws Exception {
-        AtomicInteger factoryCalls = new AtomicInteger();
-        ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(() -> {
+        final AtomicInteger factoryCalls = new AtomicInteger();
+        final ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(() -> {
             factoryCalls.incrementAndGet();
             return input -> "ok:" + input;
         });
@@ -108,15 +108,15 @@ class ServerlessFunctionLifecycleTest {
 
     @Test
     void failedInitialization_isNotCached_andRetries() throws Exception {
-        AtomicInteger factoryCalls = new AtomicInteger();
-        ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(() -> {
+        final AtomicInteger factoryCalls = new AtomicInteger();
+        final ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(() -> {
             if (factoryCalls.incrementAndGet() == 1) {
                 throw new IllegalStateException("cold start dependency unavailable");
             }
             return input -> "recovered:" + input;
         });
 
-        FunctionBootstrapException first = assertThrows(FunctionBootstrapException.class,
+        final FunctionBootstrapException first = assertThrows(FunctionBootstrapException.class,
                 () -> lifecycle.handle("first"));
         assertTrue(first.getCause() instanceof IllegalStateException);
 
@@ -131,20 +131,20 @@ class ServerlessFunctionLifecycleTest {
 
     @Test
     void failClosedBootstrapSelection_nullFactoryResultFailsClosed() {
-        ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(() -> null);
+        final ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(() -> null);
 
-        FunctionBootstrapException ex = assertThrows(FunctionBootstrapException.class,
+        final FunctionBootstrapException ex = assertThrows(FunctionBootstrapException.class,
                 () -> lifecycle.handle("anything"));
         assertTrue(ex.getMessage().contains("failing closed"));
     }
 
     @Test
     void failClosedBootstrapSelection_unresolvableHandlerFailsClosedNotSilently() {
-        ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(() -> {
+        final ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(() -> {
             throw new ClassCastException("configured handler class could not be instantiated");
         });
 
-        FunctionBootstrapException ex = assertThrows(FunctionBootstrapException.class,
+        final FunctionBootstrapException ex = assertThrows(FunctionBootstrapException.class,
                 () -> lifecycle.handle("anything"));
         assertTrue(ex.getCause() instanceof ClassCastException);
     }
@@ -152,9 +152,9 @@ class ServerlessFunctionLifecycleTest {
     @Test
     @Timeout(10)
     void cancellation_interruptedWaiterThrowsAndRestoresInterruptFlag() throws Exception {
-        CountDownLatch waiterBlocked = new CountDownLatch(1);
-        CountDownLatch releaseInit = new CountDownLatch(1);
-        ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(() -> {
+        final CountDownLatch waiterBlocked = new CountDownLatch(1);
+        final CountDownLatch releaseInit = new CountDownLatch(1);
+        final ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(() -> {
             try {
                 releaseInit.await();
             } catch (InterruptedException e) {
@@ -163,9 +163,9 @@ class ServerlessFunctionLifecycleTest {
             return input -> input;
         });
 
-        AtomicReference<Throwable> thrown = new AtomicReference<>();
-        AtomicReference<Boolean> interruptFlagAfter = new AtomicReference<>();
-        Thread waiter = new Thread(() -> {
+        final AtomicReference<Throwable> thrown = new AtomicReference<>();
+        final AtomicReference<Boolean> interruptFlagAfter = new AtomicReference<>();
+        final Thread waiter = new Thread(() -> {
             try {
                 waiterBlocked.countDown();
                 lifecycle.handle("x");
@@ -191,24 +191,24 @@ class ServerlessFunctionLifecycleTest {
 
     @Test
     void deadlineAlreadyPassed_failsClosedWithoutInvokingDelegate() {
-        AtomicInteger invocations = new AtomicInteger();
-        ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(
+        final AtomicInteger invocations = new AtomicInteger();
+        final ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(
                 () -> input -> {
                     invocations.incrementAndGet();
                     return input;
                 });
 
-        Instant pastDeadline = Instant.now().minus(Duration.ofSeconds(1));
+        final Instant pastDeadline = Instant.now().minus(Duration.ofSeconds(1));
         assertThrows(FunctionDeadlineExceededException.class, () -> lifecycle.handle("x", pastDeadline));
         assertEquals(0, invocations.get(), "a deadline already in the past must never reach the delegate");
     }
 
     @Test
     void close_closesDelegateWhenInitSucceeded() throws Exception {
-        AtomicInteger closeCalls = new AtomicInteger();
+        final AtomicInteger closeCalls = new AtomicInteger();
         class ClosingFunction implements AppbaseFunction<String, String>, Closeable {
             @Override
-            public String handle(String input) {
+            public String handle(final String input) {
                 return input;
             }
 
@@ -218,7 +218,7 @@ class ServerlessFunctionLifecycleTest {
             }
         }
 
-        ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(ClosingFunction::new);
+        final ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(ClosingFunction::new);
         lifecycle.handle("warm it up");
         lifecycle.close();
 
@@ -227,8 +227,8 @@ class ServerlessFunctionLifecycleTest {
 
     @Test
     void close_isNoOpWhenNeverInitialized() throws Exception {
-        AtomicInteger factoryCalls = new AtomicInteger();
-        ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(() -> {
+        final AtomicInteger factoryCalls = new AtomicInteger();
+        final ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(() -> {
             factoryCalls.incrementAndGet();
             return input -> input;
         });
@@ -243,7 +243,7 @@ class ServerlessFunctionLifecycleTest {
     void close_isBoundedWhenDelegateCloseHangs() {
         class HangingFunction implements AppbaseFunction<String, String>, Closeable {
             @Override
-            public String handle(String input) {
+            public String handle(final String input) {
                 return input;
             }
 
@@ -257,7 +257,7 @@ class ServerlessFunctionLifecycleTest {
             }
         }
 
-        ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(
+        final ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(
                 HangingFunction::new, FunctionTelemetry.NOOP, Duration.ofMillis(200));
         assertThrows(Exception.class, () -> {
             lifecycle.handle("warm it up");
@@ -267,9 +267,9 @@ class ServerlessFunctionLifecycleTest {
 
     @Test
     void dependencyMutation_separateLifecyclesAreIndependent() throws Exception {
-        ServerlessFunctionLifecycle<String, String> configA =
+        final ServerlessFunctionLifecycle<String, String> configA =
                 new ServerlessFunctionLifecycle<>(() -> input -> "A:" + input);
-        ServerlessFunctionLifecycle<String, String> configB =
+        final ServerlessFunctionLifecycle<String, String> configB =
                 new ServerlessFunctionLifecycle<>(() -> input -> "B:" + input);
 
         assertEquals("A:x", configA.handle("x"));
@@ -279,15 +279,15 @@ class ServerlessFunctionLifecycleTest {
 
     @Test
     void telemetry_initAndInvokeHooksFireInOrder() throws Exception {
-        List<String> events = new CopyOnWriteArrayList<>();
-        FunctionTelemetry telemetry = new FunctionTelemetry() {
+        final List<String> events = new CopyOnWriteArrayList<>();
+        final FunctionTelemetry telemetry = new FunctionTelemetry() {
             @Override
             public void onInitStart() {
                 events.add("initStart");
             }
 
             @Override
-            public void onInitSuccess(long elapsedNanos) {
+            public void onInitSuccess(final long elapsedNanos) {
                 events.add("initSuccess");
             }
 
@@ -297,12 +297,12 @@ class ServerlessFunctionLifecycleTest {
             }
 
             @Override
-            public void onInvokeComplete(long elapsedNanos) {
+            public void onInvokeComplete(final long elapsedNanos) {
                 events.add("invokeComplete");
             }
         };
 
-        ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(
+        final ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(
                 () -> input -> input, telemetry, Duration.ofSeconds(5));
         lifecycle.handle("x");
         lifecycle.handle("y");
