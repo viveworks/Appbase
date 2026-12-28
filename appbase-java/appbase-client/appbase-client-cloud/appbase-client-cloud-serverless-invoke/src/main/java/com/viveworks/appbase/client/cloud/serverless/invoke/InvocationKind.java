@@ -46,6 +46,8 @@ public enum InvocationKind {
      *
      * @param provider the provider to look up
      * @return the supported kind for {@code provider}
+     * @throws IllegalArgumentException if {@code provider} has no entry here (unreachable for
+     *         every {@link CloudProvider} value defined today)
      */
     public static InvocationKind supportedFor(final CloudProvider provider) {
         switch (provider) {

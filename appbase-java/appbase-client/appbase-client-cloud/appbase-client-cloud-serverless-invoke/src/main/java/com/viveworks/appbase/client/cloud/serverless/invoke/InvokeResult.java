@@ -44,35 +44,59 @@ public final class InvokeResult {
     private final FunctionInvocationException failure;
 
     private InvokeResult(final DispatchState state, final byte[] response, final String providerRequestId,
-            final FunctionInvocationException failure) {
+            final FunctionInvocationException failure)
+    {
         this.state = state;
         this.response = response;
         this.providerRequestId = providerRequestId;
         this.failure = failure;
     }
 
-    /** No provider accepted the request; a pre-dispatch transport/validation failure caused it. */
+    /**
+     * No provider accepted the request; a pre-dispatch transport/validation failure caused it.
+     *
+     * @param failure the pre-dispatch failure
+     * @return a new {@link InvokeResult} in state {@link DispatchState#NOT_DISPATCHED}
+     */
     public static InvokeResult notDispatched(final FunctionInvocationException failure) {
         AppbaseUtil.notNull(failure, "failure");
         return new InvokeResult(DispatchState.NOT_DISPATCHED, null, null, failure);
     }
 
-    /** The provider acknowledged an asynchronous invocation; completion is not yet known. */
+    /**
+     * The provider acknowledged an asynchronous invocation; completion is not yet known.
+     *
+     * @param providerRequestId the provider's request id
+     * @return a new {@link InvokeResult} in state {@link DispatchState#ACCEPTED}
+     */
     public static InvokeResult accepted(final String providerRequestId) {
         AppbaseUtil.notNull(providerRequestId, "providerRequestId");
         return new InvokeResult(DispatchState.ACCEPTED, null, providerRequestId, null);
     }
 
-    /** A terminal success response is known. */
+    /**
+     * A terminal success response is known.
+     *
+     * @param response the success response body
+     * @param providerRequestId the provider's request id
+     * @return a new {@link InvokeResult} in state {@link DispatchState#COMPLETED}
+     */
     public static InvokeResult completed(final byte[] response, final String providerRequestId) {
         AppbaseUtil.notNull(response, "response");
         AppbaseUtil.notNull(providerRequestId, "providerRequestId");
         return new InvokeResult(DispatchState.COMPLETED, response.clone(), providerRequestId, null);
     }
 
-    /** A terminal provider-reported function/transport error is known. */
+    /**
+     * A terminal provider-reported function/transport error is known.
+     *
+     * @param failure the provider-reported function/transport error
+     * @param providerRequestId the provider's request id
+     * @return a new {@link InvokeResult} in state {@link DispatchState#COMPLETED}
+     */
     public static InvokeResult completedWithFailure(
-            final FunctionInvocationException failure, final String providerRequestId) {
+            final FunctionInvocationException failure, final String providerRequestId)
+    {
         AppbaseUtil.notNull(failure, "failure");
         AppbaseUtil.notNull(providerRequestId, "providerRequestId");
         return new InvokeResult(DispatchState.COMPLETED, null, providerRequestId, failure);
@@ -84,6 +108,7 @@ public final class InvokeResult {
      * ambiguous transport failure after the request may already have reached the provider.
      *
      * @param providerRequestId the provider's request id, if the client ever observed one, else {@code null}
+     * @return a new {@link InvokeResult} in state {@link DispatchState#OUTCOME_UNKNOWN}
      */
     public static InvokeResult outcomeUnknown(final String providerRequestId) {
         return new InvokeResult(DispatchState.OUTCOME_UNKNOWN, null, providerRequestId, null);
@@ -94,6 +119,8 @@ public final class InvokeResult {
     }
 
     /**
+     * Returns the success response body, if any.
+     *
      * @return a defensive copy of the success response body, present only when {@link #getState()}
      *         is {@link DispatchState#COMPLETED} without a failure
      */

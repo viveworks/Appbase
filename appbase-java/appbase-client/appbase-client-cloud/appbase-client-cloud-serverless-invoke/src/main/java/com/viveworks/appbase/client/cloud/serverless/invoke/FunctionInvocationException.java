@@ -48,6 +48,8 @@ public final class FunctionInvocationException extends CloudClientException {
     }
 
     /**
+     * Builds a {@link FunctionInvocationException} naming {@code op} and {@code ref}, wrapping {@code cause}.
+     *
      * @param op operation name, e.g. {@code "invoke"}, held to {@link SafeIdentifiers#SAFE_IDENTIFIER}
      * @param ref the function reference the operation ran for
      * @param cause the originating failure

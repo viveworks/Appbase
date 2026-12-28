@@ -86,7 +86,11 @@ public final class Payload {
         this.idempotencyKey = idempotencyKey == null ? null : SafeIdentifiers.require(idempotencyKey, "idempotencyKey");
     }
 
-    /** @return a defensive copy of the request body */
+    /**
+     * Returns the request body.
+     *
+     * @return a defensive copy of the request body
+     */
     public byte[] getBody() {
         return body.clone();
     }

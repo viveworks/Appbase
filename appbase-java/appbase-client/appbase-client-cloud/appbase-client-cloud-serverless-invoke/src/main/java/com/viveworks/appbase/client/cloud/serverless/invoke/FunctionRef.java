@@ -49,6 +49,8 @@ public final class FunctionRef {
     private final String selector;
 
     /**
+     * Constructs a {@link FunctionRef} for {@code provider}/{@code invocationKind}/{@code selector}.
+     *
      * @param provider the target cloud provider
      * @param invocationKind must equal {@link InvocationKind#supportedFor(CloudProvider)} for {@code provider}
      * @param selector a {@link SafeIdentifiers#SAFE_IDENTIFIER}-shaped, leaf-opaque function identifier
