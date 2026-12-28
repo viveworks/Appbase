@@ -39,7 +39,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -54,7 +53,7 @@ class ServerlessFunctionLifecycleTest {
             factoryCalls.incrementAndGet();
             try {
                 releaseInit.await();
-            } catch (InterruptedException e) {
+            } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
             }
             return input -> "handled:" + input;
@@ -151,13 +150,14 @@ class ServerlessFunctionLifecycleTest {
 
     @Test
     @Timeout(10)
+    @SuppressWarnings("checkstyle:IllegalCatch")
     void cancellation_interruptedWaiterThrowsAndRestoresInterruptFlag() throws Exception {
         final CountDownLatch waiterBlocked = new CountDownLatch(1);
         final CountDownLatch releaseInit = new CountDownLatch(1);
         final ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(() -> {
             try {
                 releaseInit.await();
-            } catch (InterruptedException e) {
+            } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
             }
             return input -> input;
@@ -169,8 +169,8 @@ class ServerlessFunctionLifecycleTest {
             try {
                 waiterBlocked.countDown();
                 lifecycle.handle("x");
-            } catch (Throwable t) {
-                thrown.set(t);
+            } catch (Throwable waiterFailure) {
+                thrown.set(waiterFailure);
                 interruptFlagAfter.set(Thread.currentThread().isInterrupted());
             }
         });
@@ -251,7 +251,7 @@ class ServerlessFunctionLifecycleTest {
             public void close() throws IOException {
                 try {
                     Thread.sleep(60_000);
-                } catch (InterruptedException e) {
+                } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
                 }
             }

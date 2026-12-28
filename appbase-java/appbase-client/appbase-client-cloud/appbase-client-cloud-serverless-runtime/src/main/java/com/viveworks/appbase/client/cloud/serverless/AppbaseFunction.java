@@ -24,9 +24,9 @@ package com.viveworks.appbase.client.cloud.serverless;
  * GCP Cloud Functions, Azure Functions). One instance is initialized once per cold start by
  * {@link ServerlessFunctionLifecycle} and reused across warm invocations.
  *
+ * @author Navaneeth Mysore G
  * @param <I> the provider-neutral request model
  * @param <O> the provider-neutral response model
- * @author Navaneeth Mysore G
  * @since 2.0.0
  */
 @FunctionalInterface

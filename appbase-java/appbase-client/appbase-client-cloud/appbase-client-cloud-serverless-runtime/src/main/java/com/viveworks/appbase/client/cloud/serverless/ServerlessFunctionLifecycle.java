@@ -41,9 +41,9 @@ import java.util.function.Supplier;
  * billed and measured; this class never touches {@code factory} until the first {@link
  * #handle(Object)} call, and never more than once per successful cold start.
  *
+ * @author Navaneeth Mysore G
  * @param <I> the provider-neutral request model
  * @param <O> the provider-neutral response model
- * @author Navaneeth Mysore G
  * @since 2.0.0
  */
 public final class ServerlessFunctionLifecycle<I, O> implements Closeable {
@@ -88,8 +88,10 @@ public final class ServerlessFunctionLifecycle<I, O> implements Closeable {
      * @param deadline the latest instant the delegate may still be invoked at, or {@code null}
      *     when the caller owns no deadline
      * @return the provider-neutral response model
+     * @throws FunctionDeadlineExceededException if {@code deadline} has already passed
      * @throws Exception the mapped failure, if the delegate call fails
      */
+    @SuppressWarnings("checkstyle:IllegalCatch")
     public O handle(final I input, final Instant deadline) throws Exception {
         if (deadline != null) {
             final Instant now = Instant.now();
@@ -104,9 +106,9 @@ public final class ServerlessFunctionLifecycle<I, O> implements Closeable {
             final O result = delegate.handle(input);
             telemetry.onInvokeComplete(System.nanoTime() - start);
             return result;
-        } catch (Exception e) {
-            telemetry.onInvokeFailure(e);
-            throw e;
+        } catch (Exception invocationFailure) {
+            telemetry.onInvokeFailure(invocationFailure);
+            throw invocationFailure;
         }
     }
 
@@ -135,6 +137,7 @@ public final class ServerlessFunctionLifecycle<I, O> implements Closeable {
         }
     }
 
+    @SuppressWarnings("checkstyle:IllegalCatch")
     private void initializeOnce(final CompletableFuture<AppbaseFunction<I, O>> target) {
         telemetry.onInitStart();
         final long start = System.nanoTime();
@@ -155,11 +158,11 @@ public final class ServerlessFunctionLifecycle<I, O> implements Closeable {
             }
             target.complete(instance);
             telemetry.onInitSuccess(System.nanoTime() - start);
-        } catch (Throwable t) {
-            final FunctionBootstrapException bootstrapFailure = t instanceof FunctionBootstrapException
-                    ? (FunctionBootstrapException) t
-                    : new FunctionBootstrapException(
-                            "Bootstrap initialization failed -- failing closed", t);
+        } catch (Throwable initFailure) {
+            final FunctionBootstrapException bootstrapFailure = initFailure instanceof FunctionBootstrapException ?
+                    (FunctionBootstrapException) initFailure :
+                    new FunctionBootstrapException(
+                            "Bootstrap initialization failed -- failing closed", initFailure);
             telemetry.onInitFailure(bootstrapFailure);
             target.completeExceptionally(bootstrapFailure);
             // Don't cache the failure: let the next invocation retry bootstrap from a clean slate.
@@ -170,15 +173,15 @@ public final class ServerlessFunctionLifecycle<I, O> implements Closeable {
     private AppbaseFunction<I, O> awaitDelegate(final CompletableFuture<AppbaseFunction<I, O>> future) {
         try {
             return future.get();
-        } catch (ExecutionException e) {
-            final Throwable cause = e.getCause();
+        } catch (ExecutionException executionFailure) {
+            final Throwable cause = executionFailure.getCause();
             if (cause instanceof FunctionBootstrapException) {
                 throw (FunctionBootstrapException) cause;
             }
             throw new FunctionBootstrapException("Bootstrap initialization failed -- failing closed", cause);
-        } catch (InterruptedException e) {
+        } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
-            throw new FunctionBootstrapException("Interrupted while waiting for bootstrap", e);
+            throw new FunctionBootstrapException("Interrupted while waiting for bootstrap", interrupted);
         }
     }
 
@@ -199,10 +202,10 @@ public final class ServerlessFunctionLifecycle<I, O> implements Closeable {
         final AppbaseFunction<I, O> delegate;
         try {
             delegate = existing.get();
-        } catch (InterruptedException e) {
+        } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             return;
-        } catch (ExecutionException e) {
+        } catch (ExecutionException executionFailure) {
             // Already-failed futures are never left cached by initializeOnce(); defensive only.
             return;
         }
@@ -215,19 +218,19 @@ public final class ServerlessFunctionLifecycle<I, O> implements Closeable {
         final CompletableFuture<Void> closeTask = CompletableFuture.runAsync(() -> {
             try {
                 delegate.close();
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
+            } catch (IOException closeFailure) {
+                throw new UncheckedIOException(closeFailure);
             }
         });
         try {
             closeTask.get(closeTimeout.toMillis(), TimeUnit.MILLISECONDS);
-        } catch (TimeoutException e) {
-            throw new IOException("close() exceeded bound of " + closeTimeout, e);
-        } catch (InterruptedException e) {
+        } catch (TimeoutException timedOut) {
+            throw new IOException("close() exceeded bound of " + closeTimeout, timedOut);
+        } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
-            throw new IOException("close() interrupted before the bound of " + closeTimeout, e);
-        } catch (ExecutionException e) {
-            final Throwable cause = e.getCause();
+            throw new IOException("close() interrupted before the bound of " + closeTimeout, interrupted);
+        } catch (ExecutionException executionFailure) {
+            final Throwable cause = executionFailure.getCause();
             if (cause instanceof IOException) {
                 throw (IOException) cause;
             }
