@@ -26,6 +26,7 @@ import reactor.core.publisher.Mono;
 import java.time.Duration;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * The N01 shared contract kit's structural half: a {@link FunctionInvoker} base that fixes, by
@@ -68,12 +69,15 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * state the cancelled caller will ever observe. What it does instead: if cancellation reaches this
  * class before {@link #dispatch} was ever subscribed, nothing provider-side happened and there is
  * nothing ambiguous to record. If cancellation reaches this class after {@link #dispatch} was
- * subscribed -- dispatch may or may not have reached the provider -- {@link
- * #auditPossibleDispatchDuringCancellation} runs, specifically because the library itself has no
- * subscriber left to report {@link InvokeResult#outcomeUnknown} to; the default implementation
- * does nothing, so a leaf that cares must override it to record the ambiguity through its own
- * telemetry/audit channel, following the same no-raw-payload, no-raw-cause-message sanitization
- * discipline the rest of this package follows. A caller-applied timeout is different: it is
+ * subscribed -- dispatch may or may not have reached the provider -- this ambiguity is recorded
+ * mandatorily, by this class itself, in {@link #possibleOutcomeUnknownFromCancellationCount()};
+ * {@link #auditPossibleDispatchDuringCancellation} also runs at the same moment, specifically
+ * because the library itself has no subscriber left to report {@link
+ * InvokeResult#outcomeUnknown} to, but that hook is additive -- a leaf's own telemetry/audit
+ * channel, following the same no-raw-payload, no-raw-cause-message sanitization discipline the
+ * rest of this package follows -- never a requirement for the ambiguity itself to be recorded; a
+ * leaf that never overrides it (the default implementation does nothing) still leaves the count
+ * correctly incremented. A caller-applied timeout is different: it is
  * observable, not silent, and {@link #invokeWithTimeout} is the reusable mechanism that maps it to
  * {@link InvokeResult#notDispatched} or {@link InvokeResult#outcomeUnknown} using this class's own
  * internal dispatch-phase state, independent of whether a leaf overrides the cancellation hook.
@@ -88,6 +92,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * @since 2.0.0
  */
 public abstract class AbstractSequencedFunctionInvoker implements FunctionInvoker {
+
+    private final AtomicInteger possibleOutcomeUnknownFromCancellationCount = new AtomicInteger();
 
     @Override
     public final Mono<InvokeResult> invoke(final FunctionRef ref, final Payload payload) {
@@ -157,8 +163,27 @@ public abstract class AbstractSequencedFunctionInvoker implements FunctionInvoke
                                     .switchIfEmpty(Mono.error(() -> new AppbaseRuntimeException(
                                             "dispatch() completed without emitting a DispatchOutcome, " +
                                                     "violating FunctionInvoker's exactly-one-result contract")))
-                                    .doOnCancel(() -> auditPossibleDispatchDuringCancellation(ref, payload));
+                                    .doOnCancel(() -> {
+                                        possibleOutcomeUnknownFromCancellationCount.incrementAndGet();
+                                        auditPossibleDispatchDuringCancellation(ref, payload);
+                                    });
                         })))));
+    }
+
+    /**
+     * How many times a true cancellation has reached this instance after {@link #dispatch} was
+     * subscribed. Incremented by this class itself, unconditionally, every time -- this is the
+     * reusable kit's own mandatory record of the {@link InvokeResult#outcomeUnknown} ambiguity a
+     * true cancellation can never otherwise deliver, independent of whatever {@link
+     * #auditPossibleDispatchDuringCancellation} does: a leaf that never overrides that hook (its
+     * default implementation remains a no-op, for a leaf's own additional telemetry channel only)
+     * still leaves this count correctly incremented, because incrementing it is not that hook's
+     * responsibility to begin with.
+     *
+     * @return the number of true post-dispatch cancellations this instance has recorded
+     */
+    public final int possibleOutcomeUnknownFromCancellationCount() {
+        return possibleOutcomeUnknownFromCancellationCount.get();
     }
 
     /**
@@ -216,10 +241,12 @@ public abstract class AbstractSequencedFunctionInvoker implements FunctionInvoke
 
     /**
      * Runs when the caller cancels after {@link #dispatch} was subscribed, so the library itself
-     * has no subscriber left to report {@link InvokeResult#outcomeUnknown} to. The default
-     * implementation does nothing; a leaf that wants the ambiguity recorded overrides this to
-     * write it to its own telemetry/audit channel, never echoing a raw {@link Payload} body, a raw
-     * metadata value, or a cause's own message.
+     * has no subscriber left to report {@link InvokeResult#outcomeUnknown} to. {@link
+     * #possibleOutcomeUnknownFromCancellationCount()} already records this ambiguity
+     * unconditionally, regardless of what this method does; overriding it is for a leaf's own
+     * additional telemetry/audit channel only, never a requirement for the ambiguity itself to be
+     * recorded. The default implementation does nothing. An override must never echo a raw {@link
+     * Payload} body, a raw metadata value, or a cause's own message.
      *
      * @param ref the function reference {@link #invoke} was called with
      * @param payload the payload {@link #invoke} was called with

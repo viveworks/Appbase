@@ -49,9 +49,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * called at most once per {@link #invoke} call (default no-retry) as distinct from whatever retry
  * a provider manages internally, a proven (not merely asserted) pre-dispatch transport retry to
  * both failure and eventual success, the idempotency target-deduplication prerequisite proven
- * against a real deduplicating (and a fail-closed non-deduplicating) fake target, cancellation
- * handled through the audit hook rather than an impossible delivered signal, and the production
- * {@link AbstractSequencedFunctionInvoker#invokeWithTimeout} mechanism that turns a caller-applied
+ * against a real deduplicating (and a fail-closed non-deduplicating) fake target, a true
+ * cancellation after dispatch mandatorily recorded in {@link
+ * AbstractSequencedFunctionInvoker#possibleOutcomeUnknownFromCancellationCount} by the base class
+ * itself regardless of whether a leaf overrides the additive audit hook, and the production {@link
+ * AbstractSequencedFunctionInvoker#invokeWithTimeout} mechanism that turns a caller-applied
  * timeout into an observable {@link DispatchState#NOT_DISPATCHED} or {@link
  * DispatchState#OUTCOME_UNKNOWN} {@link InvokeResult} rather than a raw {@link TimeoutException},
  * using the base class's own internal dispatch-phase state rather than a fake-only counter.
@@ -308,6 +310,25 @@ class SequencedFunctionInvokerTest {
                 .verify(Duration.ofSeconds(5));
         assertTrue(audited.get(), "cancellation after dispatch was subscribed must reach the audit hook");
         assertEquals(1, invoker.dispatchCallCount());
+        assertEquals(1, invoker.possibleOutcomeUnknownFromCancellationCount(),
+                "the mandatory record is independent of, and in addition to, the leaf's own audit hook");
+    }
+
+    @Test
+    void cancellationAfterDispatchWasSubscribed_recordsMandatorily_evenWithTheDefaultNoOpAuditHook() {
+        // a true Reactor cancellation (StepVerifier#thenCancel -- a real cancelled subscriber,
+        // never delivered any terminal signal), not invokeWithTimeout()'s surviving-subscriber
+        // timeout mapping, which is a different observable event entirely. The overridable audit
+        // hook is left at its default no-op (succeedingThrough passes no cancellation callback):
+        // this proves the reusable kit's own record happens regardless, because incrementing it
+        // was never that hook's responsibility to begin with.
+        final RecordingSequencedFunctionInvoker invoker = RecordingSequencedFunctionInvoker.succeedingThrough(Mono::never);
+        StepVerifier.create(invoker.invoke(REF, PAYLOAD))
+                .thenAwait(Duration.ofMillis(10))
+                .thenCancel()
+                .verify(Duration.ofSeconds(5));
+        assertEquals(1, invoker.possibleOutcomeUnknownFromCancellationCount(),
+                "the reusable kit must record this ambiguity itself, regardless of any leaf's own audit hook");
     }
 
     @Test
@@ -324,6 +345,8 @@ class SequencedFunctionInvokerTest {
                 .verify(Duration.ofSeconds(5));
         assertFalse(audited.get(), "nothing dispatch-side happened, so there is nothing ambiguous to audit");
         assertEquals(0, invoker.dispatchCallCount());
+        assertEquals(0, invoker.possibleOutcomeUnknownFromCancellationCount(),
+                "nothing dispatch-side happened, so the mandatory record must not increment either");
     }
 
     @Test

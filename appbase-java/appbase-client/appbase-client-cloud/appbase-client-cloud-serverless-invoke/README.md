@@ -25,8 +25,12 @@ define the kit, it only proves it holds across providers.
   `FunctionInvoker` base with a `final invoke()` that fixes, by construction, the exact
   `authorize()` -> `lookupClient()` -> `dispatch()` sequencing the merged Plan requires (a leaf
   cannot reorder, skip, or race them), calls `dispatch()` at most once per call (default
-  no-retry), and routes an after-dispatch cancellation to an overridable audit hook instead of
-  pretending a cancelled caller can still receive an `InvokeResult`. The state boundary itself is
+  no-retry), and mandatorily records a true post-dispatch cancellation's ambiguity itself in
+  `possibleOutcomeUnknownFromCancellationCount()` -- not something an overridable hook can be
+  skipped into omitting -- instead of pretending a cancelled caller can still receive an
+  `InvokeResult`; an additive `auditPossibleDispatchDuringCancellation` hook remains available for
+  a leaf's own telemetry channel, but recording the ambiguity itself was never that hook's
+  responsibility. The state boundary itself is
   enforced by `dispatch()`'s return type, not merely documented: a leaf's `dispatch()` returns a
   `DispatchOutcome`, which has no factory for `NOT_DISPATCHED`, so a post-dispatch path cannot
   claim the provider was never called. It also enforces `FunctionInvoker#invoke`'s own
@@ -152,12 +156,13 @@ remote function (e.g. double-charging, double-sending) on an ambiguous outcome.
 | `ACCEPTED` | The provider acknowledged an asynchronous invocation; its own completion is not yet known to this call. | No, by default -- see idempotency-key exception above. |
 | `COMPLETED` (no failure) | A terminal success response is known. | N/A -- already finished. |
 | `COMPLETED` (with failure) | A terminal provider-reported function/transport error is known. | No, by default -- see idempotency-key exception above. |
-| `OUTCOME_UNKNOWN` | Dispatch may have happened; the client cannot prove the remote outcome either way (a post-dispatch `invokeWithTimeout()` timeout, or a cancellation `AbstractSequencedFunctionInvoker`'s audit hook recorded). | No -- this is exactly the ambiguous case the no-default-retry rule exists to protect. |
+| `OUTCOME_UNKNOWN` | Dispatch may have happened; the client cannot prove the remote outcome either way (a post-dispatch `invokeWithTimeout()` timeout, or a cancellation `AbstractSequencedFunctionInvoker` mandatorily recorded). | No -- this is exactly the ambiguous case the no-default-retry rule exists to protect. |
 
 Reactive timeout and cancellation are not the same observable event; see `FunctionInvoker`'s own
 javadoc for the full distinction, `AbstractSequencedFunctionInvoker#invokeWithTimeout` for the
-reusable timeout mechanism, and `SequencedFunctionInvokerTest` for the proof that a true
-cancellation after dispatch reaches the audit hook rather than a signal nobody can receive.
+reusable timeout mechanism, `AbstractSequencedFunctionInvoker#possibleOutcomeUnknownFromCancellationCount`
+for the mandatory post-dispatch-cancellation record, and `SequencedFunctionInvokerTest` for the
+proof that this record increments on a true cancellation even with the default no-op audit hook.
 
 ## Credentials and clients
 
