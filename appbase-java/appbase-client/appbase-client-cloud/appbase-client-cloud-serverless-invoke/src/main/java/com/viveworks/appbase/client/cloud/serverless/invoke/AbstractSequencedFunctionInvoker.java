@@ -46,7 +46,16 @@ import reactor.core.publisher.Mono;
  * -- the second attempt is the first one that ever reaches the provider. Once {@link #dispatch}
  * has run, this type makes no claim either way about a second attempt's safety; that is the
  * caller-supplied-idempotency-key case the merged Plan separately describes, not something this
- * class decides on a leaf's behalf.
+ * class decides on a leaf's behalf. This is a structural guarantee, not merely a documented one:
+ * {@link #dispatch} returns a {@link DispatchOutcome}, whose own public factories admit only
+ * {@link DispatchState#ACCEPTED}, {@link DispatchState#COMPLETED}, or {@link
+ * DispatchState#OUTCOME_UNKNOWN} -- a leaf cannot construct one claiming {@link
+ * DispatchState#NOT_DISPATCHED} after the provider call has run, because {@link DispatchOutcome}
+ * has no factory for it. {@link #dispatch} never decides this invoker's no-retry policy itself;
+ * whatever retry the provider manages internally after accepting a request (for example, a
+ * provider's own asynchronous-invocation retry) is outside this class's control either way, and
+ * is distinct from -- not an instance of -- the retry this javadoc describes, which is about
+ * whether *this invoker's own code* calls {@link #dispatch} again.
  *
  * <p><b>Cancellation versus timeout (see {@link FunctionInvoker} for the full distinction).</b>
  * A true Reactor cancellation of the returned {@link Mono} never delivers any terminal signal to
@@ -84,6 +93,7 @@ public abstract class AbstractSequencedFunctionInvoker implements FunctionInvoke
                 .switchIfEmpty(Mono.defer(() -> lookupClient(ref, payload)
                         .flatMap(failure -> Mono.just(InvokeResult.notDispatched(failure)))
                         .switchIfEmpty(Mono.defer(() -> dispatch(ref, payload)
+                                .map(DispatchOutcome::toInvokeResult)
                                 .doOnCancel(() -> auditPossibleDispatchDuringCancellation(ref, payload)))))));
     }
 
@@ -110,14 +120,17 @@ public abstract class AbstractSequencedFunctionInvoker implements FunctionInvoke
 
     /**
      * Runs only after both {@link #authorize} and {@link #lookupClient} completed empty
-     * (succeeded). Performs the real provider dispatch and maps its outcome to an {@link
-     * InvokeResult}; called at most once per {@link #invoke} call.
+     * (succeeded). Performs the real provider dispatch; called at most once per {@link #invoke}
+     * call. The return type itself enforces the state boundary: a {@link DispatchOutcome} can
+     * never claim {@link DispatchState#NOT_DISPATCHED}, so this method cannot contradict the
+     * guarantee that a {@link DispatchState#NOT_DISPATCHED} outcome always means the provider was
+     * never called.
      *
      * @param ref the function reference {@link #invoke} was called with
      * @param payload the exact payload instance {@link #invoke} was called with
      * @return a {@link Mono} resolving to the dispatch outcome
      */
-    protected abstract Mono<InvokeResult> dispatch(FunctionRef ref, Payload payload);
+    protected abstract Mono<DispatchOutcome> dispatch(FunctionRef ref, Payload payload);
 
     /**
      * Runs when the caller cancels after {@link #dispatch} was subscribed, so the library itself

@@ -26,9 +26,19 @@ define the kit, it only proves it holds across providers.
   `authorize()` -> `lookupClient()` -> `dispatch()` sequencing the merged Plan requires (a leaf
   cannot reorder, skip, or race them), calls `dispatch()` at most once per call (default
   no-retry), and routes an after-dispatch cancellation to an overridable audit hook instead of
-  pretending a cancelled caller can still receive an `InvokeResult`. See its own javadoc for the
-  full reasoning; see `SequencedFunctionInvokerTest` for the fake-boundary proof N02-N04 inherit
-  unchanged by extending this class.
+  pretending a cancelled caller can still receive an `InvokeResult`. The state boundary itself is
+  enforced by `dispatch()`'s return type, not merely documented: a leaf's `dispatch()` returns a
+  `DispatchOutcome`, which has no factory for `NOT_DISPATCHED`, so a post-dispatch path cannot
+  claim the provider was never called. See its own javadoc for the full reasoning; see
+  `SequencedFunctionInvokerTest` for the fake-boundary proof N02-N04 inherit unchanged by
+  extending this class, including every dispatch-state transition, the observable pre-versus-
+  post-dispatch timeout mapping, a proven (not merely asserted) pre-dispatch transport retry, the
+  idempotency target-deduplication prerequisite, and this invoker's own no-retry policy as
+  distinct from whatever retry a provider manages internally.
+- `DispatchOutcome` -- what a leaf's `dispatch()` may return: `accepted`/`completed`/
+  `completedWithFailure`/`outcomeUnknown` only. There is deliberately no `notDispatched` factory,
+  so `AbstractSequencedFunctionInvoker`'s "`NOT_DISPATCHED` means dispatch provably never ran"
+  guarantee cannot be contradicted by a leaf's own `dispatch()` implementation.
 - `SanitizedTelemetryAssertions` (test-jar `testkit` package) -- the shared contract kit's
   sanitized-telemetry half: one assertion (`assertNeverContains`) a leaf's own test reuses against
   its own `toString()`/`getMessage()` output, so a leaf does not have to invent this check itself.
@@ -102,8 +112,8 @@ final class LambdaFunctionInvoker extends AbstractSequencedFunctionInvoker {
         // real AWS client/account/region/function-name resolution
     }
     @Override
-    protected Mono<InvokeResult> dispatch(FunctionRef ref, Payload payload) {
-        // the real Lambda SDK call, mapped to InvokeResult's per-state factories
+    protected Mono<DispatchOutcome> dispatch(FunctionRef ref, Payload payload) {
+        // the real Lambda SDK call, mapped to DispatchOutcome's per-state factories
     }
 }
 

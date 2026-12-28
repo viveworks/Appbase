@@ -36,7 +36,7 @@ final class RecordingSequencedFunctionInvoker extends AbstractSequencedFunctionI
 
     private final Supplier<Mono<FunctionInvocationException>> authorizeScript;
     private final Supplier<Mono<FunctionInvocationException>> lookupClientScript;
-    private final Supplier<Mono<InvokeResult>> dispatchScript;
+    private final Supplier<Mono<DispatchOutcome>> dispatchScript;
     private final Runnable cancellationAuditHook;
 
     private final AtomicInteger authorizeCalls = new AtomicInteger();
@@ -49,7 +49,7 @@ final class RecordingSequencedFunctionInvoker extends AbstractSequencedFunctionI
     RecordingSequencedFunctionInvoker(
             final Supplier<Mono<FunctionInvocationException>> authorizeScript,
             final Supplier<Mono<FunctionInvocationException>> lookupClientScript,
-            final Supplier<Mono<InvokeResult>> dispatchScript,
+            final Supplier<Mono<DispatchOutcome>> dispatchScript,
             final Runnable cancellationAuditHook)
     {
         this.authorizeScript = authorizeScript;
@@ -58,7 +58,7 @@ final class RecordingSequencedFunctionInvoker extends AbstractSequencedFunctionI
         this.cancellationAuditHook = cancellationAuditHook;
     }
 
-    static RecordingSequencedFunctionInvoker succeedingThrough(final Supplier<Mono<InvokeResult>> dispatchScript) {
+    static RecordingSequencedFunctionInvoker succeedingThrough(final Supplier<Mono<DispatchOutcome>> dispatchScript) {
         return new RecordingSequencedFunctionInvoker(Mono::empty, Mono::empty, dispatchScript, null);
     }
 
@@ -70,7 +70,7 @@ final class RecordingSequencedFunctionInvoker extends AbstractSequencedFunctionI
         return new RecordingSequencedFunctionInvoker(
                 () -> Mono.just(failure),
                 Mono::empty,
-                () -> Mono.just(InvokeResult.accepted("should-never-be-reached")),
+                () -> Mono.just(DispatchOutcome.accepted("should-never-be-reached")),
                 null);
     }
 
@@ -78,12 +78,12 @@ final class RecordingSequencedFunctionInvoker extends AbstractSequencedFunctionI
         return new RecordingSequencedFunctionInvoker(
                 Mono::empty,
                 () -> Mono.just(failure),
-                () -> Mono.just(InvokeResult.accepted("should-never-be-reached")),
+                () -> Mono.just(DispatchOutcome.accepted("should-never-be-reached")),
                 null);
     }
 
     static RecordingSequencedFunctionInvoker withCancellationAudit(
-            final Supplier<Mono<InvokeResult>> dispatchScript, final Runnable cancellationAuditHook)
+            final Supplier<Mono<DispatchOutcome>> dispatchScript, final Runnable cancellationAuditHook)
     {
         return new RecordingSequencedFunctionInvoker(Mono::empty, Mono::empty, dispatchScript, cancellationAuditHook);
     }
@@ -101,7 +101,7 @@ final class RecordingSequencedFunctionInvoker extends AbstractSequencedFunctionI
                 },
                 () -> {
                     order.add("dispatch");
-                    return Mono.just(InvokeResult.accepted(providerRequestId));
+                    return Mono.just(DispatchOutcome.accepted(providerRequestId));
                 },
                 null);
     }
@@ -119,7 +119,7 @@ final class RecordingSequencedFunctionInvoker extends AbstractSequencedFunctionI
     }
 
     @Override
-    protected Mono<InvokeResult> dispatch(final FunctionRef ref, final Payload payload) {
+    protected Mono<DispatchOutcome> dispatch(final FunctionRef ref, final Payload payload) {
         dispatchCalls.incrementAndGet();
         lastDispatchRef = ref;
         lastDispatchPayload = payload;
