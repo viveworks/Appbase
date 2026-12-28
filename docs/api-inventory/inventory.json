@@ -638,7 +638,7 @@
     "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-serverless-invoke",
     "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-serverless-invoke",
     "packages": [
-      {"basis": "artifact", "classification": "implementation-detail", "package": "com.viveworks.appbase.client.cloud.serverless.invoke", "public_members": 34, "public_type_count": 9, "reason": "artifact is internal-implementation", "undocumented_members": 9, "undocumented_types": 0}
+      {"basis": "artifact", "classification": "implementation-detail", "package": "com.viveworks.appbase.client.cloud.serverless.invoke", "public_members": 35, "public_type_count": 9, "reason": "artifact is internal-implementation", "undocumented_members": 9, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "internal-implementation",

@@ -23,6 +23,10 @@ import com.viveworks.appbase.core.AppbaseRuntimeException;
 import com.viveworks.appbase.core.util.AppbaseUtil;
 import reactor.core.publisher.Mono;
 
+import java.time.Duration;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
+
 /**
  * The N01 shared contract kit's structural half: a {@link FunctionInvoker} base that fixes, by
  * construction rather than by convention, the exact three-stage sequencing the merged Plan
@@ -69,7 +73,10 @@ import reactor.core.publisher.Mono;
  * subscriber left to report {@link InvokeResult#outcomeUnknown} to; the default implementation
  * does nothing, so a leaf that cares must override it to record the ambiguity through its own
  * telemetry/audit channel, following the same no-raw-payload, no-raw-cause-message sanitization
- * discipline the rest of this package follows.
+ * discipline the rest of this package follows. A caller-applied timeout is different: it is
+ * observable, not silent, and {@link #invokeWithTimeout} is the reusable mechanism that maps it to
+ * {@link InvokeResult#notDispatched} or {@link InvokeResult#outcomeUnknown} using this class's own
+ * internal dispatch-phase state, independent of whether a leaf overrides the cancellation hook.
  *
  * <p><b>Idempotency-key propagation prerequisite.</b> {@link #dispatch} always receives the exact
  * same {@link Payload} instance {@link #invoke} was called with (never a copy), so a leaf's own
@@ -86,6 +93,54 @@ public abstract class AbstractSequencedFunctionInvoker implements FunctionInvoke
     public final Mono<InvokeResult> invoke(final FunctionRef ref, final Payload payload) {
         AppbaseUtil.notNull(ref, "ref");
         AppbaseUtil.notNull(payload, "payload");
+        return sequencedInvoke(ref, payload, null);
+    }
+
+    /**
+     * The reusable phase/outcome mechanism {@link FunctionInvoker}'s own javadoc describes as "the
+     * caller's own wrapper": applies {@code timeout} to {@link #invoke}, and maps a resulting
+     * {@link TimeoutException} to an observable {@link InvokeResult} instead of leaving a raw
+     * reactive error for the caller to interpret unaided -- {@link InvokeResult#notDispatched} if
+     * {@link #dispatch} had not yet started when the timeout fired, {@link
+     * InvokeResult#outcomeUnknown} if it had. The decision is made from this class's own internal
+     * dispatch-phase state, not from a leaf's own telemetry or any override of {@link
+     * #auditPossibleDispatchDuringCancellation}; a leaf that never overrides that default no-op
+     * hook still gets a correctly mapped {@link InvokeResult} from this method. Does not change
+     * {@link #invoke}'s own two-argument contract -- this is an additive convenience, never
+     * required, that a caller may use instead of composing {@code Mono.timeout} by hand.
+     *
+     * @param ref the function reference to invoke
+     * @param payload the payload to invoke it with
+     * @param timeout the maximum duration to wait before mapping an overrun to an {@link
+     *         InvokeResult} as described above
+     * @return a {@link Mono} resolving to exactly one {@link InvokeResult}, never erroring with a
+     *         {@link TimeoutException} itself
+     */
+    public final Mono<InvokeResult> invokeWithTimeout(
+            final FunctionRef ref, final Payload payload, final Duration timeout)
+    {
+        AppbaseUtil.notNull(ref, "ref");
+        AppbaseUtil.notNull(payload, "payload");
+        AppbaseUtil.notNull(timeout, "timeout");
+        return Mono.defer(() -> {
+            final AtomicBoolean dispatchStarted = new AtomicBoolean(false);
+            return sequencedInvoke(ref, payload, dispatchStarted)
+                    .timeout(timeout)
+                    .onErrorResume(TimeoutException.class, e -> Mono.just(dispatchStarted.get() ?
+                            InvokeResult.outcomeUnknown(null) :
+                            InvokeResult.notDispatched(FunctionInvocationException.forFunction("invoke", ref, e))));
+        });
+    }
+
+    /**
+     * The shared sequencing core {@link #invoke} and {@link #invokeWithTimeout} both build on.
+     *
+     * @param dispatchStarted if non-null, set exactly once, immediately before {@link #dispatch}
+     *         is subscribed -- never before, never if {@link #dispatch} is never reached
+     */
+    private Mono<InvokeResult> sequencedInvoke(
+            final FunctionRef ref, final Payload payload, final AtomicBoolean dispatchStarted)
+    {
         // Mono.defer at every stage, including this outermost one: authorize() itself must not
         // run before subscription either, the same "not eagerly on assembly" contract
         // FunctionInvoker's own javadoc documents for invoke() as a whole.
@@ -93,12 +148,17 @@ public abstract class AbstractSequencedFunctionInvoker implements FunctionInvoke
                 .flatMap(failure -> Mono.just(InvokeResult.notDispatched(failure)))
                 .switchIfEmpty(Mono.defer(() -> lookupClient(ref, payload)
                         .flatMap(failure -> Mono.just(InvokeResult.notDispatched(failure)))
-                        .switchIfEmpty(Mono.defer(() -> dispatch(ref, payload)
-                                .map(DispatchOutcome::toInvokeResult)
-                                .switchIfEmpty(Mono.error(() -> new AppbaseRuntimeException(
-                                        "dispatch() completed without emitting a DispatchOutcome, " +
-                                                "violating FunctionInvoker's exactly-one-result contract")))
-                                .doOnCancel(() -> auditPossibleDispatchDuringCancellation(ref, payload)))))));
+                        .switchIfEmpty(Mono.defer(() -> {
+                            if (dispatchStarted != null) {
+                                dispatchStarted.set(true);
+                            }
+                            return dispatch(ref, payload)
+                                    .map(DispatchOutcome::toInvokeResult)
+                                    .switchIfEmpty(Mono.error(() -> new AppbaseRuntimeException(
+                                            "dispatch() completed without emitting a DispatchOutcome, " +
+                                                    "violating FunctionInvoker's exactly-one-result contract")))
+                                    .doOnCancel(() -> auditPossibleDispatchDuringCancellation(ref, payload));
+                        })))));
     }
 
     /**
@@ -113,7 +173,11 @@ public abstract class AbstractSequencedFunctionInvoker implements FunctionInvoke
 
     /**
      * Runs only after {@link #authorize} completed empty (succeeded), always to completion before
-     * {@link #dispatch} is even constructed.
+     * {@link #dispatch} is even constructed. Resolving the concrete provider client (account/
+     * region/function-name or equivalent) is itself a network operation for most leaves, so a
+     * failure here -- unlike an {@link #authorize} rejection, which is a logical decision, not a
+     * connectivity one -- is the merged Plan's "proven pre-dispatch transport failure: nothing was
+     * sent" retry exception in its most literal form.
      *
      * @param ref the function reference {@link #invoke} was called with
      * @param payload the payload {@link #invoke} was called with

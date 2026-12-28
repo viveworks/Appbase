@@ -37,12 +37,15 @@ define the kit, it only proves it holds across providers.
   `InvokeResult`. See its own javadoc for the full reasoning; see `SequencedFunctionInvokerTest`
   (and `DeduplicatingFunctionInvoker` for the idempotency proof) for the fake-boundary proof
   N02-N04 inherit unchanged by extending this class, including every dispatch-state transition,
-  the documented caller-side wrapper that turns a caller-applied `Mono.timeout` into an observable
-  `NOT_DISPATCHED`/`OUTCOME_UNKNOWN` `InvokeResult` rather than a raw `TimeoutException`, a proven
-  (not merely asserted) pre-dispatch transport retry to both failure and eventual success, the
-  idempotency target-deduplication prerequisite proven against a real deduplicating (and a
-  fail-closed non-deduplicating) fake target, and this invoker's own no-retry policy as distinct
-  from whatever retry a provider manages internally.
+  the production `invokeWithTimeout()` reusable mechanism -- not a test-only helper -- that turns
+  a caller-applied timeout into an observable `NOT_DISPATCHED`/`OUTCOME_UNKNOWN` `InvokeResult`
+  rather than a raw `TimeoutException`, using this class's own internal dispatch-phase state so
+  even a leaf that never overrides the cancellation audit hook still gets a correctly mapped
+  result, a proven (not merely asserted) pre-dispatch transport retry against the genuine
+  `lookupClient()` boundary (not a renamed `authorize()` failure) to both failure and eventual
+  success, the idempotency target-deduplication prerequisite proven against a real deduplicating
+  (and a fail-closed non-deduplicating) fake target, and this invoker's own no-retry policy as
+  distinct from whatever retry a provider manages internally.
 - `DispatchOutcome` -- what a leaf's `dispatch()` may return: `accepted`/`completed`/
   `completedWithFailure`/`outcomeUnknown` only. There is deliberately no `notDispatched` factory,
   so `AbstractSequencedFunctionInvoker`'s "`NOT_DISPATCHED` means dispatch provably never ran"
@@ -149,10 +152,11 @@ remote function (e.g. double-charging, double-sending) on an ambiguous outcome.
 | `ACCEPTED` | The provider acknowledged an asynchronous invocation; its own completion is not yet known to this call. | No, by default -- see idempotency-key exception above. |
 | `COMPLETED` (no failure) | A terminal success response is known. | N/A -- already finished. |
 | `COMPLETED` (with failure) | A terminal provider-reported function/transport error is known. | No, by default -- see idempotency-key exception above. |
-| `OUTCOME_UNKNOWN` | Dispatch may have happened; the client cannot prove the remote outcome either way (post-dispatch timeout, or a cancellation `AbstractSequencedFunctionInvoker`'s audit hook recorded). | No -- this is exactly the ambiguous case the no-default-retry rule exists to protect. |
+| `OUTCOME_UNKNOWN` | Dispatch may have happened; the client cannot prove the remote outcome either way (a post-dispatch `invokeWithTimeout()` timeout, or a cancellation `AbstractSequencedFunctionInvoker`'s audit hook recorded). | No -- this is exactly the ambiguous case the no-default-retry rule exists to protect. |
 
 Reactive timeout and cancellation are not the same observable event; see `FunctionInvoker`'s own
-javadoc for the full distinction, and `SequencedFunctionInvokerTest` for the proof that a true
+javadoc for the full distinction, `AbstractSequencedFunctionInvoker#invokeWithTimeout` for the
+reusable timeout mechanism, and `SequencedFunctionInvokerTest` for the proof that a true
 cancellation after dispatch reaches the audit hook rather than a signal nobody can receive.
 
 ## Credentials and clients

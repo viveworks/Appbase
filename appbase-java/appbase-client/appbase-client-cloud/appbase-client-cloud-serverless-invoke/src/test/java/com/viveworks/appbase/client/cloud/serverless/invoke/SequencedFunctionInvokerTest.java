@@ -50,32 +50,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * a provider manages internally, a proven (not merely asserted) pre-dispatch transport retry to
  * both failure and eventual success, the idempotency target-deduplication prerequisite proven
  * against a real deduplicating (and a fail-closed non-deduplicating) fake target, cancellation
- * handled through the audit hook rather than an impossible delivered signal, and the documented
- * caller-side wrapper pattern that turns a caller-applied {@code Mono.timeout} into an observable
- * {@link DispatchState#NOT_DISPATCHED} or {@link DispatchState#OUTCOME_UNKNOWN} {@link
- * InvokeResult} rather than a raw {@link TimeoutException}.
+ * handled through the audit hook rather than an impossible delivered signal, and the production
+ * {@link AbstractSequencedFunctionInvoker#invokeWithTimeout} mechanism that turns a caller-applied
+ * timeout into an observable {@link DispatchState#NOT_DISPATCHED} or {@link
+ * DispatchState#OUTCOME_UNKNOWN} {@link InvokeResult} rather than a raw {@link TimeoutException},
+ * using the base class's own internal dispatch-phase state rather than a fake-only counter.
  */
 class SequencedFunctionInvokerTest {
 
     private static final FunctionRef REF = new FunctionRef(CloudProvider.AWS, InvocationKind.DIRECT, "my-function");
     private static final Payload PAYLOAD = new Payload(new byte[] {1, 2, 3}, Collections.emptyMap(), "idem-1");
-
-    /**
-     * The documented caller-side wrapper {@link FunctionInvoker}'s own javadoc describes: a
-     * caller-applied {@code Mono.timeout} is mapped to {@link InvokeResult#notDispatched} if
-     * dispatch never started, or {@link InvokeResult#outcomeUnknown} if it did -- using {@code
-     * dispatchCallCount()} as the caller's own telemetry signal, exactly as a leaf overriding
-     * {@code auditPossibleDispatchDuringCancellation} would record it through its own channel.
-     */
-    private static Mono<InvokeResult> withObservableTimeoutMapping(
-            final RecordingSequencedFunctionInvoker invoker, final Duration timeout)
-    {
-        return invoker.invoke(REF, PAYLOAD)
-                .timeout(timeout)
-                .onErrorResume(TimeoutException.class, e -> Mono.just(invoker.dispatchCallCount() > 0 ?
-                        InvokeResult.outcomeUnknown(null) :
-                        InvokeResult.notDispatched(FunctionInvocationException.forFunction("invoke", REF, e))));
-    }
 
     @Test
     void stagesRunInOrder_authorizeThenLookupClientThenDispatch() {
@@ -147,23 +131,30 @@ class SequencedFunctionInvokerTest {
     }
 
     @Test
-    void provenPreDispatchTransportRetry_firstAttemptFailsPreDispatch_retrySucceeds_dispatchRunsExactlyOnce() {
-        // the retry exception's actual payoff: a genuinely transient pre-dispatch transport
-        // failure (fails once, then the same target succeeds) can be retried all the way to a
-        // successful dispatch, and dispatch still runs exactly once in total -- never on the
-        // failed attempt, exactly once on the retry that reached it.
+    void provenPreDispatchTransportRetry_clientLookupTransportFailureThenSuccess_dispatchRunsExactlyOnce() {
+        // the retry exception's actual payoff, proven against a genuine transport boundary: the
+        // failure is injected into lookupClient -- resolving the concrete provider client is a
+        // network operation for most leaves, unlike authorize, which is a logical decision and
+        // proves nothing about transport. Once dispatch() starts, DispatchOutcome structurally
+        // forbids claiming NOT_DISPATCHED, so this retry exception can only ever be established
+        // pre-dispatch, exactly where this test injects the failure. Fails once, then the same
+        // target succeeds; dispatch still runs exactly once in total -- never on the failed
+        // attempt, exactly once on the retry that reached it.
         final AtomicInteger attempts = new AtomicInteger();
         final FunctionInvocationException transportFailure = FunctionInvocationException.forFunction("invoke", REF, null);
         final RecordingSequencedFunctionInvoker invoker = new RecordingSequencedFunctionInvoker(
-                () -> attempts.getAndIncrement() == 0 ? Mono.just(transportFailure) : Mono.empty(),
                 Mono::empty,
+                () -> attempts.getAndIncrement() == 0 ? Mono.just(transportFailure) : Mono.empty(),
                 () -> Mono.just(DispatchOutcome.accepted("req-1")),
                 null);
         final InvokeResult firstAttempt = invoker.invoke(REF, PAYLOAD).block();
         final InvokeResult retry = invoker.invoke(REF, PAYLOAD).block();
         assertEquals(DispatchState.NOT_DISPATCHED, firstAttempt.getState());
         assertEquals(DispatchState.ACCEPTED, retry.getState(),
-                "retrying a proven pre-dispatch failure must be able to reach a successful dispatch");
+                "retrying a proven pre-dispatch transport failure must be able to reach a successful dispatch");
+        assertEquals(2, invoker.authorizeCallCount(),
+                "authorize succeeded both times; only lookupClient's failure was retried");
+        assertEquals(2, invoker.lookupClientCallCount(), "lookupClient ran on the original attempt and the retry");
         assertEquals(1, invoker.dispatchCallCount(),
                 "dispatch ran exactly once: never on the failed attempt, exactly once on the retry");
     }
@@ -336,29 +327,33 @@ class SequencedFunctionInvokerTest {
     }
 
     @Test
-    void callerWrapper_observablePreDispatchTimeout_resolvesToNotDispatched_demonstratingTheDocumentedPattern() {
-        // the documented caller-side wrapper, exercised for real: a pre-dispatch timeout must
-        // resolve the caller's own Mono<InvokeResult> to NOT_DISPATCHED, not merely deliver a raw
-        // TimeoutException the caller has to interpret itself.
+    void invokeWithTimeout_preDispatchTimeout_resolvesToNotDispatched_usingProductionDispatchPhaseState() {
+        // the production reusable mechanism, exercised for real (not a test-only helper): a
+        // pre-dispatch timeout must resolve the returned Mono<InvokeResult> to NOT_DISPATCHED,
+        // not merely deliver a raw TimeoutException the caller has to interpret itself. The
+        // mapping decision comes from AbstractSequencedFunctionInvoker's own internal
+        // dispatch-phase state; dispatchCallCount() below is independent corroboration, not the
+        // mechanism under test.
         final RecordingSequencedFunctionInvoker invoker = new RecordingSequencedFunctionInvoker(
                 Mono::never, Mono::never, () -> Mono.just(DispatchOutcome.accepted("should-never-be-reached")), null);
-        final InvokeResult result =
-                withObservableTimeoutMapping(invoker, Duration.ofMillis(20)).block(Duration.ofSeconds(5));
+        final InvokeResult result = invoker.invokeWithTimeout(REF, PAYLOAD, Duration.ofMillis(20))
+                .block(Duration.ofSeconds(5));
         assertEquals(DispatchState.NOT_DISPATCHED, result.getState());
-        assertEquals(0, invoker.dispatchCallCount());
+        assertEquals(0, invoker.dispatchCallCount(), "dispatch must never have started for this to be NOT_DISPATCHED");
     }
 
     @Test
-    void callerWrapper_observablePostDispatchTimeout_resolvesToOutcomeUnknown_demonstratingTheDocumentedPattern() {
-        // once dispatch was subscribed, the same wrapper must resolve to OUTCOME_UNKNOWN instead:
-        // dispatch may or may not have reached the provider, and the wrapper's own telemetry
-        // signal (dispatchCallCount here; a leaf's own audit channel in a real caller) is what
-        // lets it tell the two cases apart.
+    void invokeWithTimeout_postDispatchTimeout_resolvesToOutcomeUnknown_evenWithTheDefaultNoOpAuditHook() {
+        // once dispatch was subscribed, the same production mechanism must resolve to
+        // OUTCOME_UNKNOWN instead -- and it does so using only its own internal dispatch-phase
+        // state, never this leaf's cancellation audit hook (here left at its default no-op, via
+        // succeedingThrough's null hook): a leaf that never overrides
+        // auditPossibleDispatchDuringCancellation still gets a correctly mapped InvokeResult.
         final RecordingSequencedFunctionInvoker invoker = RecordingSequencedFunctionInvoker.succeedingThrough(Mono::never);
-        final InvokeResult result =
-                withObservableTimeoutMapping(invoker, Duration.ofMillis(20)).block(Duration.ofSeconds(5));
+        final InvokeResult result = invoker.invokeWithTimeout(REF, PAYLOAD, Duration.ofMillis(20))
+                .block(Duration.ofSeconds(5));
         assertEquals(DispatchState.OUTCOME_UNKNOWN, result.getState());
-        assertEquals(1, invoker.dispatchCallCount());
+        assertEquals(1, invoker.dispatchCallCount(), "dispatch must have started for this to be OUTCOME_UNKNOWN");
     }
 
     @Test
