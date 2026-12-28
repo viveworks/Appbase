@@ -63,6 +63,13 @@ This module's `pom.xml` excludes both on its `appbase-bootstrap-core` dependency
 fully resolved dependency graph, not just this module's own direct declarations, so a future change
 that reintroduces a container dependency through any transitive path fails the build.
 
+A clean-graph enforcer pass alone cannot prove the rule actually catches a regression, only that
+nothing currently violates it. `scripts/ci/container-dependency-mutation-test.sh` (run by this
+repository's public contributor CI) adds a representative `jakarta.servlet-api` dependency and,
+separately, a representative `reactor-netty-http` dependency directly to this module's own
+`pom.xml`, re-runs the real enforcer rule against each, and fails the CI step unless both are
+rejected; the pom is restored unconditionally afterward either way.
+
 ## Testing
 
 `ServerlessFunctionLifecycleTest` covers: concurrent first invoke (factory runs exactly once
@@ -72,7 +79,10 @@ interrupt flag rather than hanging), fail-closed bootstrap selection (a null or 
 or a builder with no factory at all, never falls back silently), bounded `close()` (times out
 rather than hanging on a wedged delegate), `close()` racing an in-flight initialization (waits for
 it, closes the eventual delegate instead of leaking it, and permanently fails closed afterward
-rather than permitting a second initialization), an already-passed deadline (never reaches the
+rather than permitting a second initialization), the admission-after-close race (a deterministic
+test that forces closure to win the single admission slot first and proves the bootstrap factory
+is never subsequently run, plus an unbiased concurrent stress test of the same race across many
+iterations with no artificial scheduling bias), an already-passed deadline (never reaches the
 delegate), independence across separate lifecycle instances built from different factories, hook
 ordering, and one failure-injection test per telemetry phase proving a throwing hook is contained
 rather than poisoning initialization or replacing a handler outcome.

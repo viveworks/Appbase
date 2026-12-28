@@ -59,12 +59,36 @@ public final class ServerlessFunctionLifecycle<I, O> implements Closeable {
 
     private static final Duration DEFAULT_CLOSE_TIMEOUT = Duration.ofSeconds(10);
 
+    /**
+     * Terminal sentinel for {@link #state}, distinct from both {@code null} (nothing admitted yet)
+     * and any {@link CompletableFuture} (an admitted, in-flight or finished initialization).
+     */
+    private static final Object CLOSED = new Object();
+
     private final Supplier<? extends AppbaseFunction<I, O>> factory;
     private final FunctionTelemetry telemetry;
     private final Duration closeTimeout;
-    private final AtomicReference<CompletableFuture<AppbaseFunction<I, O>>> delegateRef =
-            new AtomicReference<>();
-    private volatile boolean closed;
+
+    /**
+     * {@code null}: nothing admitted yet. A {@link CompletableFuture}: exactly one initialization
+     * has been admitted (in flight or finished). {@link #CLOSED}: terminal.
+     *
+     * <p>Folding "is a delegate admitted" and "is this lifecycle closed" into one field, rather than
+     * a separate {@code volatile boolean closed} alongside this reference, is the fix for the
+     * admission-after-close race: with two fields, a handler could observe {@code closed == false},
+     * then pause before its own CAS on the delegate reference, while {@code close()} ran to
+     * completion in between (saw no delegate, returned) -- after which the handler's CAS would
+     * still succeed and install/invoke a delegate {@code close()} already believed was impossible.
+     * With one field, admission ({@link #delegateOrInit()}'s {@code compareAndSet(null, candidate)})
+     * and closure ({@link #close()}'s {@code getAndSet(CLOSED)}) contend on the exact same memory
+     * location, so exactly one of them linearizes first: if closure wins, the handler's
+     * {@code compareAndSet} necessarily fails (the field is no longer {@code null}) and it retries
+     * to find {@link #CLOSED}; if admission wins, {@code close()} observes the real future (not
+     * {@code null}) and waits for it exactly as it already did for the in-flight-at-close race this
+     * class was fixed for earlier. There is no window left in which the two methods can each
+     * believe, independently, that they are the one deciding the outcome.
+     */
+    private final AtomicReference<Object> state = new AtomicReference<>();
 
     private ServerlessFunctionLifecycle(final Supplier<? extends AppbaseFunction<I, O>> factory,
                                          final FunctionTelemetry telemetry,
@@ -133,29 +157,32 @@ public final class ServerlessFunctionLifecycle<I, O> implements Closeable {
      * Returns the one, lazily-created delegate, electing exactly one caller among any number of
      * concurrent first callers to run {@code factory.get()}. A failed attempt is never cached: it
      * is reset so the next call retries bootstrap from scratch, which is why this never leaves a
-     * poisoned function permanently wedged after a transient cold-start failure. Fails closed once
-     * {@link #close()} has started -- see that method's own documentation.
+     * poisoned function permanently wedged after a transient cold-start failure. Fails closed if
+     * {@link #close()} has won admission of the terminal state -- see {@link #state}.
      */
     private AppbaseFunction<I, O> delegateOrInit() {
-        if (closed) {
-            throw new IllegalStateException("ServerlessFunctionLifecycle is closed");
-        }
         while (true) {
-            final CompletableFuture<AppbaseFunction<I, O>> existing = delegateRef.get();
-            if (existing == null) {
+            final Object current = state.get();
+            if (current == CLOSED) {
+                throw new IllegalStateException("ServerlessFunctionLifecycle is closed");
+            }
+            if (current == null) {
                 final CompletableFuture<AppbaseFunction<I, O>> candidate = new CompletableFuture<>();
-                if (delegateRef.compareAndSet(null, candidate)) {
+                if (state.compareAndSet(null, candidate)) {
                     initializeOnce(candidate);
                     return awaitDelegate(candidate);
                 }
-                // Lost the race. Re-read rather than trust delegateRef is still non-null here: the
-                // winner's own init may already have failed and reset it back to null between its
-                // successful CAS and this read, which would otherwise hand awaitDelegate a null
-                // future. Looping back re-evaluates from scratch instead.
+                // Lost the race -- either a concurrent admission or close() won first. Re-read
+                // rather than assume either outcome: looping back re-evaluates from scratch.
                 continue;
             }
-            return awaitDelegate(existing);
+            return awaitDelegate(castToFuture(current));
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private CompletableFuture<AppbaseFunction<I, O>> castToFuture(final Object admitted) {
+        return (CompletableFuture<AppbaseFunction<I, O>>) admitted;
     }
 
     @SuppressWarnings("checkstyle:IllegalCatch")
@@ -188,8 +215,11 @@ public final class ServerlessFunctionLifecycle<I, O> implements Closeable {
                     new FunctionBootstrapException(
                             "Bootstrap initialization failed -- failing closed", initFailure);
             // Don't cache the failure: let the next invocation retry bootstrap from a clean slate.
+            // If close() already won admission of CLOSED in the meantime, this CAS simply fails
+            // (expected target, actual CLOSED) and the terminal state is left untouched -- correct
+            // either way, since a closed lifecycle must never offer a retry.
             target.completeExceptionally(bootstrapFailure);
-            delegateRef.compareAndSet(target, null);
+            state.compareAndSet(target, null);
             safeTelemetry(() -> telemetry.onInitFailure(bootstrapFailure));
         }
     }
@@ -231,6 +261,14 @@ public final class ServerlessFunctionLifecycle<I, O> implements Closeable {
      * Closeable}, bounded by the configured close timeout. Never calls the bootstrap factory
      * again, and permanently fails closed every later {@link #handle(Object)} call.
      *
+     * <p>Admission of a new initialization and this method's own terminal transition both act on
+     * {@link #state} with a single atomic operation (a {@code compareAndSet(null, ...)} there, a
+     * {@code getAndSet(CLOSED)} here), so exactly one of them wins any given race: either this
+     * method observes {@code null} (nothing was ever admitted, or already finished and was reset)
+     * and returns immediately, or it observes the real in-flight/finished future and waits for it
+     * below -- there is no ordering in which a handler can still admit or run a new initialization
+     * after this method has already taken {@link #CLOSED}'s place in {@link #state}.
+     *
      * <p>If initialization is still in flight when this is called, this first waits up to
      * {@link #closeTimeout} for it to finish -- so the eventual delegate is never silently
      * detached and leaked, and no later call can start a second, concurrent initialization -- then
@@ -243,11 +281,13 @@ public final class ServerlessFunctionLifecycle<I, O> implements Closeable {
      */
     @Override
     public void close() throws IOException {
-        closed = true;
-        final CompletableFuture<AppbaseFunction<I, O>> existing = delegateRef.getAndSet(null);
-        if (existing == null) {
+        final Object admitted = state.getAndSet(CLOSED);
+        if (admitted == null || admitted == CLOSED) {
+            // Nothing was ever admitted, or this is a second (idempotent) close() call -- either
+            // way, CLOSED replacing CLOSED here is harmless, and there is nothing left to wait for.
             return;
         }
+        final CompletableFuture<AppbaseFunction<I, O>> existing = castToFuture(admitted);
         final AppbaseFunction<I, O> delegate;
         try {
             delegate = existing.get(closeTimeout.toMillis(), TimeUnit.MILLISECONDS);

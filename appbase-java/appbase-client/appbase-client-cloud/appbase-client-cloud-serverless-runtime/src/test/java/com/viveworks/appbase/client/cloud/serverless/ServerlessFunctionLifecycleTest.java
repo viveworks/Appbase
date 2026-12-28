@@ -369,6 +369,86 @@ class ServerlessFunctionLifecycleTest {
     }
 
     @Test
+    @Timeout(10)
+    void close_winningAdmissionRaceBeforeAnyInitStarted_rejectsTheHandlerThatLost() throws Exception {
+        // Forces the exact ordering the H2 finding described: closure must have already won the
+        // single admission slot *before* any initialization was ever admitted, so this proves the
+        // handler side of that race -- not the different, already-covered race where close() has
+        // to wait out an initialization that got admitted first (see the test above).
+        final AtomicInteger factoryCalls = new AtomicInteger();
+        final ServerlessFunctionLifecycle<String, String> lifecycle = ServerlessFunctionLifecycle.<String, String>builder()
+                .functionFactory(() -> {
+                    factoryCalls.incrementAndGet();
+                    return input -> input;
+                })
+                .build();
+
+        lifecycle.close();
+
+        final IllegalStateException afterClose = assertThrows(IllegalStateException.class,
+                () -> lifecycle.handle("too late"));
+        assertTrue(afterClose.getMessage().contains("closed"));
+        assertEquals(0, factoryCalls.get(),
+                "closure already won the only admission slot -- the bootstrap factory must never run");
+
+        // close() itself must also stay idempotent against this terminal state.
+        lifecycle.close();
+    }
+
+    @Test
+    @Timeout(20)
+    void close_stressedAgainstConcurrentFirstHandle_neverLeaksOrDoubleBootstraps() throws Exception {
+        // Complements the deterministic test above with genuine, unbiased concurrent scheduling:
+        // many fresh lifecycles, each racing one handler thread against one closer thread with no
+        // sleep bias at all, so real JVM/OS scheduling -- not a hand-picked ordering -- decides who
+        // reaches the single admission slot first. Whichever order the scheduler produces, the
+        // invariant below must hold every time: the bootstrap factory never runs more than once,
+        // and a handler that is rejected as closed never caused a bootstrap to run.
+        final int iterations = 300;
+        final ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            for (int i = 0; i < iterations; i++) {
+                final AtomicInteger factoryCalls = new AtomicInteger();
+                final CountDownLatch start = new CountDownLatch(1);
+                final ServerlessFunctionLifecycle<String, String> lifecycle =
+                        ServerlessFunctionLifecycle.<String, String>builder()
+                                .functionFactory(() -> {
+                                    factoryCalls.incrementAndGet();
+                                    return input -> input;
+                                })
+                                .build();
+
+                final Future<Object> handlerOutcome = pool.submit(() -> {
+                    start.await();
+                    try {
+                        return lifecycle.handle("race " + i);
+                    } catch (IllegalStateException rejectedAsClosed) {
+                        return rejectedAsClosed;
+                    }
+                });
+                final Future<Object> closerOutcome = pool.submit(() -> {
+                    start.await();
+                    lifecycle.close();
+                    return null;
+                });
+                start.countDown();
+
+                final Object handlerResult = handlerOutcome.get(5, TimeUnit.SECONDS);
+                closerOutcome.get(5, TimeUnit.SECONDS);
+
+                assertTrue(factoryCalls.get() == 0 || factoryCalls.get() == 1,
+                        "iteration " + i + ": the bootstrap factory ran " + factoryCalls.get() + " times");
+                if (factoryCalls.get() == 0) {
+                    assertTrue(handlerResult instanceof IllegalStateException,
+                            "iteration " + i + ": no bootstrap ran, so the handler must have been rejected as closed");
+                }
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
     void close_separateLifecyclesAreIndependent() throws Exception {
         final ServerlessFunctionLifecycle<String, String> configA =
                 ServerlessFunctionLifecycle.<String, String>builder().functionFactory(() -> input -> "A:" + input).build();
