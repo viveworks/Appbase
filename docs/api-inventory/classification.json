@@ -630,6 +630,18 @@
       "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
       "limitations": "Focused SDK-boundary tests are hosted-CI evidence. The identical shared live-provider contract is gated on integration/staging workload identity and an existing test container; no managed credentials are available in ordinary CI, so the managed Azure Blob row is formally NOT_MEASURED there. Multipart parts are bounded process-local buffers followed by one conditional atomic Blob upload, not native staged blocks. Release coordinate: `2.0.0`."
     },
+    "com.viveworks.appbase:appbase-client-cloud-azure-common": {
+      "family": "client",
+      "support": "supported-public",
+      "evidence": "navaneeth-mysore/Appbase#3364 (Secrets and Identity SPIs with Three-cloud Leaves) -- RA-approved Spec+Plan #3082 and owner-approved current-head Azure credential-factory subset",
+      "entry_points": [
+        "`AzureTokenCredentialFactory`",
+        "`DefaultAzureTokenCredentialFactory`"
+      ],
+      "backend": "Azure Identity SDK default credential chain; the factory accepts no raw token, client secret, or secret-bearing configuration.",
+      "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+      "limitations": "Construction is covered with an injected local supplier. Managed Azure token acquisition requires hosted workload identity and is formally NOT_MEASURED in ordinary CI. Release coordinate: `2.0.0`."
+    },
     "com.viveworks.appbase:appbase-client-cloud-core": {
       "family": "client",
       "support": "supported-public",
