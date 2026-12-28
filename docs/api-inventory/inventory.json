@@ -5,14 +5,14 @@
   "package_classification": {
     "explicit": 14,
     "package_rule": "owner-approved rule-based default recorded on 2026-09-27",
-    "rule": 289
+    "rule": 290
   },
   "schema": 1,
   "summary": {
     "deferred-unsupported": 5,
     "generated-only": 1,
     "internal-implementation": 11,
-    "supported-public": 54
+    "supported-public": 55
   },
   "artifacts": [
    {
@@ -655,6 +655,29 @@
     "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-azure/appbase-client-cloud-azure-blob",
     "packages": [
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.azure.storage.objectstore", "public_members": 18, "public_type_count": 2, "public_types": ["AzureBlobObjectStoreAccessor", "AzureBlobObjectStoreConfiguration"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "supported-public",
+    "type": "maven-jar",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-client-cloud-azure-common",
+    "backend": "Azure Identity SDK default credential chain; the factory accepts no raw token, client secret, or secret-bearing configuration.",
+    "doc_issue": 1404,
+    "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+    "entry_points": ["`AzureTokenCredentialFactory`", "`DefaultAzureTokenCredentialFactory`"],
+    "evidence": "navaneeth-mysore/Appbase#3364 (Secrets and Identity SPIs with Three-cloud Leaves) -- RA-approved Spec+Plan #3082 and owner-approved current-head Azure credential-factory subset; test: com.viveworks.appbase.client.cloud.azure.common.DefaultAzureTokenCredentialFactoryTest#obtainsIndependentCredentialsFromTheInjectedBuilder",
+    "exported_by_bom": true,
+    "family": "client",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-client-cloud-azure-common",
+    "limitations": "Construction is covered with an injected local supplier. Managed Azure token acquisition requires hosted workload identity and is formally NOT_MEASURED in ordinary CI. Release coordinate: `2.0.0`.",
+    "module_group": "cloud",
+    "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-azure/appbase-client-cloud-azure-common",
+    "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-azure/appbase-client-cloud-azure-common",
+    "packages": [
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.azure.common", "public_members": 2, "public_type_count": 2, "public_types": ["AzureTokenCredentialFactory", "DefaultAzureTokenCredentialFactory"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "supported-public",
