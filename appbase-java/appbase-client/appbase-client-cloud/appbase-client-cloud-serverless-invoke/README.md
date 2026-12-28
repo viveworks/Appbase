@@ -29,12 +29,20 @@ define the kit, it only proves it holds across providers.
   pretending a cancelled caller can still receive an `InvokeResult`. The state boundary itself is
   enforced by `dispatch()`'s return type, not merely documented: a leaf's `dispatch()` returns a
   `DispatchOutcome`, which has no factory for `NOT_DISPATCHED`, so a post-dispatch path cannot
-  claim the provider was never called. See its own javadoc for the full reasoning; see
-  `SequencedFunctionInvokerTest` for the fake-boundary proof N02-N04 inherit unchanged by
-  extending this class, including every dispatch-state transition, the observable pre-versus-
-  post-dispatch timeout mapping, a proven (not merely asserted) pre-dispatch transport retry, the
-  idempotency target-deduplication prerequisite, and this invoker's own no-retry policy as
-  distinct from whatever retry a provider manages internally.
+  claim the provider was never called. It also enforces `FunctionInvoker#invoke`'s own
+  exactly-one-result/normal-failure-through-`InvokeResult` contract even when a leaf's
+  `dispatch()` misbehaves: a `dispatch()` that completes empty is turned into an error (a
+  programming-contract violation, not a silent empty result), and a raw error from `dispatch()`
+  propagates unchanged as `invoke()`'s own error signal, never silently wrapped into a fabricated
+  `InvokeResult`. See its own javadoc for the full reasoning; see `SequencedFunctionInvokerTest`
+  (and `DeduplicatingFunctionInvoker` for the idempotency proof) for the fake-boundary proof
+  N02-N04 inherit unchanged by extending this class, including every dispatch-state transition,
+  the documented caller-side wrapper that turns a caller-applied `Mono.timeout` into an observable
+  `NOT_DISPATCHED`/`OUTCOME_UNKNOWN` `InvokeResult` rather than a raw `TimeoutException`, a proven
+  (not merely asserted) pre-dispatch transport retry to both failure and eventual success, the
+  idempotency target-deduplication prerequisite proven against a real deduplicating (and a
+  fail-closed non-deduplicating) fake target, and this invoker's own no-retry policy as distinct
+  from whatever retry a provider manages internally.
 - `DispatchOutcome` -- what a leaf's `dispatch()` may return: `accepted`/`completed`/
   `completedWithFailure`/`outcomeUnknown` only. There is deliberately no `notDispatched` factory,
   so `AbstractSequencedFunctionInvoker`'s "`NOT_DISPATCHED` means dispatch provably never ran"

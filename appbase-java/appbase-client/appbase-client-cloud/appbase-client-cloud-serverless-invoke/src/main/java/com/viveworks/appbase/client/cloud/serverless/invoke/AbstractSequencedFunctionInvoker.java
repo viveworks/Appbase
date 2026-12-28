@@ -19,6 +19,7 @@
 
 package com.viveworks.appbase.client.cloud.serverless.invoke;
 
+import com.viveworks.appbase.core.AppbaseRuntimeException;
 import com.viveworks.appbase.core.util.AppbaseUtil;
 import reactor.core.publisher.Mono;
 
@@ -94,6 +95,9 @@ public abstract class AbstractSequencedFunctionInvoker implements FunctionInvoke
                         .flatMap(failure -> Mono.just(InvokeResult.notDispatched(failure)))
                         .switchIfEmpty(Mono.defer(() -> dispatch(ref, payload)
                                 .map(DispatchOutcome::toInvokeResult)
+                                .switchIfEmpty(Mono.error(() -> new AppbaseRuntimeException(
+                                        "dispatch() completed without emitting a DispatchOutcome, "
+                                                + "violating FunctionInvoker's exactly-one-result contract")))
                                 .doOnCancel(() -> auditPossibleDispatchDuringCancellation(ref, payload)))))));
     }
 
@@ -124,11 +128,25 @@ public abstract class AbstractSequencedFunctionInvoker implements FunctionInvoke
      * call. The return type itself enforces the state boundary: a {@link DispatchOutcome} can
      * never claim {@link DispatchState#NOT_DISPATCHED}, so this method cannot contradict the
      * guarantee that a {@link DispatchState#NOT_DISPATCHED} outcome always means the provider was
-     * never called.
+     * never called. Whatever retry a provider manages internally while servicing one real call
+     * (for example, a provider SDK's own transport-level retry) happens entirely inside this one
+     * invocation of this method; it is invisible to, and never counted against, this class's own
+     * at-most-once-per-{@link #invoke}-call policy.
+     *
+     * <p>Must resolve to exactly one {@link DispatchOutcome}, matching {@link FunctionInvoker
+     * #invoke}'s own documented contract: a {@link Mono} that completes empty is a programming-
+     * contract violation this class turns into an error rather than silently propagating an empty
+     * result (an implementation that intends ambiguity must emit {@link
+     * DispatchOutcome#outcomeUnknown}, never complete without a value), and a {@link Mono} that
+     * errors propagates that error as {@link #invoke}'s own error signal unchanged -- also
+     * consistent with the interface's "only erroring for a programming-contract violation"
+     * allowance, since a normal provider/transport failure belongs in a {@link DispatchOutcome}
+     * (via {@link DispatchOutcome#completedWithFailure} or {@link DispatchOutcome#outcomeUnknown}),
+     * not in the reactive error channel.
      *
      * @param ref the function reference {@link #invoke} was called with
      * @param payload the exact payload instance {@link #invoke} was called with
-     * @return a {@link Mono} resolving to the dispatch outcome
+     * @return a {@link Mono} resolving to exactly one dispatch outcome
      */
     protected abstract Mono<DispatchOutcome> dispatch(FunctionRef ref, Payload payload);
 
