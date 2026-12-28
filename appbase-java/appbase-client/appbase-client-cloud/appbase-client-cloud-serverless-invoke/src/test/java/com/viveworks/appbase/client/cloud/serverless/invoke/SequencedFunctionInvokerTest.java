@@ -72,9 +72,9 @@ class SequencedFunctionInvokerTest {
     {
         return invoker.invoke(REF, PAYLOAD)
                 .timeout(timeout)
-                .onErrorResume(TimeoutException.class, e -> Mono.just(invoker.dispatchCallCount() > 0
-                        ? InvokeResult.outcomeUnknown(null)
-                        : InvokeResult.notDispatched(FunctionInvocationException.forFunction("invoke", REF, e))));
+                .onErrorResume(TimeoutException.class, e -> Mono.just(invoker.dispatchCallCount() > 0 ?
+                        InvokeResult.outcomeUnknown(null) :
+                        InvokeResult.notDispatched(FunctionInvocationException.forFunction("invoke", REF, e))));
     }
 
     @Test

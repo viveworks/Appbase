@@ -96,8 +96,8 @@ public abstract class AbstractSequencedFunctionInvoker implements FunctionInvoke
                         .switchIfEmpty(Mono.defer(() -> dispatch(ref, payload)
                                 .map(DispatchOutcome::toInvokeResult)
                                 .switchIfEmpty(Mono.error(() -> new AppbaseRuntimeException(
-                                        "dispatch() completed without emitting a DispatchOutcome, "
-                                                + "violating FunctionInvoker's exactly-one-result contract")))
+                                        "dispatch() completed without emitting a DispatchOutcome, " +
+                                                "violating FunctionInvoker's exactly-one-result contract")))
                                 .doOnCancel(() -> auditPossibleDispatchDuringCancellation(ref, payload)))))));
     }
 
