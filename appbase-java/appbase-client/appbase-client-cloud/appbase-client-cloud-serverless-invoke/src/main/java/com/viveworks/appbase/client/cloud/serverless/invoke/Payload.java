@@ -74,7 +74,7 @@ public final class Payload {
         AppbaseUtil.notNull(metadata, "metadata");
         final Map<String, String> validated = new LinkedHashMap<>();
         for (final Map.Entry<String, String> entry : metadata.entrySet()) {
-            final String key = SafeIdentifiers.require(entry.getKey(), "metadata key");
+            final String key = SafeIdentifiers.require(entry.getKey(), "metadataKey");
             final String value = AppbaseUtil.notNull(entry.getValue(), "metadata value for '" + key + "'");
             if (value.length() > MAX_METADATA_VALUE_LENGTH) {
                 throw new IllegalArgumentException(
