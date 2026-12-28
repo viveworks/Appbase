@@ -44,11 +44,11 @@ import reactor.core.publisher.Mono;
  * delivers no terminal signal at all, ever, to anyone: there is no {@link InvokeResult} to
  * "resolve to," before or after dispatch, because there is no longer a subscriber to resolve one
  * for. An implementation cannot report an outcome nobody is listening for; at most it can record
- * one through its own telemetry, which is exactly what {@link SequencedFunctionInvoker}'s {@code
+ * one through its own telemetry, which is exactly what {@link AbstractSequencedFunctionInvoker}'s {@code
  * auditPossibleDispatchDuringCancellation} hook exists for.
  *
  * <p>Implemented per provider by the N02 (AWS Lambda), N03 (Google Cloud Functions), and N04
- * (Azure Functions) leaves, each extending {@link SequencedFunctionInvoker} rather than
+ * (Azure Functions) leaves, each extending {@link AbstractSequencedFunctionInvoker} rather than
  * implementing this interface directly; see each leaf's own module for its real routing/auth
  * semantics behind {@link FunctionRef#getSelector()}.
  *

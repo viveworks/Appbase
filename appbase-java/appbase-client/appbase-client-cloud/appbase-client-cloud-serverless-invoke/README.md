@@ -11,7 +11,7 @@ for the distinction). Runtime work is explicitly out of this epic's scope (Spec 
 
 This module ships the neutral models, the two-argument contract, the explicit dispatch-state
 machine, **and** the shared N01 contract kit the merged Plan places at N01, not N05: the
-structural base every leaf extends (`SequencedFunctionInvoker`) and the reusable sanitized-
+structural base every leaf extends (`AbstractSequencedFunctionInvoker`) and the reusable sanitized-
 telemetry assertion (`SanitizedTelemetryAssertions`, published as this module's `tests`
 classifier). Leaf implementations (AWS Lambda N02, Google Cloud Functions N03, Azure Functions
 N04) are later tasks in this epic and are not in this module yet; **N05 is where the exact,
@@ -21,7 +21,7 @@ define the kit, it only proves it holds across providers.
 - `FunctionInvoker` -- the one contract this epic ships: `Mono<InvokeResult> invoke(FunctionRef,
   Payload)`. Two arguments only; deadline/cancellation come from the returned `Mono`'s own
   subscription/context and leaf configuration, never from a third argument.
-- `SequencedFunctionInvoker` -- the shared contract kit's structural half: an abstract
+- `AbstractSequencedFunctionInvoker` -- the shared contract kit's structural half: an abstract
   `FunctionInvoker` base with a `final invoke()` that fixes, by construction, the exact
   `authorize()` -> `lookupClient()` -> `dispatch()` sequencing the merged Plan requires (a leaf
   cannot reorder, skip, or race them), calls `dispatch()` at most once per call (default
@@ -92,7 +92,7 @@ uses it -- both already provable today against the fake boundary `SequencedFunct
 uses:
 
 ```java
-final class LambdaFunctionInvoker extends SequencedFunctionInvoker {
+final class LambdaFunctionInvoker extends AbstractSequencedFunctionInvoker {
     @Override
     protected Mono<FunctionInvocationException> authorize(FunctionRef ref, Payload payload) {
         // real IAM/credential check; Mono.empty() on success, see class javadoc
@@ -127,11 +127,11 @@ remote function (e.g. double-charging, double-sending) on an ambiguous outcome.
 
 | `DispatchState` | What it means | Safe to retry? |
 |---|---|---|
-| `NOT_DISPATCHED` | `authorize()`/`lookupClient()` failed, or the request was rejected before any provider call; the provider never saw it. | Yes -- nothing provider-side happened, proven by `SequencedFunctionInvoker`'s own call-order guarantee. |
+| `NOT_DISPATCHED` | `authorize()`/`lookupClient()` failed, or the request was rejected before any provider call; the provider never saw it. | Yes -- nothing provider-side happened, proven by `AbstractSequencedFunctionInvoker`'s own call-order guarantee. |
 | `ACCEPTED` | The provider acknowledged an asynchronous invocation; its own completion is not yet known to this call. | No, by default -- see idempotency-key exception above. |
 | `COMPLETED` (no failure) | A terminal success response is known. | N/A -- already finished. |
 | `COMPLETED` (with failure) | A terminal provider-reported function/transport error is known. | No, by default -- see idempotency-key exception above. |
-| `OUTCOME_UNKNOWN` | Dispatch may have happened; the client cannot prove the remote outcome either way (post-dispatch timeout, or a cancellation `SequencedFunctionInvoker`'s audit hook recorded). | No -- this is exactly the ambiguous case the no-default-retry rule exists to protect. |
+| `OUTCOME_UNKNOWN` | Dispatch may have happened; the client cannot prove the remote outcome either way (post-dispatch timeout, or a cancellation `AbstractSequencedFunctionInvoker`'s audit hook recorded). | No -- this is exactly the ambiguous case the no-default-retry rule exists to protect. |
 
 Reactive timeout and cancellation are not the same observable event; see `FunctionInvoker`'s own
 javadoc for the full distinction, and `SequencedFunctionInvokerTest` for the proof that a true

@@ -38,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Dogfoods {@link SequencedFunctionInvoker} against the {@link RecordingSequencedFunctionInvoker}
+ * Dogfoods {@link AbstractSequencedFunctionInvoker} against the {@link RecordingSequencedFunctionInvoker}
  * fake boundary, proving the N01 shared contract kit's structural guarantees that a real leaf
  * (N02-N04) will inherit unchanged by extending the same base class: authorization-before-lookup
  * ordering, dispatch called at most once (default no-retry), the safety precondition for
@@ -53,7 +53,8 @@ class SequencedFunctionInvokerTest {
     @Test
     void stagesRunInOrder_authorizeThenLookupClientThenDispatch() {
         final List<String> order = new ArrayList<>();
-        final SequencedFunctionInvoker invoker = RecordingSequencedFunctionInvoker.recordingStageOrder(order, "req-1");
+        final AbstractSequencedFunctionInvoker invoker =
+                RecordingSequencedFunctionInvoker.recordingStageOrder(order, "req-1");
         StepVerifier.create(invoker.invoke(REF, PAYLOAD))
                 .assertNext(result -> assertEquals(DispatchState.ACCEPTED, result.getState()))
                 .verifyComplete();

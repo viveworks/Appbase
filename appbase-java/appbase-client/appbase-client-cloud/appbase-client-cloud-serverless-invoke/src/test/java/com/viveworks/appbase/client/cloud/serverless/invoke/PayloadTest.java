@@ -115,7 +115,7 @@ class PayloadTest {
         // one value's worth of multi-byte characters alone exceeds MAX_METADATA_TOTAL_BYTES,
         // even though each individual value stays within MAX_METADATA_VALUE_LENGTH characters
         final Map<String, String> metadata =
-                Collections.singletonMap("correlation-id", "\u00e9".repeat(Payload.MAX_METADATA_VALUE_LENGTH));
+                Collections.singletonMap("correlation-id", "é".repeat(Payload.MAX_METADATA_VALUE_LENGTH));
         assertThrows(IllegalArgumentException.class, () -> new Payload(BODY, metadata, null));
     }
 

@@ -26,13 +26,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 /**
- * The "fake boundary" {@link SequencedFunctionInvoker} fixture {@link
+ * The "fake boundary" {@link AbstractSequencedFunctionInvoker} fixture {@link
  * SequencedFunctionInvokerTest} uses to prove the shared base class's own structural guarantees --
  * stage order, call counts, cancellation auditing, and payload propagation -- without needing a
  * real leaf (N02-N04) to exist yet. Not exported: a real leaf writes its own {@code authorize}/
  * {@code lookupClient}/{@code dispatch}, it does not reuse this scripted fake.
  */
-final class RecordingSequencedFunctionInvoker extends SequencedFunctionInvoker {
+final class RecordingSequencedFunctionInvoker extends AbstractSequencedFunctionInvoker {
 
     private final Supplier<Mono<FunctionInvocationException>> authorizeScript;
     private final Supplier<Mono<FunctionInvocationException>> lookupClientScript;

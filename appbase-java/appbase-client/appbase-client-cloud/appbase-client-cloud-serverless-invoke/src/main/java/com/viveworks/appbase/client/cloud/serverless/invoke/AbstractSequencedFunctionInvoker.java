@@ -70,7 +70,7 @@ import reactor.core.publisher.Mono;
  * @author Navaneeth Mysore G
  * @since 2.0.0
  */
-public abstract class SequencedFunctionInvoker implements FunctionInvoker {
+public abstract class AbstractSequencedFunctionInvoker implements FunctionInvoker {
 
     @Override
     public final Mono<InvokeResult> invoke(final FunctionRef ref, final Payload payload) {
