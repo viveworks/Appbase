@@ -39,6 +39,24 @@
             <groupId>com.viveworks.appbase</groupId>
             <artifactId>appbase-bootstrap-core</artifactId>
             <version>${appbase.version}</version>
+            <!--
+              appbase-core (the universal transitive base of appbase-bootstrap-core) declares an
+              unconditional, unscoped dependency on jetty-servlet/jakarta.servlet-api for its own,
+              unrelated web-serving concerns. Excluded here, on this one dependency's subtree, so
+              this module's own classpath genuinely has zero servlet-container presence rather than
+              merely zero servlet dependency the enforcer rule below happens to search for -- the
+              gap the M1 review finding named (searchTransitive=false masked exactly this leak).
+            -->
+            <exclusions>
+                <exclusion>
+                    <groupId>org.eclipse.jetty</groupId>
+                    <artifactId>jetty-servlet</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>jakarta.servlet</groupId>
+                    <artifactId>jakarta.servlet-api</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
     </dependencies>
 
@@ -68,14 +86,21 @@
                         <configuration>
                             <rules>
                                 <bannedDependencies>
-                                    <searchTransitive>false</searchTransitive>
+                                    <!--
+                                      true: the gate now covers the fully resolved dependency graph,
+                                      not just this module's own direct declarations, so a future
+                                      change that reintroduces a container dependency through any
+                                      transitive path (appbase-bootstrap-core or otherwise) fails
+                                      the build instead of silently passing.
+                                    -->
+                                    <searchTransitive>true</searchTransitive>
                                     <excludes>
                                         <exclude>jakarta.servlet:jakarta.servlet-api</exclude>
                                         <exclude>javax.servlet:javax.servlet-api</exclude>
                                         <exclude>io.projectreactor.netty:reactor-netty-http</exclude>
                                         <exclude>io.projectreactor.netty:reactor-netty-core</exclude>
                                     </excludes>
-                                    <message>appbase-client-cloud-serverless-runtime must stay container-free: no servlet API, no reactor-netty (P02-E03/N01).</message>
+                                    <message>appbase-client-cloud-serverless-runtime must stay container-free: no servlet API, no reactor-netty, anywhere in the resolved dependency graph (P02-E03/N01).</message>
                                 </bannedDependencies>
                             </rules>
                             <fail>true</fail>

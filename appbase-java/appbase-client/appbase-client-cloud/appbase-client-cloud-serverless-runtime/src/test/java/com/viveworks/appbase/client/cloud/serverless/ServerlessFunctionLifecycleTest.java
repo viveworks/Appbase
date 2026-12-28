@@ -27,6 +27,7 @@ import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -39,6 +40,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -49,15 +51,17 @@ class ServerlessFunctionLifecycleTest {
     void concurrentFirstInvoke_initializesExactlyOnce() throws Exception {
         final AtomicInteger factoryCalls = new AtomicInteger();
         final CountDownLatch releaseInit = new CountDownLatch(1);
-        final ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(() -> {
-            factoryCalls.incrementAndGet();
-            try {
-                releaseInit.await();
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-            }
-            return input -> "handled:" + input;
-        });
+        final ServerlessFunctionLifecycle<String, String> lifecycle = ServerlessFunctionLifecycle.<String, String>builder()
+                .functionFactory(() -> {
+                    factoryCalls.incrementAndGet();
+                    try {
+                        releaseInit.await();
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                    }
+                    return input -> "handled:" + input;
+                })
+                .build();
 
         final int threadCount = 8;
         final ExecutorService pool = Executors.newFixedThreadPool(threadCount);
@@ -93,10 +97,12 @@ class ServerlessFunctionLifecycleTest {
     @Test
     void cachedSuccess_doesNotReinitialize() throws Exception {
         final AtomicInteger factoryCalls = new AtomicInteger();
-        final ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(() -> {
-            factoryCalls.incrementAndGet();
-            return input -> "ok:" + input;
-        });
+        final ServerlessFunctionLifecycle<String, String> lifecycle = ServerlessFunctionLifecycle.<String, String>builder()
+                .functionFactory(() -> {
+                    factoryCalls.incrementAndGet();
+                    return input -> "ok:" + input;
+                })
+                .build();
 
         assertEquals("ok:a", lifecycle.handle("a"));
         assertEquals("ok:b", lifecycle.handle("b"));
@@ -108,12 +114,14 @@ class ServerlessFunctionLifecycleTest {
     @Test
     void failedInitialization_isNotCached_andRetries() throws Exception {
         final AtomicInteger factoryCalls = new AtomicInteger();
-        final ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(() -> {
-            if (factoryCalls.incrementAndGet() == 1) {
-                throw new IllegalStateException("cold start dependency unavailable");
-            }
-            return input -> "recovered:" + input;
-        });
+        final ServerlessFunctionLifecycle<String, String> lifecycle = ServerlessFunctionLifecycle.<String, String>builder()
+                .functionFactory(() -> {
+                    if (factoryCalls.incrementAndGet() == 1) {
+                        throw new IllegalStateException("cold start dependency unavailable");
+                    }
+                    return input -> "recovered:" + input;
+                })
+                .build();
 
         final FunctionBootstrapException first = assertThrows(FunctionBootstrapException.class,
                 () -> lifecycle.handle("first"));
@@ -130,7 +138,8 @@ class ServerlessFunctionLifecycleTest {
 
     @Test
     void failClosedBootstrapSelection_nullFactoryResultFailsClosed() {
-        final ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(() -> null);
+        final ServerlessFunctionLifecycle<String, String> lifecycle =
+                ServerlessFunctionLifecycle.<String, String>builder().functionFactory(() -> null).build();
 
         final FunctionBootstrapException ex = assertThrows(FunctionBootstrapException.class,
                 () -> lifecycle.handle("anything"));
@@ -139,13 +148,22 @@ class ServerlessFunctionLifecycleTest {
 
     @Test
     void failClosedBootstrapSelection_unresolvableHandlerFailsClosedNotSilently() {
-        final ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(() -> {
-            throw new ClassCastException("configured handler class could not be instantiated");
-        });
+        final ServerlessFunctionLifecycle<String, String> lifecycle = ServerlessFunctionLifecycle.<String, String>builder()
+                .functionFactory(() -> {
+                    throw new ClassCastException("configured handler class could not be instantiated");
+                })
+                .build();
 
         final FunctionBootstrapException ex = assertThrows(FunctionBootstrapException.class,
                 () -> lifecycle.handle("anything"));
         assertTrue(ex.getCause() instanceof ClassCastException);
+    }
+
+    @Test
+    void failClosedBootstrapSelection_missingFunctionFactoryFailsClosed() {
+        final IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> ServerlessFunctionLifecycle.builder().build());
+        assertTrue(ex.getMessage().contains("functionFactory"));
     }
 
     @Test
@@ -154,14 +172,16 @@ class ServerlessFunctionLifecycleTest {
     void cancellation_interruptedWaiterThrowsAndRestoresInterruptFlag() throws Exception {
         final CountDownLatch waiterBlocked = new CountDownLatch(1);
         final CountDownLatch releaseInit = new CountDownLatch(1);
-        final ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(() -> {
-            try {
-                releaseInit.await();
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-            }
-            return input -> input;
-        });
+        final ServerlessFunctionLifecycle<String, String> lifecycle = ServerlessFunctionLifecycle.<String, String>builder()
+                .functionFactory(() -> {
+                    try {
+                        releaseInit.await();
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                    }
+                    return input -> input;
+                })
+                .build();
 
         final AtomicReference<Throwable> thrown = new AtomicReference<>();
         final AtomicReference<Boolean> interruptFlagAfter = new AtomicReference<>();
@@ -192,11 +212,12 @@ class ServerlessFunctionLifecycleTest {
     @Test
     void deadlineAlreadyPassed_failsClosedWithoutInvokingDelegate() {
         final AtomicInteger invocations = new AtomicInteger();
-        final ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(
-                () -> input -> {
+        final ServerlessFunctionLifecycle<String, String> lifecycle = ServerlessFunctionLifecycle.<String, String>builder()
+                .functionFactory(() -> input -> {
                     invocations.incrementAndGet();
                     return input;
-                });
+                })
+                .build();
 
         final Instant pastDeadline = Instant.now().minus(Duration.ofSeconds(1));
         assertThrows(FunctionDeadlineExceededException.class, () -> lifecycle.handle("x", pastDeadline));
@@ -219,7 +240,7 @@ class ServerlessFunctionLifecycleTest {
         }
 
         final ServerlessFunctionLifecycle<String, String> lifecycle =
-                new ServerlessFunctionLifecycle<>(ClosingFunction::new);
+                ServerlessFunctionLifecycle.<String, String>builder().functionFactory(ClosingFunction::new).build();
         lifecycle.handle("warm it up");
         lifecycle.close();
 
@@ -229,10 +250,12 @@ class ServerlessFunctionLifecycleTest {
     @Test
     void close_isNoOpWhenNeverInitialized() throws Exception {
         final AtomicInteger factoryCalls = new AtomicInteger();
-        final ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(() -> {
-            factoryCalls.incrementAndGet();
-            return input -> input;
-        });
+        final ServerlessFunctionLifecycle<String, String> lifecycle = ServerlessFunctionLifecycle.<String, String>builder()
+                .functionFactory(() -> {
+                    factoryCalls.incrementAndGet();
+                    return input -> input;
+                })
+                .build();
 
         lifecycle.close();
 
@@ -258,8 +281,10 @@ class ServerlessFunctionLifecycleTest {
             }
         }
 
-        final ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(
-                HangingFunction::new, FunctionTelemetry.NOOP, Duration.ofMillis(200));
+        final ServerlessFunctionLifecycle<String, String> lifecycle = ServerlessFunctionLifecycle.<String, String>builder()
+                .functionFactory(HangingFunction::new)
+                .closeTimeout(Duration.ofMillis(200))
+                .build();
         assertThrows(Exception.class, () -> {
             lifecycle.handle("warm it up");
             lifecycle.close();
@@ -267,11 +292,87 @@ class ServerlessFunctionLifecycleTest {
     }
 
     @Test
-    void dependencyMutation_separateLifecyclesAreIndependent() throws Exception {
+    @Timeout(10)
+    void close_duringInFlightInitialization_waitsClosesTheEventualDelegateAndPreventsASecondInit() throws Exception {
+        final AtomicInteger factoryCalls = new AtomicInteger();
+        final AtomicInteger closeCalls = new AtomicInteger();
+        final CountDownLatch factoryEntered = new CountDownLatch(1);
+        final CountDownLatch releaseFactory = new CountDownLatch(1);
+        class ClosingFunction implements AppbaseFunction<String, String>, Closeable {
+            @Override
+            public String handle(final String input) {
+                return input;
+            }
+
+            @Override
+            public void close() {
+                closeCalls.incrementAndGet();
+            }
+        }
+
+        final ServerlessFunctionLifecycle<String, String> lifecycle = ServerlessFunctionLifecycle.<String, String>builder()
+                .functionFactory(() -> {
+                    factoryCalls.incrementAndGet();
+                    factoryEntered.countDown();
+                    try {
+                        releaseFactory.await();
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                    }
+                    return new ClosingFunction();
+                })
+                .closeTimeout(Duration.ofSeconds(5))
+                .build();
+
+        final AtomicReference<String> handleResult = new AtomicReference<>();
+        final AtomicReference<Exception> handleFailure = new AtomicReference<>();
+        final Thread invoker = new Thread(() -> {
+            try {
+                handleResult.set(lifecycle.handle("warm it up"));
+            } catch (Exception e) {
+                handleFailure.set(e);
+            }
+        });
+        invoker.start();
+        assertTrue(factoryEntered.await(5, TimeUnit.SECONDS), "initialization must have started");
+
+        final AtomicReference<IOException> closeFailure = new AtomicReference<>();
+        final Thread closer = new Thread(() -> {
+            try {
+                lifecycle.close();
+            } catch (IOException e) {
+                closeFailure.set(e);
+            }
+        });
+        closer.start();
+        // Bias scheduling so close() reaches its wait on the still-in-flight future before the
+        // factory is released -- the same justified, non-correctness-affecting technique the
+        // concurrentFirstInvoke_initializesExactlyOnce test above already uses.
+        Thread.sleep(100);
+        releaseFactory.countDown();
+
+        invoker.join(5_000);
+        closer.join(5_000);
+
+        assertFalse(invoker.isAlive());
+        assertFalse(closer.isAlive());
+        assertNull(handleFailure.get(), "the in-flight invocation must still complete normally");
+        assertEquals("warm it up", handleResult.get());
+        assertEquals(1, factoryCalls.get(), "close() racing initialization must not trigger a second bootstrap");
+        assertEquals(1, closeCalls.get(), "the delegate that initialization eventually produced must be closed, not leaked");
+        assertNull(closeFailure.get());
+
+        final IllegalStateException afterClose = assertThrows(IllegalStateException.class,
+                () -> lifecycle.handle("after close"));
+        assertTrue(afterClose.getMessage().contains("closed"));
+    }
+
+    @Test
+    void close_separateLifecyclesAreIndependent() throws Exception {
         final ServerlessFunctionLifecycle<String, String> configA =
-                new ServerlessFunctionLifecycle<>(() -> input -> "A:" + input);
+                ServerlessFunctionLifecycle.<String, String>builder().functionFactory(() -> input -> "A:" + input).build();
         final ServerlessFunctionLifecycle<String, String> configB =
-                new ServerlessFunctionLifecycle<>(() -> input -> "B:" + input);
+                ServerlessFunctionLifecycle.<String, String>builder().functionFactory(() -> input -> "B:" + input).build();
 
         assertEquals("A:x", configA.handle("x"));
         assertEquals("B:x", configB.handle("x"));
@@ -303,13 +404,150 @@ class ServerlessFunctionLifecycleTest {
             }
         };
 
-        final ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(
-                () -> input -> input, telemetry, Duration.ofSeconds(5));
+        final ServerlessFunctionLifecycle<String, String> lifecycle = ServerlessFunctionLifecycle.<String, String>builder()
+                .functionFactory(() -> input -> input)
+                .telemetry(telemetry)
+                .closeTimeout(Duration.ofSeconds(5))
+                .build();
         lifecycle.handle("x");
         lifecycle.handle("y");
 
         assertEquals(
                 List.of("initStart", "initSuccess", "invokeStart", "invokeComplete", "invokeStart", "invokeComplete"),
                 events);
+    }
+
+    /**
+     * {@link FunctionTelemetry} whose named hooks throw a {@link RuntimeException}, for proving
+     * every phase contains a faulty telemetry implementation rather than being poisoned by it.
+     */
+    private static final class ThrowingTelemetry implements FunctionTelemetry {
+        private final Set<String> throwingHooks;
+
+        ThrowingTelemetry(final String... hooks) {
+            this.throwingHooks = Set.of(hooks);
+        }
+
+        private void maybeThrow(final String hook) {
+            if (throwingHooks.contains(hook)) {
+                throw new RuntimeException("telemetry failure: " + hook);
+            }
+        }
+
+        @Override
+        public void onInitStart() {
+            maybeThrow("onInitStart");
+        }
+
+        @Override
+        public void onInitSuccess(final long elapsedNanos) {
+            maybeThrow("onInitSuccess");
+        }
+
+        @Override
+        public void onInitFailure(final Throwable cause) {
+            maybeThrow("onInitFailure");
+        }
+
+        @Override
+        public void onInvokeStart() {
+            maybeThrow("onInvokeStart");
+        }
+
+        @Override
+        public void onInvokeComplete(final long elapsedNanos) {
+            maybeThrow("onInvokeComplete");
+        }
+
+        @Override
+        public void onInvokeFailure(final Throwable cause) {
+            maybeThrow("onInvokeFailure");
+        }
+    }
+
+    @Test
+    void telemetryFailure_onInitStart_doesNotPreventSuccessfulInitOrCaching() throws Exception {
+        final AtomicInteger factoryCalls = new AtomicInteger();
+        final ServerlessFunctionLifecycle<String, String> lifecycle = ServerlessFunctionLifecycle.<String, String>builder()
+                .functionFactory(() -> {
+                    factoryCalls.incrementAndGet();
+                    return input -> "ok:" + input;
+                })
+                .telemetry(new ThrowingTelemetry("onInitStart"))
+                .build();
+
+        assertEquals("ok:x", lifecycle.handle("x"));
+        assertEquals("ok:y", lifecycle.handle("y"));
+        assertEquals(1, factoryCalls.get(), "a throwing onInitStart must not prevent caching the successful result");
+    }
+
+    @Test
+    void telemetryFailure_onInitSuccess_doesNotFailTheFirstCaller() throws Exception {
+        final ServerlessFunctionLifecycle<String, String> lifecycle = ServerlessFunctionLifecycle.<String, String>builder()
+                .functionFactory(() -> input -> "ok:" + input)
+                .telemetry(new ThrowingTelemetry("onInitSuccess"))
+                .build();
+
+        assertEquals("ok:x", lifecycle.handle("x"),
+                "a throwing onInitSuccess must not make the first, successfully-initialized caller fail");
+    }
+
+    @Test
+    void telemetryFailure_onInitFailure_stillResetsForRetry() throws Exception {
+        final AtomicInteger factoryCalls = new AtomicInteger();
+        final ServerlessFunctionLifecycle<String, String> lifecycle = ServerlessFunctionLifecycle.<String, String>builder()
+                .functionFactory(() -> {
+                    if (factoryCalls.incrementAndGet() == 1) {
+                        throw new IllegalStateException("cold start dependency unavailable");
+                    }
+                    return input -> "recovered:" + input;
+                })
+                .telemetry(new ThrowingTelemetry("onInitFailure"))
+                .build();
+
+        final FunctionBootstrapException first = assertThrows(FunctionBootstrapException.class,
+                () -> lifecycle.handle("first"));
+        assertTrue(first.getCause() instanceof IllegalStateException,
+                "the real bootstrap failure must propagate, not the telemetry hook's own failure");
+
+        assertEquals("recovered:second", lifecycle.handle("second"),
+                "a throwing onInitFailure must not leave the lifecycle wedged -- retry must still happen");
+        assertEquals(2, factoryCalls.get());
+    }
+
+    @Test
+    void telemetryFailure_onInvokeStart_doesNotPreventInvocation() throws Exception {
+        final ServerlessFunctionLifecycle<String, String> lifecycle = ServerlessFunctionLifecycle.<String, String>builder()
+                .functionFactory(() -> input -> "ok:" + input)
+                .telemetry(new ThrowingTelemetry("onInvokeStart"))
+                .build();
+
+        assertEquals("ok:x", lifecycle.handle("x"));
+    }
+
+    @Test
+    void telemetryFailure_onInvokeComplete_doesNotReplaceTheSuccessfulResult() throws Exception {
+        final ServerlessFunctionLifecycle<String, String> lifecycle = ServerlessFunctionLifecycle.<String, String>builder()
+                .functionFactory(() -> input -> "ok:" + input)
+                .telemetry(new ThrowingTelemetry("onInvokeComplete"))
+                .build();
+
+        assertEquals("ok:x", lifecycle.handle("x"),
+                "a throwing onInvokeComplete must not replace the handler's own successful result");
+    }
+
+    @Test
+    void telemetryFailure_onInvokeFailure_doesNotReplaceTheOriginalHandlerFailure() {
+        final ServerlessFunctionLifecycle<String, String> lifecycle = ServerlessFunctionLifecycle.<String, String>builder()
+                .functionFactory(() -> input -> {
+                    throw new IllegalArgumentException("real handler failure");
+                })
+                .telemetry(new ThrowingTelemetry("onInvokeFailure"))
+                .build();
+
+        final IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> lifecycle.handle("x"));
+        assertEquals("real handler failure", ex.getMessage(),
+                "the original handler failure must propagate, not the telemetry hook's own failure");
     }
 }
