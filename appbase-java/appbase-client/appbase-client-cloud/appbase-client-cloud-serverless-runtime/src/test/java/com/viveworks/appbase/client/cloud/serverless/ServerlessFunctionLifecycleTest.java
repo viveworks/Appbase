@@ -218,7 +218,8 @@ class ServerlessFunctionLifecycleTest {
             }
         }
 
-        final ServerlessFunctionLifecycle<String, String> lifecycle = new ServerlessFunctionLifecycle<>(ClosingFunction::new);
+        final ServerlessFunctionLifecycle<String, String> lifecycle =
+                new ServerlessFunctionLifecycle<>(ClosingFunction::new);
         lifecycle.handle("warm it up");
         lifecycle.close();
 
@@ -307,6 +308,8 @@ class ServerlessFunctionLifecycleTest {
         lifecycle.handle("x");
         lifecycle.handle("y");
 
-        assertEquals(List.of("initStart", "initSuccess", "invokeStart", "invokeComplete", "invokeStart", "invokeComplete"), events);
+        assertEquals(
+                List.of("initStart", "initSuccess", "invokeStart", "invokeComplete", "invokeStart", "invokeComplete"),
+                events);
     }
 }
