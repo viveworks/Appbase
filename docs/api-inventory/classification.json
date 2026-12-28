@@ -242,6 +242,19 @@
       "docs_destination": "stack-test configuration `appbase-stacktest/src/main/resources/appbase-stacktest-aws-s3.yaml`; neutral object-store module README; Javadoc is not published yet (internal work item 1404)",
       "limitations": "The compatibility adapter preserves the Release 1 S3 surface while implementing the provider-neutral object-store contract. Focused SDK-boundary and hosted S3-compatible emulator evidence are available; real AWS usage incurs cost and requires managed credentials. Release coordinates: legacy surface `1.0.0`, neutral adapter `2.0.0`."
     },
+    "com.viveworks.appbase:appbase-client-cloud-secrets": {
+      "family": "client",
+      "support": "supported-public",
+      "evidence": "navaneeth-mysore/Appbase#3364 (Secrets and Identity SPIs with Three-cloud Leaves) -- merged Spec+Plan #3082 and shared neutral contract; test: com.viveworks.appbase.client.cloud.secrets.InMemorySecretResolverTest#revokedVersionIsUnavailableAfterInvalidation",
+      "entry_points": [
+        "`SecretResolver`, `SecretLocator`, `SecretPolicy`, `SecretReference`",
+        "`SecretAccessException`, `SecretFailureReason`",
+        "`InMemorySecretResolver`, `SecretResolverContractTest`"
+      ],
+      "backend": "None in this module -- the deterministic fake stores only version identifiers; real values and provider SDKs remain outside the neutral boundary.",
+      "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+      "limitations": "Neutral reference-only secrets foundation only. AWS/GCP/Azure leaves, managed account/rotation/outage evidence, service integration, and native blocking sibling remain later #3364/#3072 work. Release coordinate: `2.0.0`."
+    },
     "com.viveworks.appbase:appbase-client-cloud-serverless-runtime": {
       "family": "client",
       "support": "internal-implementation",

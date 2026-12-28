@@ -268,6 +268,7 @@ Published to Maven Central; the latest released version is 1.0.0.
 | `com.viveworks.appbase:appbase-client-cloud-identity` | client |
 | `com.viveworks.appbase:appbase-client-cloud-identity-jwks` | client |
 | `com.viveworks.appbase:appbase-client-cloud-gcp-storage` | client |
+| `com.viveworks.appbase:appbase-client-cloud-secrets` | client |
 | `com.viveworks.appbase:appbase-client-cloud-storage-objectstore` | client |
 | `com.viveworks.appbase:appbase-client-core` | client |
 | `com.viveworks.appbase:appbase-client-druid` | client |
