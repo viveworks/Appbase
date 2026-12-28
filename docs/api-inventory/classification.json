@@ -633,7 +633,7 @@
     "com.viveworks.appbase:appbase-client-cloud-azure-common": {
       "family": "client",
       "support": "supported-public",
-      "evidence": "navaneeth-mysore/Appbase#3364 (Secrets and Identity SPIs with Three-cloud Leaves) -- RA-approved Spec+Plan #3082 and owner-approved current-head Azure credential-factory subset",
+      "evidence": "navaneeth-mysore/Appbase#3364 (Secrets and Identity SPIs with Three-cloud Leaves) -- RA-approved Spec+Plan #3082 and owner-approved current-head Azure credential-factory subset; test: com.viveworks.appbase.client.cloud.azure.common.DefaultAzureTokenCredentialFactoryTest#obtainsIndependentCredentialsFromTheInjectedBuilder",
       "entry_points": [
         "`AzureTokenCredentialFactory`",
         "`DefaultAzureTokenCredentialFactory`"
