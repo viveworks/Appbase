@@ -230,6 +230,11 @@
       "docs_destination": "stack-test configuration `appbase-stacktest/src/main/resources/appbase-stacktest-aws-s3.yaml`; Javadoc is not published yet (internal work item 1404)",
       "limitations": "Real AWS usage incurs cost; integration tests need an S3-compatible endpoint. AWS only in Release 1 — multi-provider cloud is P-018 (2.0.0); these modules move to a top-level `appbase-cloud` tree under P01. Release coordinate: `1.0.0`."
     },
+    "com.viveworks.appbase:appbase-client-cloud-serverless-runtime": {
+      "family": "client",
+      "support": "internal-implementation",
+      "evidence": "P02-E03 N01 (Appbase#3074 / #3391): initial container-free serverless handler contract and bootstrap lifecycle. Mid-epic — N02-N05 (provider adapters, GraalVM decision, close gates) are not yet landed, and no Release-1.0.0 baseline section or owner support ruling exists yet for this capability. Held internal-implementation until the epic completes and a supported-public classification is recorded with that evidence."
+    },
     "com.viveworks.appbase:appbase-client-core": {
       "family": "client",
       "support": "supported-public",
