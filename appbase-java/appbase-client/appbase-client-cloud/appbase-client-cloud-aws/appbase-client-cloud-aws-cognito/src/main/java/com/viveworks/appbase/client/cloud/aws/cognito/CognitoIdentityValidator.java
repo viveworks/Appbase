@@ -239,7 +239,8 @@ public final class CognitoIdentityValidator implements IdentityValidator {
             java.time.Duration cacheTtl,
             java.time.Duration rotationGrace,
             java.time.Duration clockSkew,
-            java.time.Duration maxTokenAge) {
+            java.time.Duration maxTokenAge)
+    {
 
         private static VerifierKey from(final IdentityPolicy policy) {
             return new VerifierKey(
