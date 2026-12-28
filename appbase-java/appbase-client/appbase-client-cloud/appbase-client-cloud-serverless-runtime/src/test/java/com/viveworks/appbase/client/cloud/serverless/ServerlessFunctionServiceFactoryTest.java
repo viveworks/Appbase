@@ -69,8 +69,8 @@ class ServerlessFunctionServiceFactoryTest {
                 new ServerlessFunctionServiceFactory<>(() -> input -> input);
         for (final ClientServiceOrder builtIn : ClientServiceOrder.values()) {
             assertTrue(factory.initializationOrder() > builtIn.order(),
-                    "this profile depends on no other client service, so it must not be ordered "
-                    + "ahead of any built-in one: " + builtIn);
+                    "this profile depends on no other client service, so it must not be ordered " +
+                    "ahead of any built-in one: " + builtIn);
         }
     }
 

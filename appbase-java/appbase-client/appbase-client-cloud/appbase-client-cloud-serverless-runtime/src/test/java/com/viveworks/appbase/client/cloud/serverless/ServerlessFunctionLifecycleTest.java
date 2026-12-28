@@ -293,6 +293,7 @@ class ServerlessFunctionLifecycleTest {
 
     @Test
     @Timeout(10)
+    @SuppressWarnings("checkstyle:IllegalCatch")
     void close_duringInFlightInitialization_waitsClosesTheEventualDelegateAndPreventsASecondInit() throws Exception {
         final AtomicInteger factoryCalls = new AtomicInteger();
         final AtomicInteger closeCalls = new AtomicInteger();
@@ -329,8 +330,8 @@ class ServerlessFunctionLifecycleTest {
         final Thread invoker = new Thread(() -> {
             try {
                 handleResult.set(lifecycle.handle("warm it up"));
-            } catch (Exception e) {
-                handleFailure.set(e);
+            } catch (Exception invocationFailure) {
+                handleFailure.set(invocationFailure);
             }
         });
         invoker.start();
@@ -340,8 +341,8 @@ class ServerlessFunctionLifecycleTest {
         final Thread closer = new Thread(() -> {
             try {
                 lifecycle.close();
-            } catch (IOException e) {
-                closeFailure.set(e);
+            } catch (IOException closeFailureCaught) {
+                closeFailure.set(closeFailureCaught);
             }
         });
         closer.start();

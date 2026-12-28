@@ -34,6 +34,8 @@ import java.util.Objects;
  */
 public final class ServerlessFunctionConfiguration implements AppbaseConfiguration {
 
+    private static final int DEFAULT_CLOSE_TIMEOUT_SECONDS = 10;
+
     private final Duration closeTimeout;
 
     private ServerlessFunctionConfiguration(final Builder builder) {
@@ -66,7 +68,7 @@ public final class ServerlessFunctionConfiguration implements AppbaseConfigurati
      */
     public static final class Builder {
 
-        private Duration closeTimeout = Duration.ofSeconds(10);
+        private Duration closeTimeout = Duration.ofSeconds(DEFAULT_CLOSE_TIMEOUT_SECONDS);
 
         private Builder() {
         }

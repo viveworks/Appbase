@@ -57,7 +57,7 @@ public final class ServerlessFunctionLifecycle<I, O> implements Closeable {
 
     private static final Logger LOG = LoggerFactory.getLogger(ServerlessFunctionLifecycle.class);
 
-    static final Duration DEFAULT_CLOSE_TIMEOUT = Duration.ofSeconds(10);
+    private static final Duration DEFAULT_CLOSE_TIMEOUT = Duration.ofSeconds(10);
 
     private final Supplier<? extends AppbaseFunction<I, O>> factory;
     private final FunctionTelemetry telemetry;
@@ -353,8 +353,8 @@ public final class ServerlessFunctionLifecycle<I, O> implements Closeable {
         public ServerlessFunctionLifecycle<I, O> build() {
             if (factory == null) {
                 throw new IllegalStateException(
-                        "ServerlessFunctionLifecycle.builder() requires functionFactory(...) -- "
-                        + "failing closed rather than returning an unconfigured instance");
+                        "ServerlessFunctionLifecycle.builder() requires functionFactory(...) -- " +
+                        "failing closed rather than returning an unconfigured instance");
             }
             return new ServerlessFunctionLifecycle<>(
                     factory, telemetry, closeTimeout == null ? DEFAULT_CLOSE_TIMEOUT : closeTimeout);

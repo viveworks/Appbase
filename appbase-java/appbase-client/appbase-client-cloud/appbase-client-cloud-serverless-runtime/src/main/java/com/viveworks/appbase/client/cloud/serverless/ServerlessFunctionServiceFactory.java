@@ -104,8 +104,8 @@ public final class ServerlessFunctionServiceFactory<I, O>
                 coreServices.getConfigurationService().getTypedConfiguration(ServerlessFunctionConfiguration.class);
         if (configuration == null) {
             throw new AppbaseException(
-                    "No ServerlessFunctionConfiguration resolved -- failing closed rather than running "
-                    + "an unconfigured serverless function lifecycle");
+                    "No ServerlessFunctionConfiguration resolved -- failing closed rather than running " +
+                    "an unconfigured serverless function lifecycle");
         }
         return ServerlessFunctionLifecycle.<I, O>builder()
                 .functionFactory(functionFactory)
