@@ -52,6 +52,7 @@ import java.util.function.Function;
 public final class AzureAdIdentityValidator implements IdentityValidator {
 
     private static final int MAX_SCOPE_LENGTH = 2048;
+    private static final int MAX_DIRECTORY_TENANT_LENGTH = 253;
     private static final String ACCESS_TOKEN = "access";
     private static final java.util.Set<String> ALGORITHMS = java.util.Set.of("RS256");
     private static final String AUTHORITY = "https://login.microsoftonline.com/";
@@ -70,7 +71,8 @@ public final class AzureAdIdentityValidator implements IdentityValidator {
      * @param directoryTenantId exact Entra directory GUID or verified domain
      */
     public AzureAdIdentityValidator(
-            final String tenantId, final String connectionId, final String directoryTenantId) {
+            final String tenantId, final String connectionId, final String directoryTenantId)
+    {
         this(tenantId, connectionId, directoryTenantId,
                 policy -> new NimbusJwksVerifier(sharedPolicy(policy)));
     }
@@ -224,7 +226,7 @@ public final class AzureAdIdentityValidator implements IdentityValidator {
     }
 
     private static String requireDirectoryTenant(final String value) {
-        if (value == null || value.length() > 253 ||
+        if (value == null || value.length() > MAX_DIRECTORY_TENANT_LENGTH ||
                 !value.matches("[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*") ||
                 "common".equalsIgnoreCase(value) || "organizations".equalsIgnoreCase(value) ||
                 "consumers".equalsIgnoreCase(value))

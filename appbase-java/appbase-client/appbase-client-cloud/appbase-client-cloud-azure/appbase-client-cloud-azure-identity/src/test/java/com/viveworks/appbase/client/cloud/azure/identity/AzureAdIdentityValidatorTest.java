@@ -75,6 +75,16 @@ class AzureAdIdentityValidatorTest extends IdentityValidatorContractTest {
         return policy(TENANT, ISSUER, KEYS, Set.of("RS256"), "access");
     }
 
+    private static IdentityPolicy policy(
+            final String tenant, final String issuer, final URI keys,
+            final Set<String> algorithms, final String tokenType)
+    {
+        return new IdentityPolicy(
+                tenant, CONNECTION, issuer, "api://resource", algorithms, keys,
+                Duration.ofMinutes(10), Duration.ofMinutes(5), tokenType,
+                Duration.ofSeconds(30), Duration.ofHours(1), Set.of("role"));
+    }
+
     @Override
     protected IdentityPolicy policyForFailure(final IdentityValidationFailureReason reason) {
         return switch (reason) {
@@ -143,16 +153,6 @@ class AzureAdIdentityValidatorTest extends IdentityValidatorContractTest {
                 () -> new AzureAdIdentityValidator(TENANT, CONNECTION, "common"));
         assertThrows(IllegalArgumentException.class,
                 () -> new AzureAdIdentityValidator(TENANT, CONNECTION, "../other"));
-    }
-
-    private static IdentityPolicy policy(
-            final String tenant, final String issuer, final URI keys,
-            final Set<String> algorithms, final String tokenType)
-    {
-        return new IdentityPolicy(
-                tenant, CONNECTION, issuer, "api://resource", algorithms, keys,
-                Duration.ofMinutes(10), Duration.ofMinutes(5), tokenType,
-                Duration.ofSeconds(30), Duration.ofHours(1), Set.of("role"));
     }
 
     private static JwksVerifiedToken verified() {
