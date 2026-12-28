@@ -43,8 +43,8 @@
               appbase-core (the universal transitive base of appbase-bootstrap-core) declares an
               unconditional, unscoped dependency on jetty-servlet/jakarta.servlet-api for its own,
               unrelated web-serving concerns. Excluded here, on this one dependency's subtree, so
-              this module's own classpath genuinely has zero servlet-container presence rather than
-              merely zero servlet dependency the enforcer rule below happens to search for -- the
+              this module's own classpath genuinely has zero servlet-container presence, not merely
+              zero servlet dependency as the enforcer rule below happens to search for; this is the
               gap the M1 review finding named (searchTransitive=false masked exactly this leak).
             -->
             <exclusions>
