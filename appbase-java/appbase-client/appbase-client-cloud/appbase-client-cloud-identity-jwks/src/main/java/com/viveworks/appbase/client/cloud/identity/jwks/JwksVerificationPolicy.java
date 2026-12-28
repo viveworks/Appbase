@@ -28,6 +28,7 @@ import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
 /**
  * Exact claim and bounded JWKS-cache policy consumed by {@link NimbusJwksVerifier}.
  *
+ * @author Navaneeth Mysore G
  * @param jwksUri exact HTTPS key-set endpoint
  * @param issuer exact trusted issuer
  * @param audienceClaim claim containing the audience selector
@@ -39,7 +40,6 @@ import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
  * @param rotationGrace bounded stale-key provider-outage grace
  * @param clockSkew bounded time tolerance
  * @param maxTokenAge optional maximum age from {@code iat}
- * @author Navaneeth Mysore G
  * @since 2.0.0
  */
 public record JwksVerificationPolicy(
@@ -53,16 +53,17 @@ public record JwksVerificationPolicy(
         Duration cacheTtl,
         Duration rotationGrace,
         Duration clockSkew,
-        Duration maxTokenAge) {
-
-    private static final int MAX_TEXT_LENGTH = 2048;
-    private static final Duration MAX_DURATION = Duration.ofDays(1);
+        Duration maxTokenAge)
+{
 
     /**
  * Nimbus default cache lifetime used by the compatibility adapter.
  */
     public static final Duration DEFAULT_CACHE_TTL =
             Duration.ofMillis(JWKSourceBuilder.DEFAULT_CACHE_TIME_TO_LIVE);
+
+    private static final int MAX_TEXT_LENGTH = 2048;
+    private static final Duration MAX_DURATION = Duration.ofDays(1);
 
     /**
  * Creates a validated, immutable verification policy.

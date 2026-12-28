@@ -28,12 +28,12 @@ import java.util.Map;
 /**
  * Verified JWT data returned only after signature and policy validation.
  *
+ * @author Navaneeth Mysore G
  * @param subject verified subject
  * @param issuer verified issuer
  * @param audience verified audience values
  * @param expiresAt verified expiry
  * @param claims cryptographically verified claim set
- * @author Navaneeth Mysore G
  * @since 2.0.0
  */
 public record JwksVerifiedToken(
@@ -41,7 +41,8 @@ public record JwksVerifiedToken(
         String issuer,
         List<String> audience,
         Instant expiresAt,
-        Map<String, Object> claims) {
+        Map<String, Object> claims)
+{
 
     /**
  * Creates an immutable verified-token result.
