@@ -219,6 +219,11 @@
       "docs_destination": "stack-test configuration `appbase-stacktest/src/main/resources/appbase-stacktest-aws-http-client.yaml`; stack-test configuration `appbase-stacktest/src/main/resources/appbase-stacktest-aws-async-http-client.yaml`; Javadoc is not published yet (internal work item 1404)",
       "limitations": "AWS only in Release 1 — multi-provider cloud is P-018 (2.0.0); these modules move to a top-level `appbase-cloud` tree under P01. Release coordinate: `1.0.0`."
     },
+    "com.viveworks.appbase:appbase-client-cloud-aws-lambda": {
+      "family": "client",
+      "support": "internal-implementation",
+      "evidence": "P02-E02 N02 (Appbase#3073 / #3382): first checkpoint only -- LambdaFunctionInvoker's core dispatch-mapping engine against an injected AwsLambdaClient seam, not yet the real AWS SDK adapter, DI/configuration wiring, or a stacktest/IT suite. Held internal-implementation until N02 completes and a supported-public classification is recorded with that evidence, the same posture appbase-client-cloud-serverless-invoke (N01) records below."
+    },
     "com.viveworks.appbase:appbase-client-cloud-aws-s3": {
       "family": "client",
       "support": "supported-public",
