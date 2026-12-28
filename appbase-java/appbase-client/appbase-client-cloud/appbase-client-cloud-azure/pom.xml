@@ -16,6 +16,7 @@
 
     <modules>
         <module>appbase-client-cloud-azure-common</module>
+        <module>appbase-client-cloud-azure-identity</module>
         <module>appbase-client-cloud-azure-blob</module>
     </modules>
 </project>

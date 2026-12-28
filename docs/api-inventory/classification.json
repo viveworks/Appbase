@@ -647,6 +647,17 @@
       "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
       "limitations": "Construction is covered with an injected local supplier. Managed Azure token acquisition requires hosted workload identity and is formally NOT_MEASURED in ordinary CI. Release coordinate: `2.0.0`."
     },
+    "com.viveworks.appbase:appbase-client-cloud-azure-identity": {
+      "family": "client",
+      "support": "supported-public",
+      "evidence": "navaneeth-mysore/Appbase#3364 (Secrets and Identity SPIs with Three-cloud Leaves) -- RA-approved Spec+Plan #3082 and dual-API amendment #4044; test: com.viveworks.appbase.client.cloud.azure.identity.AzureAdIdentityValidatorTest#pinsTheV2VersionClaimAndExactAudienceInTheSharedEngine",
+      "entry_points": [
+        "`AzureAdIdentityValidator`"
+      ],
+      "backend": "Microsoft Entra tenant-specific v2 HTTPS JWKS endpoint; no Azure SDK credential or raw secret is required for local signature validation.",
+      "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+      "limitations": "Focused shared-conformance evidence requires hosted CI. Managed Entra execution needs separately authorized workload identity and is NOT_MEASURED in ordinary CI. Release coordinate: `2.0.0`."
+    },
     "com.viveworks.appbase:appbase-client-cloud-core": {
       "family": "client",
       "support": "supported-public",
