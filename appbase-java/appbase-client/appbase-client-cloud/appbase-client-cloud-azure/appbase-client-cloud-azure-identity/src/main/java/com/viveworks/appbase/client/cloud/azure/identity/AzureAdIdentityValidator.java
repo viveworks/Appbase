@@ -36,6 +36,7 @@ import reactor.core.scheduler.Schedulers;
 
 import java.net.URI;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
@@ -60,20 +61,25 @@ public final class AzureAdIdentityValidator implements IdentityValidator {
     private final String tenantId;
     private final String connectionId;
     private final String directoryTenantId;
+    private final String signInClientId;
+    private final String resourceAudience;
     private final Function<IdentityPolicy, JwksTokenVerifier> verifierFactory;
     private final Map<VerifierKey, JwksTokenVerifier> verifiers = new ConcurrentHashMap<>();
 
     /**
-     * Creates an Entra adapter for one exact Appbase scope and one directory tenant.
+     * Creates an Entra access-token adapter for one exact Appbase scope and resource.
      *
      * @param tenantId exact tenant scope
      * @param connectionId exact connection scope
      * @param directoryTenantId exact Entra directory GUID or verified domain
+     * @param signInClientId client ID of the sign-in application receiving ID tokens
+     * @param resourceAudience exact audience of the protected API access tokens
      */
     public AzureAdIdentityValidator(
-            final String tenantId, final String connectionId, final String directoryTenantId)
+            final String tenantId, final String connectionId, final String directoryTenantId,
+            final String signInClientId, final String resourceAudience)
     {
-        this(tenantId, connectionId, directoryTenantId,
+        this(tenantId, connectionId, directoryTenantId, signInClientId, resourceAudience,
                 policy -> new NimbusJwksVerifier(sharedPolicy(policy)));
     }
 
@@ -81,11 +87,18 @@ public final class AzureAdIdentityValidator implements IdentityValidator {
             final String tenantId,
             final String connectionId,
             final String directoryTenantId,
+            final String signInClientId,
+            final String resourceAudience,
             final Function<IdentityPolicy, JwksTokenVerifier> verifierFactory)
     {
         this.tenantId = requireScope(tenantId, "tenantId");
         this.connectionId = requireScope(connectionId, "connectionId");
         this.directoryTenantId = requireDirectoryTenant(directoryTenantId);
+        this.signInClientId = requireScope(signInClientId, "signInClientId");
+        this.resourceAudience = requireScope(resourceAudience, "resourceAudience");
+        if (this.signInClientId.equals(this.resourceAudience)) {
+            throw new IllegalArgumentException("resourceAudience must differ from signInClientId");
+        }
         this.verifierFactory = Objects.requireNonNull(verifierFactory, "verifierFactory");
     }
 
@@ -134,6 +147,9 @@ public final class AzureAdIdentityValidator implements IdentityValidator {
                     VerifierKey.from(policy), ignored -> verifierFactory.apply(policy));
             final JwksVerifiedToken verified = token.useBearer(verifier::verify);
             if (!cancelled.get()) {
+                if (!List.of(resourceAudience).equals(verified.audience())) {
+                    throw failure(IdentityValidationFailureReason.INVALID_AUDIENCE);
+                }
                 sink.success(project(verified, policy));
             }
         } catch (JwksVerificationException exception) {
@@ -151,6 +167,11 @@ public final class AzureAdIdentityValidator implements IdentityValidator {
         }
         if (!ACCESS_TOKEN.equals(policy.getTokenType())) {
             throw failure(IdentityValidationFailureReason.INVALID_TOKEN_TYPE);
+        }
+        if (!resourceAudience.equals(policy.getAudience()) ||
+                signInClientId.equals(policy.getAudience()))
+        {
+            throw failure(IdentityValidationFailureReason.INVALID_AUDIENCE);
         }
         if (!ALGORITHMS.equals(policy.getAllowedAlgorithms())) {
             throw failure(IdentityValidationFailureReason.DISALLOWED_ALGORITHM);

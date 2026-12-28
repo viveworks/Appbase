@@ -19,6 +19,15 @@
 
 package com.viveworks.appbase.client.cloud.azure.identity;
 
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.RSASSASigner;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import com.nimbusds.jose.util.Resource;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
 import com.viveworks.appbase.client.cloud.identity.IdentityPolicy;
 import com.viveworks.appbase.client.cloud.identity.IdentityToken;
 import com.viveworks.appbase.client.cloud.identity.IdentityValidationException;
@@ -29,13 +38,17 @@ import com.viveworks.appbase.client.cloud.identity.jwks.JwksVerificationExceptio
 import com.viveworks.appbase.client.cloud.identity.jwks.JwksVerificationFailureReason;
 import com.viveworks.appbase.client.cloud.identity.jwks.JwksVerificationPolicy;
 import com.viveworks.appbase.client.cloud.identity.jwks.JwksVerifiedToken;
+import com.viveworks.appbase.client.cloud.identity.jwks.NimbusJwksVerifier;
 import com.viveworks.appbase.client.cloud.identity.testkit.IdentityValidatorContractTest;
 import org.junit.jupiter.api.Test;
 import reactor.test.StepVerifier;
 
 import java.net.URI;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -50,6 +63,9 @@ class AzureAdIdentityValidatorTest extends IdentityValidatorContractTest {
     private static final String TENANT = "tenant";
     private static final String CONNECTION = "entra";
     private static final String DIRECTORY = "01234567-89ab-cdef-0123-456789abcdef";
+    private static final String SIGN_IN_CLIENT = "sign-in-client";
+    private static final String RESOURCE = "api://resource";
+    private static final Instant NOW = Instant.parse("2026-01-01T00:00:00Z");
     private static final String ISSUER = "https://login.microsoftonline.com/" + DIRECTORY + "/v2.0";
     private static final URI KEYS = URI.create(
             "https://login.microsoftonline.com/" + DIRECTORY + "/discovery/v2.0/keys");
@@ -58,7 +74,8 @@ class AzureAdIdentityValidatorTest extends IdentityValidatorContractTest {
 
     @Override
     protected IdentityValidator validator() {
-        return new AzureAdIdentityValidator(TENANT, CONNECTION, DIRECTORY, ignored -> bearer -> {
+        return new AzureAdIdentityValidator(TENANT, CONNECTION, DIRECTORY,
+                SIGN_IN_CLIENT, RESOURCE, ignored -> bearer -> {
             workStarts.incrementAndGet();
             if ("ok".equals(bearer)) {
                 return verified();
@@ -80,7 +97,7 @@ class AzureAdIdentityValidatorTest extends IdentityValidatorContractTest {
             final Set<String> algorithms, final String tokenType)
     {
         return new IdentityPolicy(
-                tenant, CONNECTION, issuer, "api://resource", algorithms, keys,
+                tenant, CONNECTION, issuer, RESOURCE, algorithms, keys,
                 Duration.ofMinutes(10), Duration.ofMinutes(5), tokenType,
                 Duration.ofSeconds(30), Duration.ofHours(1), Set.of("role"));
     }
@@ -133,7 +150,7 @@ class AzureAdIdentityValidatorTest extends IdentityValidatorContractTest {
     void pinsTheV2VersionClaimAndExactAudienceInTheSharedEngine() {
         final AtomicReference<JwksVerificationPolicy> captured = new AtomicReference<>();
         final AzureAdIdentityValidator adapter = new AzureAdIdentityValidator(
-                TENANT, CONNECTION, DIRECTORY, configured -> {
+                TENANT, CONNECTION, DIRECTORY, SIGN_IN_CLIENT, RESOURCE, configured -> {
                     captured.set(AzureAdIdentityValidator.sharedPolicy(configured));
                     return ignored -> verified();
                 });
@@ -143,6 +160,7 @@ class AzureAdIdentityValidatorTest extends IdentityValidatorContractTest {
         assertEquals(KEYS, captured.get().jwksUri());
         assertEquals(ISSUER, captured.get().issuer());
         assertEquals("aud", captured.get().audienceClaim());
+        assertEquals(RESOURCE, captured.get().audience());
         assertEquals("ver", captured.get().tokenTypeClaim());
         assertEquals("2.0", captured.get().tokenType());
     }
@@ -150,14 +168,82 @@ class AzureAdIdentityValidatorTest extends IdentityValidatorContractTest {
     @Test
     void rejectsMultiTenantAuthoritySelectors() {
         assertThrows(IllegalArgumentException.class,
-                () -> new AzureAdIdentityValidator(TENANT, CONNECTION, "common"));
+                () -> new AzureAdIdentityValidator(TENANT, CONNECTION, "common",
+                        SIGN_IN_CLIENT, RESOURCE));
         assertThrows(IllegalArgumentException.class,
-                () -> new AzureAdIdentityValidator(TENANT, CONNECTION, "../other"));
+                () -> new AzureAdIdentityValidator(TENANT, CONNECTION, "../other",
+                        SIGN_IN_CLIENT, RESOURCE));
+    }
+
+    @Test
+    void rejectsOverlappingSignInAndResourceAudiences() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new AzureAdIdentityValidator(TENANT, CONNECTION, DIRECTORY,
+                        SIGN_IN_CLIENT, SIGN_IN_CLIENT));
+    }
+
+    @Test
+    void rejectsSignInAudiencePolicyBeforeVerification() {
+        final IdentityPolicy signInPolicy = new IdentityPolicy(
+                TENANT, CONNECTION, ISSUER, SIGN_IN_CLIENT, Set.of("RS256"), KEYS,
+                Duration.ofMinutes(10), Duration.ofMinutes(5), "access",
+                Duration.ofSeconds(30), Duration.ofHours(1), Set.of("role"));
+        StepVerifier.create(validator().validate(successfulToken(), signInPolicy))
+                .expectErrorMatches(error -> error instanceof IdentityValidationException &&
+                        ((IdentityValidationException) error).getReason() ==
+                                IdentityValidationFailureReason.INVALID_AUDIENCE)
+                .verify();
+        assertEquals(0, workStarts.get());
+    }
+
+    @Test
+    void verifiesSignedResourceTokenAndRejectsSignedIdAndForeignAudienceTokens() throws Exception {
+        final RSAKey key = new RSAKeyGenerator(2048).keyID("fixture-key").generate();
+        final JWKSet published = new JWKSet(key.toPublicJWK());
+        final AzureAdIdentityValidator adapter = new AzureAdIdentityValidator(
+                TENANT, CONNECTION, DIRECTORY, SIGN_IN_CLIENT, RESOURCE,
+                configured -> new NimbusJwksVerifier(
+                        AzureAdIdentityValidator.sharedPolicy(configured),
+                        url -> new Resource(published.toString(), "application/json"),
+                        Clock.fixed(NOW, ZoneOffset.UTC)));
+
+        StepVerifier.create(adapter.validate(new IdentityToken(signedToken(key, RESOURCE)), policy()))
+                .expectNext(expectedIdentity())
+                .verifyComplete();
+        assertRejectedAudience(adapter, signedToken(key, SIGN_IN_CLIENT));
+        assertRejectedAudience(adapter, signedToken(key, "api://foreign"));
+    }
+
+    private static void assertRejectedAudience(
+            final AzureAdIdentityValidator adapter, final String bearer)
+    {
+        StepVerifier.create(adapter.validate(new IdentityToken(bearer), policy(
+                TENANT, ISSUER, KEYS, Set.of("RS256"), "access")))
+                .expectErrorMatches(error -> error instanceof IdentityValidationException &&
+                        ((IdentityValidationException) error).getReason() ==
+                                IdentityValidationFailureReason.INVALID_AUDIENCE)
+                .verify();
+    }
+
+    private static String signedToken(final RSAKey key, final String audience) throws Exception {
+        final JWTClaimsSet claims = new JWTClaimsSet.Builder()
+                .subject("subject")
+                .issuer(ISSUER)
+                .audience(audience)
+                .claim("ver", "2.0")
+                .claim("role", "reader")
+                .issueTime(Date.from(NOW))
+                .expirationTime(Date.from(NOW.plusSeconds(300)))
+                .build();
+        final SignedJWT token = new SignedJWT(
+                new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).build(), claims);
+        token.sign(new RSASSASigner(key));
+        return token.serialize();
     }
 
     private static JwksVerifiedToken verified() {
         return new JwksVerifiedToken(
-                "subject", ISSUER, List.of("api://resource"),
+                "subject", ISSUER, List.of(RESOURCE),
                 Instant.parse("2026-01-01T01:00:00Z"),
                 Map.of("role", "reader", "private", "secret"));
     }
