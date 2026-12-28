@@ -22,12 +22,16 @@ package com.viveworks.appbase.client.cloud.serverless.invoke;
 import com.viveworks.appbase.client.cloud.core.SafeIdentifiers;
 import com.viveworks.appbase.core.util.AppbaseUtil;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Bounded request body, allow-listed content metadata, and an optional caller idempotency key
@@ -41,12 +45,19 @@ import java.util.Optional;
  * knowable") are each leaf's own task (N02-N04) and can be, and are expected to be, stricter than
  * this ceiling -- this type does not claim to know any provider's actual limit.
  *
- * <p>Metadata keys are held to {@link SafeIdentifiers#SAFE_IDENTIFIER}; metadata values are
- * bounded in length ({@link #MAX_METADATA_VALUE_LENGTH}) but not charset-restricted the same way,
- * since a legitimate value (e.g. a content-type string) routinely contains characters {@code
- * SafeIdentifiers} excludes. Neither the body nor any metadata value is ever echoed into a
- * generated exception message or this type's own {@link #toString()}, since either may carry
- * caller data this type has no basis to call safe to log.
+ * <p>Metadata is a genuinely bounded, allow-listed model, not a generic identifier-shaped map:
+ * a key must normalize (trimmed, lower-cased) to one of the finite {@link #ALLOWED_METADATA_KEYS}
+ * -- an unknown key, or a second key that normalizes to one already present, fails closed. Entry
+ * count is therefore bounded by construction to {@link #ALLOWED_METADATA_KEYS}'s own size: no
+ * runtime check can be bypassed because no larger map can ever satisfy the allow-list. Each value
+ * is bounded in length ({@link #MAX_METADATA_VALUE_LENGTH}) but not charset-restricted the same
+ * way a key is, since a legitimate value (e.g. a content-type string) routinely contains
+ * characters {@link SafeIdentifiers} excludes; the aggregate UTF-8-encoded size of every
+ * normalized key plus its value is separately bounded by {@link #MAX_METADATA_TOTAL_BYTES} --
+ * independent of, and strictly tighter than, what the per-value bound alone would allow for
+ * several near-maximum multi-byte values at once. Neither the body nor any metadata value is
+ * ever echoed into a generated exception message or this type's own {@link #toString()}, since
+ * either may carry caller data this type has no basis to call safe to log.
  *
  * @author Navaneeth Mysore G
  * @since 2.0.0
@@ -56,8 +67,18 @@ public final class Payload {
     /** Provisional neutral ceiling; see class javadoc. 6 MiB, matching AWS Lambda's synchronous invoke limit. */
     public static final int MAX_BODY_BYTES = 6 * 1024 * 1024;
 
+    /**
+     * The finite set of neutral content-metadata keys this type accepts, already normalized
+     * (lower-case). No other key, however shaped, can ever be stored -- see class javadoc.
+     */
+    public static final Set<String> ALLOWED_METADATA_KEYS = Collections.unmodifiableSet(
+            new LinkedHashSet<>(Arrays.asList("content-type", "content-encoding", "correlation-id")));
+
     /** Bound on one metadata value's length. */
     public static final int MAX_METADATA_VALUE_LENGTH = 256;
+
+    /** Bound on the aggregate UTF-8-encoded size of every normalized metadata key plus its value, combined. */
+    public static final int MAX_METADATA_TOTAL_BYTES = 512;
 
     private final byte[] body;
     private final Map<String, String> metadata;
@@ -73,14 +94,29 @@ public final class Payload {
         this.body = body.clone();
         AppbaseUtil.notNull(metadata, "metadata");
         final Map<String, String> validated = new LinkedHashMap<>();
+        long totalBytes = 0;
         for (final Map.Entry<String, String> entry : metadata.entrySet()) {
-            final String key = SafeIdentifiers.require(entry.getKey(), "metadataKey");
+            final String rawKey = AppbaseUtil.notNull(entry.getKey(), "metadata key");
+            final String key = rawKey.trim().toLowerCase(Locale.ROOT);
+            if (!ALLOWED_METADATA_KEYS.contains(key)) {
+                throw new IllegalArgumentException(
+                        "metadata key '" + key + "' is not one of the allow-listed keys " + ALLOWED_METADATA_KEYS);
+            }
+            if (validated.containsKey(key)) {
+                throw new IllegalArgumentException(
+                        "duplicate metadata key '" + key + "' after normalization (trim + lower-case)");
+            }
             final String value = AppbaseUtil.notNull(entry.getValue(), "metadata value for '" + key + "'");
             if (value.length() > MAX_METADATA_VALUE_LENGTH) {
                 throw new IllegalArgumentException(
                         "metadata value for '" + key + "' exceeds " + MAX_METADATA_VALUE_LENGTH + " characters");
             }
+            totalBytes += key.getBytes(StandardCharsets.UTF_8).length + value.getBytes(StandardCharsets.UTF_8).length;
             validated.put(key, value);
+        }
+        if (totalBytes > MAX_METADATA_TOTAL_BYTES) {
+            throw new IllegalArgumentException(
+                    "aggregate metadata size of " + totalBytes + " bytes exceeds " + MAX_METADATA_TOTAL_BYTES + " bytes");
         }
         this.metadata = Collections.unmodifiableMap(validated);
         this.idempotencyKey = idempotencyKey == null ? null : SafeIdentifiers.require(idempotencyKey, "idempotencyKey");

@@ -49,6 +49,21 @@
 
     <build>
         <plugins>
+            <!-- Publishes the testkit/* contract-test helpers (src/test/java) as a test-jar, the
+                 same mechanism appbase-client-cloud-core uses for its own shared test helpers, so
+                 N02-N06 leaf modules can depend on appbase-client-cloud-serverless-invoke:tests
+                 and reuse SanitizedTelemetryAssertions against their own real provider responses. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.3.0</version>
+                <executions>
+                    <execution>
+                        <id>test-jar</id>
+                        <goals><goal>test-jar</goal></goals>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.apache.felix</groupId>
                 <artifactId>maven-bundle-plugin</artifactId>

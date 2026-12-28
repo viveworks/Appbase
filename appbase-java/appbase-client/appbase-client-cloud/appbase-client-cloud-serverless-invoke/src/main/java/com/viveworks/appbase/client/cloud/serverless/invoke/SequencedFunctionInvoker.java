@@ -1,0 +1,134 @@
+/*
+ * Copyright 2019 The original author or authors of Appbase
+ *
+ * This project includes software developed by the author or authors of
+ * Appbase (https://github.com/viveworks/Appbase).
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.viveworks.appbase.client.cloud.serverless.invoke;
+
+import com.viveworks.appbase.core.util.AppbaseUtil;
+import reactor.core.publisher.Mono;
+
+/**
+ * The N01 shared contract kit's structural half: a {@link FunctionInvoker} base that fixes, by
+ * construction rather than by convention, the exact three-stage sequencing the merged Plan
+ * requires of every leaf -- {@link #authorize} runs, then {@link #lookupClient}, then {@link
+ * #dispatch}, never any other order, and never two of these concurrently for the same call. A
+ * leaf (N02 Lambda, N03 Cloud Functions, N04 Azure Functions) implements only the three abstract
+ * stages; it cannot implement {@link #invoke} itself ({@code invoke} is {@code final} here), so it
+ * cannot accidentally reorder, skip, or race them.
+ *
+ * <p><b>Authorization before lookup.</b> {@link #authorize} is always subscribed, and always
+ * completes (successfully or with a failure), strictly before {@link #lookupClient} is even
+ * constructed; the same holds between {@link #lookupClient} and {@link #dispatch}. If {@link
+ * #authorize} or {@link #lookupClient} yields a failure, the stages after it never run at all --
+ * not merely "are not expected to run" -- and the call resolves to {@link
+ * InvokeResult#notDispatched}.
+ *
+ * <p><b>Default no-retry, and why a pre-dispatch failure is the one safely retriable case.</b>
+ * This class calls {@link #dispatch} at most once per {@link #invoke} call; nothing here retries
+ * it. That is what makes the merged Plan's one retry exception sound: because {@link #dispatch}
+ * provably never ran for any {@link InvokeResult#notDispatched} outcome, a caller that chooses to
+ * retry such an outcome cannot have caused two provider-side attempts from this one invoker call
+ * -- the second attempt is the first one that ever reaches the provider. Once {@link #dispatch}
+ * has run, this type makes no claim either way about a second attempt's safety; that is the
+ * caller-supplied-idempotency-key case the merged Plan separately describes, not something this
+ * class decides on a leaf's behalf.
+ *
+ * <p><b>Cancellation versus timeout (see {@link FunctionInvoker} for the full distinction).</b>
+ * A true Reactor cancellation of the returned {@link Mono} never delivers any terminal signal to
+ * the now-gone subscriber, before or after {@link #dispatch}, so this class cannot "resolve to" a
+ * state the cancelled caller will ever observe. What it does instead: if cancellation reaches this
+ * class before {@link #dispatch} was ever subscribed, nothing provider-side happened and there is
+ * nothing ambiguous to record. If cancellation reaches this class after {@link #dispatch} was
+ * subscribed -- dispatch may or may not have reached the provider -- {@link
+ * #auditPossibleDispatchDuringCancellation} runs, specifically because the library itself has no
+ * subscriber left to report {@link InvokeResult#outcomeUnknown} to; the default implementation
+ * does nothing, so a leaf that cares must override it to record the ambiguity through its own
+ * telemetry/audit channel, following the same no-raw-payload, no-raw-cause-message sanitization
+ * discipline the rest of this package follows.
+ *
+ * <p><b>Idempotency-key propagation prerequisite.</b> {@link #dispatch} always receives the exact
+ * same {@link Payload} instance {@link #invoke} was called with (never a copy), so a leaf's own
+ * {@link #dispatch} can always read {@link Payload#getIdempotencyKey()} and propagate it; this
+ * class does not itself decide if or how a provider deduplicates it, which is each leaf's own
+ * provider-specific task (N02-N04).
+ *
+ * @author Navaneeth Mysore G
+ * @since 2.0.0
+ */
+public abstract class SequencedFunctionInvoker implements FunctionInvoker {
+
+    @Override
+    public final Mono<InvokeResult> invoke(final FunctionRef ref, final Payload payload) {
+        AppbaseUtil.notNull(ref, "ref");
+        AppbaseUtil.notNull(payload, "payload");
+        // Mono.defer at every stage, including this outermost one: authorize() itself must not
+        // run before subscription either, the same "not eagerly on assembly" contract
+        // FunctionInvoker's own javadoc documents for invoke() as a whole.
+        return Mono.defer(() -> authorize(ref, payload)
+                .flatMap(failure -> Mono.just(InvokeResult.notDispatched(failure)))
+                .switchIfEmpty(Mono.defer(() -> lookupClient(ref, payload)
+                        .flatMap(failure -> Mono.just(InvokeResult.notDispatched(failure)))
+                        .switchIfEmpty(Mono.defer(() -> dispatch(ref, payload)
+                                .doOnCancel(() -> auditPossibleDispatchDuringCancellation(ref, payload)))))));
+    }
+
+    /**
+     * Runs first, always to completion, before {@link #lookupClient} is even constructed.
+     *
+     * @param ref the function reference {@link #invoke} was called with
+     * @param payload the payload {@link #invoke} was called with
+     * @return a {@link Mono} emitting the authorization failure if it failed, or completing empty
+     *         if it succeeded and {@link #lookupClient} should run next
+     */
+    protected abstract Mono<FunctionInvocationException> authorize(FunctionRef ref, Payload payload);
+
+    /**
+     * Runs only after {@link #authorize} completed empty (succeeded), always to completion before
+     * {@link #dispatch} is even constructed.
+     *
+     * @param ref the function reference {@link #invoke} was called with
+     * @param payload the payload {@link #invoke} was called with
+     * @return a {@link Mono} emitting the client-lookup failure if it failed, or completing empty
+     *         if it succeeded and {@link #dispatch} should run next
+     */
+    protected abstract Mono<FunctionInvocationException> lookupClient(FunctionRef ref, Payload payload);
+
+    /**
+     * Runs only after both {@link #authorize} and {@link #lookupClient} completed empty
+     * (succeeded). Performs the real provider dispatch and maps its outcome to an {@link
+     * InvokeResult}; called at most once per {@link #invoke} call.
+     *
+     * @param ref the function reference {@link #invoke} was called with
+     * @param payload the exact payload instance {@link #invoke} was called with
+     * @return a {@link Mono} resolving to the dispatch outcome
+     */
+    protected abstract Mono<InvokeResult> dispatch(FunctionRef ref, Payload payload);
+
+    /**
+     * Runs when the caller cancels after {@link #dispatch} was subscribed, so the library itself
+     * has no subscriber left to report {@link InvokeResult#outcomeUnknown} to. The default
+     * implementation does nothing; a leaf that wants the ambiguity recorded overrides this to
+     * write it to its own telemetry/audit channel, never echoing a raw {@link Payload} body, a raw
+     * metadata value, or a cause's own message.
+     *
+     * @param ref the function reference {@link #invoke} was called with
+     * @param payload the payload {@link #invoke} was called with
+     */
+    protected void auditPossibleDispatchDuringCancellation(final FunctionRef ref, final Payload payload) {
+    }
+}

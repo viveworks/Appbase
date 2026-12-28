@@ -156,12 +156,17 @@ public final class InvokeResult {
         return Objects.hash(state, Arrays.hashCode(response), providerRequestId, failure);
     }
 
+    /**
+     * Never echoes the raw provider request id: the neutral factories accept any non-null {@code
+     * String} for it, so an unvalidated or hostile provider response could otherwise inject
+     * arbitrary content (including control characters) into logs built from this.
+     */
     @Override
     public String toString() {
         return "InvokeResult{" +
                 "state=" + state +
                 ", hasResponse=" + (response != null) +
-                ", providerRequestId='" + providerRequestId + '\'' +
+                ", hasProviderRequestId=" + (providerRequestId != null) +
                 ", failure=" + failure +
                 '}';
     }

@@ -35,14 +35,22 @@ import reactor.core.publisher.Mono;
  * behavior are the provider's own and are reported/documented separately; they are never
  * represented by this contract as Appbase at-most-once execution.
  *
- * <p>A timeout or cancellation of the returned {@link Mono} before dispatch resolves to {@link
- * InvokeResult#notDispatched}. After possible dispatch, the same stops local observation only and
- * resolves to {@link InvokeResult#outcomeUnknown} unless a real provider cancellation operation
- * proves termination -- this contract never silently claims a remote side effect was undone.
+ * <p><b>Cancellation and timeout are not the same observable event.</b> A caller-applied {@code
+ * Mono.timeout(Duration)} converts an overrun into an {@code onError} signal the caller actually
+ * receives, which the caller's own wrapper maps to {@link InvokeResult#notDispatched} (if it knows
+ * dispatch had not yet happened) or {@link InvokeResult#outcomeUnknown} (if it cannot rule that
+ * out) -- this contract never silently claims a remote side effect was undone either way. A true
+ * Reactor <em>cancellation</em> (the subscriber disposing, with no timeout operator involved)
+ * delivers no terminal signal at all, ever, to anyone: there is no {@link InvokeResult} to
+ * "resolve to," before or after dispatch, because there is no longer a subscriber to resolve one
+ * for. An implementation cannot report an outcome nobody is listening for; at most it can record
+ * one through its own telemetry, which is exactly what {@link SequencedFunctionInvoker}'s {@code
+ * auditPossibleDispatchDuringCancellation} hook exists for.
  *
  * <p>Implemented per provider by the N02 (AWS Lambda), N03 (Google Cloud Functions), and N04
- * (Azure Functions) leaves; see each leaf's own module for its real routing/auth semantics behind
- * {@link FunctionRef#getSelector()}.
+ * (Azure Functions) leaves, each extending {@link SequencedFunctionInvoker} rather than
+ * implementing this interface directly; see each leaf's own module for its real routing/auth
+ * semantics behind {@link FunctionRef#getSelector()}.
  *
  * @author Navaneeth Mysore G
  * @since 2.0.0

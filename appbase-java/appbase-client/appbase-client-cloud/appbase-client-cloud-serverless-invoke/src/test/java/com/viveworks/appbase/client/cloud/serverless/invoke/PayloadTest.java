@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -69,8 +70,29 @@ class PayloadTest {
     }
 
     @Test
+    void construct_metadataKeyNotAllowListed_failsClosed() {
+        final Map<String, String> metadata = Collections.singletonMap("x-custom-header", "text/plain");
+        assertThrows(IllegalArgumentException.class, () -> new Payload(BODY, metadata, null));
+    }
+
+    @Test
     void construct_metadataKeyWithDisallowedCharacters_failsClosed() {
         final Map<String, String> metadata = Collections.singletonMap("content type", "text/plain");
+        assertThrows(IllegalArgumentException.class, () -> new Payload(BODY, metadata, null));
+    }
+
+    @Test
+    void construct_metadataKeyNormalizesWhitespaceAndCase_isAccepted() {
+        final Map<String, String> metadata = Collections.singletonMap("  Content-Type  ", "text/plain");
+        final Payload payload = new Payload(BODY, metadata, null);
+        assertEquals("text/plain", payload.getMetadata().get("content-type"));
+    }
+
+    @Test
+    void construct_twoKeysNormalizingToTheSameAllowListedKey_failsClosed() {
+        final Map<String, String> metadata = new LinkedHashMap<>();
+        metadata.put("Content-Type", "text/plain");
+        metadata.put("content-type", "application/json");
         assertThrows(IllegalArgumentException.class, () -> new Payload(BODY, metadata, null));
     }
 
@@ -86,6 +108,32 @@ class PayloadTest {
         final Map<String, String> metadata = Collections.singletonMap("content-type", "application/json");
         final Payload payload = new Payload(BODY, metadata, null);
         assertEquals("application/json", payload.getMetadata().get("content-type"));
+    }
+
+    @Test
+    void construct_aggregateMetadataOverTotalBound_failsClosed() {
+        // one value's worth of multi-byte characters alone exceeds MAX_METADATA_TOTAL_BYTES,
+        // even though each individual value stays within MAX_METADATA_VALUE_LENGTH characters
+        final Map<String, String> metadata =
+                Collections.singletonMap("correlation-id", "\u00e9".repeat(Payload.MAX_METADATA_VALUE_LENGTH));
+        assertThrows(IllegalArgumentException.class, () -> new Payload(BODY, metadata, null));
+    }
+
+    @Test
+    void construct_aggregateMetadataWithinTotalBound_succeeds() {
+        final Map<String, String> metadata = Collections.singletonMap("content-type", "application/json");
+        final Payload payload = new Payload(BODY, metadata, null);
+        assertEquals("application/json", payload.getMetadata().get("content-type"));
+    }
+
+    @Test
+    void construct_allAllowListedKeys_entryCountNeverExceedsTheAllowListSize() {
+        final Map<String, String> metadata = new LinkedHashMap<>();
+        metadata.put("content-type", "text/plain");
+        metadata.put("content-encoding", "gzip");
+        metadata.put("correlation-id", "abc123");
+        final Payload payload = new Payload(BODY, metadata, null);
+        assertEquals(Payload.ALLOWED_METADATA_KEYS.size(), payload.getMetadata().size());
     }
 
     @Test

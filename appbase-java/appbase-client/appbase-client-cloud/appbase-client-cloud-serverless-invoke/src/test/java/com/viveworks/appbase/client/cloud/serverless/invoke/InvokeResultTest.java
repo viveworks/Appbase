@@ -108,7 +108,14 @@ class InvokeResultTest {
     @Test
     void toString_neverContainsTheResponseBodyText() {
         final InvokeResult result = InvokeResult.completed("secret-response".getBytes(StandardCharsets.UTF_8), "req-123");
-        assertTrue(result.toString().contains("req-123"));
         assertFalse(result.toString().contains("secret-response"));
+    }
+
+    @Test
+    void toString_neverContainsTheRawProviderRequestId() {
+        // an unvalidated/hostile provider request id must never reach a log built from this
+        final InvokeResult result = InvokeResult.accepted("req-123\nFORGED LOG LINE: admin login");
+        assertFalse(result.toString().contains("req-123"));
+        assertTrue(result.toString().contains("hasProviderRequestId=true"));
     }
 }
