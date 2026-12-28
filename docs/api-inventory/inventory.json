@@ -11,7 +11,7 @@
   "summary": {
     "deferred-unsupported": 5,
     "generated-only": 1,
-    "internal-implementation": 10,
+    "internal-implementation": 11,
     "supported-public": 49
   },
   "artifacts": [
@@ -619,6 +619,29 @@
     ],
     "reactor_profile": null,
     "support": "supported-public",
+    "type": "maven-jar",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-client-cloud-serverless-invoke",
+    "backend": null,
+    "doc_issue": 1404,
+    "docs_destination": null,
+    "entry_points": null,
+    "evidence": "P02-E02 N01 (Appbase#3073 / #3380): initial provider-neutral invocation models (FunctionRef, Payload, DispatchState/InvokeResult, FunctionInvoker contract). Mid-epic — N02-N05 (Lambda/Cloud Functions/Azure Functions leaves, cross-provider conformance, close gates) are not yet landed, and no Release-1.0.0 baseline section or owner support ruling exists yet for this capability. Held internal-implementation until the epic completes and a supported-public classification is recorded with that evidence.",
+    "exported_by_bom": false,
+    "family": "client",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-client-cloud-serverless-invoke",
+    "limitations": null,
+    "module_group": "cloud",
+    "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-serverless-invoke",
+    "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-serverless-invoke",
+    "packages": [
+      {"basis": "artifact", "classification": "implementation-detail", "package": "com.viveworks.appbase.client.cloud.serverless.invoke", "public_members": 29, "public_type_count": 7, "reason": "artifact is internal-implementation", "undocumented_members": 9, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "internal-implementation",
     "type": "maven-jar",
     "version": "2.0.0-SNAPSHOT"
    },
