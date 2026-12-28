@@ -1,0 +1,113 @@
+<?xml version='1.0' encoding='UTF-8'?>
+
+<!--
+  Copyright 2019 The original author or authors of Appbase
+
+  This project includes software developed by the author or authors of
+  Appbase (https://github.com/navaneeth-mysore/Appbase).
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+                      http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.viveworks.appbase</groupId>
+        <artifactId>appbase-client-cloud</artifactId>
+        <version>2.0.0-SNAPSHOT</version>
+    </parent>
+    <artifactId>appbase-client-cloud-serverless-runtime</artifactId>
+    <packaging>jar</packaging>
+    <name>Appbase Client Cloud Serverless Runtime</name>
+    <description>Container-free serverless hosting profile over appbase-bootstrap-core: a lazy, concurrency-safe AppbaseFunction lifecycle with no servlet or reactor-netty dependency (P02-E03).</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.viveworks.appbase</groupId>
+            <artifactId>appbase-bootstrap-core</artifactId>
+            <version>${appbase.version}</version>
+            <!--
+              appbase-core (the universal transitive base of appbase-bootstrap-core) declares an
+              unconditional, unscoped dependency on jetty-servlet/jakarta.servlet-api for its own,
+              unrelated web-serving concerns. Excluded here, on this one dependency's subtree, so
+              this module's own classpath genuinely has zero servlet-container presence, not merely
+              zero servlet dependency as the enforcer rule below happens to search for; this is the
+              gap the M1 review finding named (searchTransitive=false masked exactly this leak).
+            -->
+            <exclusions>
+                <exclusion>
+                    <groupId>org.eclipse.jetty</groupId>
+                    <artifactId>jetty-servlet</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>jakarta.servlet</groupId>
+                    <artifactId>jakarta.servlet-api</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.felix</groupId>
+                <artifactId>maven-bundle-plugin</artifactId>
+                <configuration>
+                    <archive>
+                        <manifest>
+                            <packageName>com.viveworks.appbase.client.cloud.serverless</packageName>
+                        </manifest>
+                    </archive>
+                    <instructions>
+                        <Export-Package>com.viveworks.appbase.client.cloud.serverless.*</Export-Package>
+                    </instructions>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>ban-container-dependencies</id>
+                        <goals><goal>enforce</goal></goals>
+                        <configuration>
+                            <rules>
+                                <bannedDependencies>
+                                    <!--
+                                      true: the gate now covers the fully resolved dependency graph,
+                                      not just this module's own direct declarations, so a future
+                                      change that reintroduces a container dependency through any
+                                      transitive path (appbase-bootstrap-core or otherwise) fails
+                                      the build instead of silently passing.
+                                    -->
+                                    <searchTransitive>true</searchTransitive>
+                                    <excludes>
+                                        <exclude>jakarta.servlet:jakarta.servlet-api</exclude>
+                                        <exclude>javax.servlet:javax.servlet-api</exclude>
+                                        <exclude>io.projectreactor.netty:reactor-netty-http</exclude>
+                                        <exclude>io.projectreactor.netty:reactor-netty-core</exclude>
+                                    </excludes>
+                                    <message>appbase-client-cloud-serverless-runtime must stay container-free: no servlet API, no reactor-netty, anywhere in the resolved dependency graph (P02-E03/N01).</message>
+                                </bannedDependencies>
+                            </rules>
+                            <fail>true</fail>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

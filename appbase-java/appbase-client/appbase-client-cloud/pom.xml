@@ -33,7 +33,7 @@
     <artifactId>appbase-client-cloud</artifactId>
     <packaging>pom</packaging>
     <name>Appbase Client Cloud</name>
-    <description>Cloud client integrations for Appbase: provider-neutral core services (2.0.0, P02-E01) across AWS/GCP/Azure, extending the existing AWS module family rather than a new top-level tree.</description>
+    <description>Cloud client integrations for Appbase: provider-neutral core services (2.0.0, P02-E01) across AWS/GCP/Azure, extending the existing AWS module family rather than a new top-level tree, plus the container-free serverless runtime profile (P02-E03).</description>
 
     <modules>
         <module>appbase-client-cloud-core</module>
@@ -43,5 +43,6 @@
         <module>appbase-client-cloud-aws</module>
         <module>appbase-client-cloud-azure</module>
         <module>appbase-client-cloud-gcp</module>
+        <module>appbase-client-cloud-serverless-runtime</module>
     </modules>
 </project>
