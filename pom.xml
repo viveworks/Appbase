@@ -255,6 +255,7 @@
         <hikaricp.version>5.0.0</hikaricp.version>
         <firebase-admin.version>9.3.0</firebase-admin.version>
         <google-cloud-storage.version>2.81.0</google-cloud-storage.version>
+        <google-cloud-secretmanager.version>2.103.0</google-cloud-secretmanager.version>
         <jasync.version>1.2.3</jasync.version>
         <jdbi3.version>3.28.0</jdbi3.version>
         <kafka-clients.version>3.9.1</kafka-clients.version>
@@ -1111,6 +1112,11 @@
                 <groupId>com.google.cloud</groupId>
                 <artifactId>google-cloud-storage</artifactId>
                 <version>${google-cloud-storage.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.cloud</groupId>
+                <artifactId>google-cloud-secretmanager</artifactId>
+                <version>${google-cloud-secretmanager.version}</version>
             </dependency>
 
 

@@ -16,5 +16,6 @@
 
     <modules>
         <module>appbase-client-cloud-gcp-storage</module>
+        <module>appbase-client-cloud-gcp-secrets</module>
     </modules>
 </project>

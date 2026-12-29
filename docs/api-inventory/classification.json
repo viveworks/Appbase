@@ -727,6 +727,17 @@
       "support": "internal-implementation",
       "evidence": "aggregator (packaging=pom); it groups GCP provider leaves and exposes no callable API of its own."
     },
+    "com.viveworks.appbase:appbase-client-cloud-gcp-secrets": {
+      "family": "client",
+      "support": "supported-public",
+      "evidence": "navaneeth-mysore/Appbase#3364 (Secrets and Identity SPIs with Three-cloud Leaves) -- GCP reference-only metadata adapter; test: com.viveworks.appbase.client.cloud.gcp.secrets.GcpSecretManagerResolverTest",
+      "entry_points": [
+        "`GcpSecretManagerResolver`"
+      ],
+      "backend": "Google Secret Manager GetSecretVersion metadata API; injected SDK client and exact tenant-scoped binding map",
+      "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+      "limitations": "No AccessSecretVersion/raw value path. Hosted CI and managed GCP rotation/outage/tenant execution remain unmeasured until their own evidence is recorded. Release coordinate: `2.0.0`."
+    },
     "com.viveworks.appbase:appbase-client-cloud-gcp-storage": {
       "family": "client",
       "support": "supported-public",
