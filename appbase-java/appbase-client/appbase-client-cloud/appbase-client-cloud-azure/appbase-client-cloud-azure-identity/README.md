@@ -10,8 +10,9 @@ Construct the validator with an Appbase tenant, connection, exact Entra director
 verified domain, sign-in application client ID, and protected API resource audience. The sign-in
 client ID and resource audience must differ. The directory selector excludes `common`,
 `organizations`, and `consumers`.
-Configure `IdentityPolicy` with the same Appbase scope, `access` token type, exactly `RS256`, an
-same exact resource audience, and the canonical v2 endpoints:
+Equivalent GUID spellings of the same client ID, including case variants, are rejected.
+Configure `IdentityPolicy` with the same Appbase scope, `access` token type, exactly `RS256`,
+the same exact resource audience, and the canonical v2 endpoints:
 
 ```
 issuer:   https://login.microsoftonline.com/<directory>/v2.0

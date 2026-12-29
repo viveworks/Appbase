@@ -39,6 +39,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -96,7 +97,7 @@ public final class AzureAdIdentityValidator implements IdentityValidator {
         this.directoryTenantId = requireDirectoryTenant(directoryTenantId);
         this.signInClientId = requireScope(signInClientId, "signInClientId");
         this.resourceAudience = requireScope(resourceAudience, "resourceAudience");
-        if (this.signInClientId.equals(this.resourceAudience)) {
+        if (sameClientId(this.signInClientId, this.resourceAudience)) {
             throw new IllegalArgumentException("resourceAudience must differ from signInClientId");
         }
         this.verifierFactory = Objects.requireNonNull(verifierFactory, "verifierFactory");
@@ -169,7 +170,7 @@ public final class AzureAdIdentityValidator implements IdentityValidator {
             throw failure(IdentityValidationFailureReason.INVALID_TOKEN_TYPE);
         }
         if (!resourceAudience.equals(policy.getAudience()) ||
-                signInClientId.equals(policy.getAudience()))
+                sameClientId(signInClientId, policy.getAudience()))
         {
             throw failure(IdentityValidationFailureReason.INVALID_AUDIENCE);
         }
@@ -255,6 +256,14 @@ public final class AzureAdIdentityValidator implements IdentityValidator {
             throw new IllegalArgumentException("directoryTenantId must be one exact directory tenant");
         }
         return value;
+    }
+
+    private static boolean sameClientId(final String left, final String right) {
+        try {
+            return UUID.fromString(left).equals(UUID.fromString(right));
+        } catch (IllegalArgumentException exception) {
+            return left.equalsIgnoreCase(right);
+        }
     }
 
     private static IdentityValidationException failure(final IdentityValidationFailureReason reason) {

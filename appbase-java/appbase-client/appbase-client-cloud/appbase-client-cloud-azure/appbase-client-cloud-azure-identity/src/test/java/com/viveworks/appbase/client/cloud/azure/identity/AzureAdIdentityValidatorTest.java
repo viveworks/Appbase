@@ -50,6 +50,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -180,6 +181,14 @@ class AzureAdIdentityValidatorTest extends IdentityValidatorContractTest {
         assertThrows(IllegalArgumentException.class,
                 () -> new AzureAdIdentityValidator(TENANT, CONNECTION, DIRECTORY,
                         SIGN_IN_CLIENT, SIGN_IN_CLIENT));
+    }
+
+    @Test
+    void rejectsCaseVariantSpellingsOfTheSameClientGuid() {
+        final String clientId = "01234567-89ab-cdef-0123-456789abcdef";
+        assertThrows(IllegalArgumentException.class,
+                () -> new AzureAdIdentityValidator(TENANT, CONNECTION, DIRECTORY,
+                        clientId.toUpperCase(Locale.ROOT), clientId));
     }
 
     @Test
