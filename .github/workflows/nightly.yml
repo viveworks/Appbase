@@ -16,6 +16,13 @@ on:
         required: false
         type: boolean
         default: false
+      api_inventory_capture_sha:
+        description: >-
+          Diagnostic-only: check out this exact 40-hex product SHA, generate the canonical API
+          inventory/work-list post-images, and upload only those files while ordinary jobs skip.
+        required: false
+        type: string
+        default: ''
   schedule:
     - cron: '0 7 * * *'
 
@@ -26,7 +33,7 @@ env:
   VERIFY_REF: ${{ github.sha }}
 
 concurrency:
-  group: public-nightly-develop
+  group: public-nightly-${{ github.event.inputs.api_inventory_capture_sha || 'develop' }}
   cancel-in-progress: true
 
 jobs:
@@ -52,6 +59,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Require the develop ref
+        if: github.event.inputs.api_inventory_capture_sha == ''
         run: test "$GITHUB_REF" = refs/heads/develop
       - name: Select commits and relevant product jobs from the last 24 hours
         id: compute
@@ -59,10 +67,71 @@ jobs:
           # workflow_dispatch's own input when present; a schedule-triggered run has no `inputs` at
           # all, so this defaults to 'false' rather than erroring on the missing context value.
           FORCE_FULL: ${{ github.event.inputs.force_full || 'false' }}
+          API_INVENTORY_CAPTURE_SHA: ${{ github.event.inputs.api_inventory_capture_sha || '' }}
         run: |
           set -euo pipefail
+          if [[ -n "$API_INVENTORY_CAPTURE_SHA" ]]; then
+            [[ "$API_INVENTORY_CAPTURE_SHA" =~ ^[0-9a-f]{40}$ ]] || {
+              echo 'api_inventory_capture_sha must be exactly 40 lowercase hexadecimal characters' >&2
+              exit 2
+            }
+            printf '%s\n' \
+              has_changes=false \
+              modules=NONE \
+              "head_sha=$API_INVENTORY_CAPTURE_SHA" \
+              run_shell_suites=false \
+              run_console_suite=false \
+              run_emulator=false \
+              run_stacktest=false \
+              run_hosted_tiers=false \
+              run_unit_tests=false >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           cutoff="$(date -u -d '24 hours ago' +%s)"
           .github/scripts/nightly-scope.sh "$GITHUB_OUTPUT" HEAD "$cutoff" "$FORCE_FULL"
+
+  api-inventory-capture:
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.api_inventory_capture_sha != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the exact product head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.inputs.api_inventory_capture_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact product head
+        env:
+          EXPECTED_SHA: ${{ github.event.inputs.api_inventory_capture_sha }}
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          test "$actual" = "$EXPECTED_SHA" || {
+            echo "API inventory capture checked out $actual, expected $EXPECTED_SHA" >&2
+            exit 2
+          }
+      - name: Generate canonical API inventory post-images
+        run: |
+          set -euo pipefail
+          python3 scripts/api-inventory.py generate
+          expected=$'docs/api-inventory/inventory.json\ndocs/spec/1.0.0/P06/decisions/E01-published-api-gap-list.md'
+          actual="$(git diff --name-only)"
+          test "$actual" = "$expected" || {
+            echo 'API inventory capture changed an unexpected path' >&2
+            git status --short >&2
+            exit 3
+          }
+          python3 -m json.tool docs/api-inventory/inventory.json >/dev/null
+      - name: Upload only the canonical generated API evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-inventory-post-image-${{ github.event.inputs.api_inventory_capture_sha }}
+          path: |
+            docs/api-inventory/inventory.json
+            docs/spec/1.0.0/P06/decisions/E01-published-api-gap-list.md
+          if-no-files-found: error
+          retention-days: 1
   maven-compile:
     needs: changed-modules
     if: >-
