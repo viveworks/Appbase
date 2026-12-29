@@ -808,6 +808,10 @@ public final class CoreTestFixtures {
     }
 
     public static LogRecord getLogRecord2() {
+        return getLogRecord2(System.currentTimeMillis());
+    }
+
+    public static LogRecord getLogRecord2(final long timestamp) {
         return getLogRecord(
                 "Formatted Message2: {}",
                 "Formatted Message2: ARG",
@@ -816,7 +820,7 @@ public final class CoreTestFixtures {
                 "Key2",
                 "Value2",
                 "MARKER2",
-                System.currentTimeMillis(),
+                timestamp,
                 CoreTestFixtures.class.getName(),
                 LogLevel.INFO);
     }

@@ -197,6 +197,17 @@
       "support": "internal-implementation",
       "evidence": "aggregator (packaging=pom); per appbase-bom/pom.xml it 'produces no artifact of its own and is not a consumable dependency'."
     },
+    "com.viveworks.appbase:appbase-client-cloud-aws-cognito": {
+      "family": "client",
+      "support": "supported-public",
+      "evidence": "navaneeth-mysore/Appbase#3364 (Secrets and Identity SPIs with Three-cloud Leaves) -- owner-approved N03 Option 1 shared-JWKS architecture; test: CognitoIdentityValidatorTest",
+      "entry_points": [
+        "`CognitoIdentityValidator`"
+      ],
+      "backend": "AWS Cognito user-pool HTTPS JWKS endpoint; no AWS SDK or credentials are required for local JWT verification.",
+      "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+      "limitations": "Focused hosted compatibility evidence is available. Managed Cognito execution remains NOT_MEASURED until workload identity and a managed test pool are supplied. Release coordinate: `2.0.0`."
+    },
     "com.viveworks.appbase:appbase-client-cloud-aws-common": {
       "family": "client",
       "support": "supported-public",
@@ -222,13 +233,38 @@
     "com.viveworks.appbase:appbase-client-cloud-aws-s3": {
       "family": "client",
       "support": "supported-public",
-      "evidence": "§4.1 S3 — Release 1.0 Lean Requirements baseline (reconciled 2026-08-28)",
+      "evidence": "navaneeth-mysore/Appbase#3361 and #4085 (Object-store SPI and S3, GCS, and Blob Leaves) -- RA-approved Spec+Plan #3082, architecture doc docs/planning/2.0.0/architecture/02-cloud.md §2.1; the Release 1 S3 surface remains compatible",
       "entry_points": [
-        "`S3ClientsService`, `S3ClientsServiceConfiguration`, `S3Clients`, `ObjectStoreAccessor`"
+        "`S3ClientsService`, `S3ClientsServiceConfiguration`, `S3Clients`",
+        "`ReactiveS3Accessor`, `S3ObjectStoreAccessor`"
       ],
-      "backend": "YAML S3 configuration; needs an S3 endpoint (AWS, or an S3-compatible local store) and credentials",
-      "docs_destination": "stack-test configuration `appbase-stacktest/src/main/resources/appbase-stacktest-aws-s3.yaml`; Javadoc is not published yet (internal work item 1404)",
-      "limitations": "Real AWS usage incurs cost; integration tests need an S3-compatible endpoint. AWS only in Release 1 — multi-provider cloud is P-018 (2.0.0); these modules move to a top-level `appbase-cloud` tree under P01. Release coordinate: `1.0.0`."
+      "backend": "AWS SDK S3AsyncClient using the existing YAML S3 configuration; needs AWS S3 or an S3-compatible endpoint and credentials.",
+      "docs_destination": "stack-test configuration `appbase-stacktest/src/main/resources/appbase-stacktest-aws-s3.yaml`; neutral object-store module README; Javadoc is not published yet (internal work item 1404)",
+      "limitations": "The compatibility adapter preserves the Release 1 S3 surface while implementing the provider-neutral object-store contract. Focused SDK-boundary and hosted S3-compatible emulator evidence are available; real AWS usage incurs cost and requires managed credentials. Release coordinates: legacy surface `1.0.0`, neutral adapter `2.0.0`."
+    },
+    "com.viveworks.appbase:appbase-client-cloud-aws-secrets": {
+      "family": "client",
+      "support": "supported-public",
+      "evidence": "navaneeth-mysore/Appbase#3364 (Secrets and Identity SPIs with Three-cloud Leaves) -- AWS reference-only metadata adapter; test: com.viveworks.appbase.client.cloud.aws.secrets.AwsSecretsManagerResolverTest",
+      "entry_points": [
+        "`AwsSecretsManagerResolver`"
+      ],
+      "backend": "AWS Secrets Manager ListSecretVersionIds metadata API; injected asynchronous SDK client and exact tenant-scoped binding map",
+      "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+      "limitations": "No GetSecretValue/raw value path. Hosted CI and managed AWS rotation/outage/tenant execution remain unmeasured until their own evidence is recorded. Release coordinate: `2.0.0`."
+    },
+    "com.viveworks.appbase:appbase-client-cloud-secrets": {
+      "family": "client",
+      "support": "supported-public",
+      "evidence": "navaneeth-mysore/Appbase#3364 (Secrets and Identity SPIs with Three-cloud Leaves) -- merged Spec+Plan #3082 and shared neutral contract; test: com.viveworks.appbase.client.cloud.secrets.InMemorySecretResolverTest#revokedVersionIsUnavailableAfterInvalidation",
+      "entry_points": [
+        "`SecretResolver`, `SecretLocator`, `SecretPolicy`, `SecretReference`",
+        "`SecretAccessException`, `SecretFailureReason`",
+        "`InMemorySecretResolver`, `SecretResolverContractTest`"
+      ],
+      "backend": "None in this module -- the deterministic fake stores only version identifiers; real values and provider SDKs remain outside the neutral boundary.",
+      "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+      "limitations": "Neutral reference-only secrets foundation only. AWS/GCP/Azure leaves, managed account/rotation/outage evidence, service integration, and native blocking sibling remain later #3364/#3072 work. Release coordinate: `2.0.0`."
     },
     "com.viveworks.appbase:appbase-client-cloud-serverless-runtime": {
       "family": "client",
@@ -450,13 +486,13 @@
     "com.viveworks.appbase:appbase-service-user-account-firebaseauth": {
       "family": "service",
       "support": "supported-public",
-      "evidence": "§4.1 Firebase Auth (derived user-account adapter) — Release 1.0 Lean Requirements baseline (reconciled 2026-08-28)",
+      "evidence": "§4.1 Firebase Auth (derived user-account adapter) — Release 1.0 Lean Requirements baseline (reconciled 2026-08-28); navaneeth-mysore/Appbase#3364 N03/T01 neutral identity adapter on viveworks/Appbase#72",
       "entry_points": [
-        "`FirebaseAuthService`, `DefaultFirebaseAuthServiceConfiguration`"
+        "`FirebaseAuthService`, `DefaultFirebaseAuthServiceConfiguration`, `FirebaseIdentityValidator`"
       ],
       "backend": "YAML configuration plus `appbase-client-firebase` (a Firebase project and credentials)",
-      "docs_destination": "stack-test configuration `appbase-stacktest/src/main/resources/appbase-stacktest-firebase-auth.yaml`; Javadoc is not published yet (internal work item 1403)",
-      "limitations": "Requires a Firebase project or the emulators. Release coordinate: `1.0.0`."
+      "docs_destination": "This module's own README.md and stack-test configuration `appbase-stacktest/src/main/resources/appbase-stacktest-firebase-auth.yaml`; Javadoc is not published yet (internal work item 1403)",
+      "limitations": "Requires a Firebase project or the emulators. The neutral adapter reuses Firebase Admin token verification; user creation and account management remain outside the SPI. Release coordinate: `1.0.0`."
     },
     "com.viveworks.appbase:appbase-service-user-account-jdbi": {
       "family": "service",
@@ -606,6 +642,46 @@
       "docs_destination": "dartdoc (internal work item 1406)",
       "evidence": "publish_to: none (appbase-config-wizard/frontend/pubspec.yaml); built into and shipped only inside the appbase-config-wizard jar."
     },
+    "com.viveworks.appbase:appbase-client-cloud-azure": {
+      "family": "build",
+      "support": "internal-implementation",
+      "evidence": "aggregator (packaging=pom); it groups Azure provider leaves and exposes no callable API of its own."
+    },
+    "com.viveworks.appbase:appbase-client-cloud-azure-blob": {
+      "family": "client",
+      "support": "supported-public",
+      "evidence": "navaneeth-mysore/Appbase#3361 and #4085 (Object-store SPI and S3, GCS, and Blob Leaves) -- RA-approved Spec+Plan #3082, architecture doc docs/planning/2.0.0/architecture/02-cloud.md §2.1",
+      "entry_points": [
+        "`AzureBlobObjectStoreAccessor`",
+        "`AzureBlobObjectStoreConfiguration`"
+      ],
+      "backend": "Azure Blob Storage Java SDK using an injected BlobContainerAsyncClient; endpoint, account, and container are non-secret configuration.",
+      "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+      "limitations": "Focused SDK-boundary tests are hosted-CI evidence. The identical shared live-provider contract is gated on integration/staging workload identity and an existing test container; no managed credentials are available in ordinary CI, so the managed Azure Blob row is formally NOT_MEASURED there. Multipart parts are bounded process-local buffers followed by one conditional atomic Blob upload, not native staged blocks. Release coordinate: `2.0.0`."
+    },
+    "com.viveworks.appbase:appbase-client-cloud-azure-common": {
+      "family": "client",
+      "support": "supported-public",
+      "evidence": "navaneeth-mysore/Appbase#3364 (Secrets and Identity SPIs with Three-cloud Leaves) -- RA-approved Spec+Plan #3082 and owner-approved current-head Azure credential-factory subset; test: com.viveworks.appbase.client.cloud.azure.common.DefaultAzureTokenCredentialFactoryTest#obtainsIndependentCredentialsFromTheInjectedBuilder",
+      "entry_points": [
+        "`AzureTokenCredentialFactory`",
+        "`DefaultAzureTokenCredentialFactory`"
+      ],
+      "backend": "Azure Identity SDK default credential chain; the factory accepts no raw token, client secret, or secret-bearing configuration.",
+      "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+      "limitations": "Construction is covered with an injected local supplier. Managed Azure token acquisition requires hosted workload identity and is formally NOT_MEASURED in ordinary CI. Release coordinate: `2.0.0`."
+    },
+    "com.viveworks.appbase:appbase-client-cloud-azure-identity": {
+      "family": "client",
+      "support": "supported-public",
+      "evidence": "navaneeth-mysore/Appbase#3364 (Secrets and Identity SPIs with Three-cloud Leaves) -- RA-approved Spec+Plan #3082 and dual-API amendment #4044; test: com.viveworks.appbase.client.cloud.azure.identity.AzureAdIdentityValidatorTest#pinsTheV2VersionClaimAndExactAudienceInTheSharedEngine",
+      "entry_points": [
+        "`AzureAdIdentityValidator`"
+      ],
+      "backend": "Microsoft Entra tenant-specific v2 HTTPS JWKS endpoint; no Azure SDK credential or raw secret is required for local signature validation.",
+      "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+      "limitations": "Focused shared-conformance evidence requires hosted CI. Managed Entra execution needs separately authorized workload identity and is NOT_MEASURED in ordinary CI. Release coordinate: `2.0.0`."
+    },
     "com.viveworks.appbase:appbase-client-cloud-core": {
       "family": "client",
       "support": "supported-public",
@@ -621,18 +697,61 @@
       "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
       "limitations": "Shared conventions only -- no provider leaf ships in this task; AWS/GCP/Azure leaves land under P02-E01-T02 and later tasks of this epic. Release coordinate: `2.0.0`."
     },
+    "com.viveworks.appbase:appbase-client-cloud-identity": {
+      "family": "client",
+      "support": "supported-public",
+      "evidence": "navaneeth-mysore/Appbase#3364 (Secrets and Identity SPIs with Three-cloud Leaves) -- RA-approved Spec+Plan #3082, architecture doc docs/planning/2.0.0/architecture/02-cloud.md §2.1",
+      "entry_points": [
+        "`IdentityValidator`, `IdentityToken`, `IdentityPolicy`, `ValidatedIdentity`",
+        "`IdentityValidationException`, `IdentityValidationFailureReason`",
+        "`InMemoryIdentityValidator`, `IdentityValidatorContractTest`"
+      ],
+      "backend": "None in this module -- the deterministic fake stores only bearer fingerprints; real verification backends are supplied by later provider/service adapters.",
+      "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+      "limitations": "Neutral reactive identity foundation only. Provider leaves, Firebase/OAuth adapters, secrets, managed-provider evidence, and native blocking siblings remain later #3364/#3072 work. Release coordinate: `2.0.0`."
+    },
+    "com.viveworks.appbase:appbase-client-cloud-identity-jwks": {
+      "family": "client",
+      "support": "supported-public",
+      "evidence": "navaneeth-mysore/Appbase#3364 (Secrets and Identity SPIs with Three-cloud Leaves) -- owner-approved N03 Option 1 shared-JWKS architecture; test: NimbusJwksVerifierTest",
+      "entry_points": [
+        "`JwksTokenVerifier`, `NimbusJwksVerifier`, `JwksVerificationPolicy`",
+        "`JwksVerifiedToken`, `JwksVerificationException`, `JwksVerificationFailureReason`"
+      ],
+      "backend": "Any standards-compatible HTTPS JWKS endpoint; Nimbus owns bounded key caching, refresh, and rotation grace.",
+      "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+      "limitations": "Synchronous lower-layer verification engine only; reactive scheduling and provider endpoint policy remain adapter responsibilities. Release coordinate: `2.0.0`."
+    },
+    "com.viveworks.appbase:appbase-client-cloud-gcp": {
+      "family": "build",
+      "support": "internal-implementation",
+      "evidence": "aggregator (packaging=pom); it groups GCP provider leaves and exposes no callable API of its own."
+    },
+    "com.viveworks.appbase:appbase-client-cloud-gcp-storage": {
+      "family": "client",
+      "support": "supported-public",
+      "evidence": "navaneeth-mysore/Appbase#3361 and #4085 (Object-store SPI and S3, GCS, and Blob Leaves) -- RA-approved Spec+Plan #3082, architecture doc docs/planning/2.0.0/architecture/02-cloud.md §2.1",
+      "entry_points": [
+        "`GcsObjectStoreAccessor`",
+        "`GcsObjectStoreConfiguration`"
+      ],
+      "backend": "Google Cloud Storage Java SDK using an injected Storage client or Google Application Default Credentials; project and bucket are non-secret configuration.",
+      "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+      "limitations": "Focused SDK-boundary tests are hosted-CI evidence. The identical shared live-provider contract is gated on integration/staging credentials and an existing test bucket; no managed credentials are available in ordinary CI, so the managed GCS row is formally NOT_MEASURED there. Release coordinate: `2.0.0`."
+    },
     "com.viveworks.appbase:appbase-client-cloud-storage-objectstore": {
       "family": "client",
       "support": "supported-public",
       "evidence": "navaneeth-mysore/Appbase#3361 (Object-store SPI and S3, GCS, and Blob Leaves) -- RA-approved Spec+Plan #3082, architecture doc docs/planning/2.0.0/architecture/02-cloud.md §2.1",
       "entry_points": [
-        "`ObjectStoreAccessor`, `Blob`, `ByteRange`",
-        "`ObjectStoreException`",
-        "`InMemoryObjectStoreAccessor`, `ObjectStoreAccessorContractTest`"
+        "`ObjectStoreAccessor`, `Blob`, `ByteRange`, `PutCondition`, `ListCursor`, `ListPage`",
+        "`MultipartUpload`, `MultipartPart`, `ObjectStoreException`",
+        "`ObjectStoreClientFactory`, `MaterializationLeaseManager`, `MaterializationAdmission`",
+        "`InMemoryObjectStoreAccessor`, `ObjectStoreAccessorContractTest`, `ObjectStoreLeafConformanceTest`"
       ],
-      "backend": "None in this module -- the neutral fake is in-memory only; a real backend (S3/GCS/Azure Blob) is supplied by the provider-specific leaf this task still owes.",
+      "backend": "None in this module -- the neutral fake is in-memory only; delivered S3, GCS, and Azure Blob leaves supply real provider backends without introducing provider SDK dependencies here.",
       "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
-      "limitations": "SPI contract (put/get/ranged-get/list/delete) and neutral fake only in this increment. Conditional/versioned put and cursor pagination are delivered here; multipart/cancellation, AWS/GCP/Azure leaves, cross-leaf conformance, and migration proof are authorized successor work tracked by navaneeth-mysore/Appbase#4085 (see this module's README). Release coordinate: `2.0.0`."
+      "limitations": "Provider-neutral conditional/versioned writes, cursor pagination, bounded multipart lifecycle/cancellation, tenant-scoped acquisition, materialization leases, and durable admission audit are delivered with exhaustive fake-contract and focused cross-leaf conformance coverage. The neutral module itself has no network/Docker backend. S3 has hosted emulator evidence; managed GCS and Azure live-provider rows are credential gated and formally NOT_MEASURED in ordinary CI. Release coordinate: `2.0.0`."
     },
     "com.viveworks.appbase:appbase-ai": {
       "family": "build",

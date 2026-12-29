@@ -27,6 +27,9 @@ import com.viveworks.appbase.client.cloud.aws.s3.DefaultS3ClientsService;
 import com.viveworks.appbase.client.cloud.aws.s3.S3ClientServiceTestHelper;
 import com.viveworks.appbase.client.cloud.aws.s3.accessor.S3Accessor;
 import com.viveworks.appbase.client.cloud.aws.s3.accessor.S3AccessorException;
+import com.viveworks.appbase.client.cloud.aws.s3.objectstore.S3ObjectStoreAccessor;
+import com.viveworks.appbase.client.cloud.storage.objectstore.ObjectStoreAccessor;
+import com.viveworks.appbase.client.cloud.storage.objectstore.ObjectStoreLeafConformanceTest;
 import com.viveworks.appbase.core.util.jackson.AppbaseCoreObjectMapperSubTypes;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
@@ -78,7 +81,7 @@ import java.util.UUID;
  * @since 1.0.0
  */
 @EnabledIfSystemProperty(named = "S3ClientServiceTests.enabled", matches = "true")
-class ReactiveS3AccessorIT {
+class ReactiveS3AccessorIT extends ObjectStoreLeafConformanceTest {
 
     private static final String BUCKET = "appbase-reactive-s3-it-" + UUID.randomUUID();
     private static final String REACTIVE_KEY = "reactive/object-" + UUID.randomUUID() + ".txt";
@@ -87,6 +90,11 @@ class ReactiveS3AccessorIT {
     private static final byte[] SYNC_PAYLOAD = "sync-s3-payload".getBytes(StandardCharsets.UTF_8);
 
     private static DefaultS3ClientsService service;
+
+    @Override
+    protected ObjectStoreAccessor accessor() {
+        return new S3ObjectStoreAccessor(service.getReactiveAccessor(), BUCKET);
+    }
 
     @BeforeAll
     static void setUp() {

@@ -21,7 +21,9 @@ package com.viveworks.appbase.client.cloud.storage.objectstore;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
+import reactor.core.scheduler.Schedulers;
 import reactor.test.StepVerifier;
 
 import java.io.ByteArrayOutputStream;
@@ -29,11 +31,14 @@ import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -50,6 +55,14 @@ import java.util.stream.Stream;
 public abstract class ObjectStoreAccessorContractTest {
 
     protected abstract ObjectStoreAccessor accessor();
+
+    protected abstract void failNextCleanupAfterAdmission(ObjectStoreAccessor accessor);
+
+    protected abstract void pauseNextPartCommit(
+            ObjectStoreAccessor accessor,
+            CountDownLatch commitReady,
+            CountDownLatch releaseCommit,
+            CountDownLatch commitAttempted);
 
     private static Flux<ByteBuffer> bodyOf(final String text) {
         return Flux.just(ByteBuffer.wrap(text.getBytes(StandardCharsets.UTF_8)));
@@ -325,6 +338,321 @@ public abstract class ObjectStoreAccessorContractTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> accessor.get("get", withControlChar));
     }
 
+    @Test
+    void test_AC4085_multipart_is_invisible_until_ordered_completion() {
+        final ObjectStoreAccessor accessor = accessor();
+        final byte[] firstContent = new byte[ObjectStoreAccessor.MIN_MULTIPART_NON_FINAL_PART_BYTES];
+        Arrays.fill(firstContent, (byte) 'h');
+        final MultipartUpload upload = accessor.beginMultipartUpload(
+                "begin", "multipart/key", PutCondition.always()).block(Duration.ofSeconds(5));
+        final MultipartPart second = accessor.uploadPart(
+                "part", upload, 2, bodyOf("world")).block(Duration.ofSeconds(5));
+        final MultipartPart first = accessor.uploadPart(
+                "part", upload, 1, Flux.just(ByteBuffer.wrap(firstContent))).block(Duration.ofSeconds(5));
+
+        StepVerifier.create(accessor.get("get", "multipart/key"))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+        StepVerifier.create(accessor.completeMultipartUpload("complete", upload, List.of(second, first)))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+        StepVerifier.create(accessor.completeMultipartUpload("complete", upload, List.of(first, second)))
+                .verifyComplete();
+
+        final InputStream result = accessor.get("get", "multipart/key").block(Duration.ofSeconds(5));
+        final byte[] completed = Assertions.assertDoesNotThrow(result::readAllBytes);
+        Assertions.assertEquals(firstContent.length + 5, completed.length);
+        Assertions.assertEquals((byte) 'h', completed[0]);
+        Assertions.assertArrayEquals(
+                "world".getBytes(StandardCharsets.UTF_8),
+                Arrays.copyOfRange(completed, firstContent.length, completed.length));
+    }
+
+    @Test
+    void test_AC4085_multipart_abort_is_idempotent_and_discards_parts() {
+        final ObjectStoreAccessor accessor = accessor();
+        final MultipartUpload upload = accessor.beginMultipartUpload(
+                "begin", "multipart/abort", PutCondition.always()).block(Duration.ofSeconds(5));
+        accessor.uploadPart("part", upload, 1, bodyOf("discarded")).block(Duration.ofSeconds(5));
+
+        StepVerifier.create(accessor.abortMultipartUpload("abort", upload)).verifyComplete();
+        StepVerifier.create(accessor.abortMultipartUpload("abort", upload)).verifyComplete();
+        StepVerifier.create(accessor.uploadPart("part", upload, 2, bodyOf("late")))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+        StepVerifier.create(accessor.get("get", "multipart/abort"))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+    }
+
+    @Test
+    void test_AC4085_cancelling_a_part_aborts_the_upload() {
+        final ObjectStoreAccessor accessor = accessor();
+        final MultipartUpload upload = accessor.beginMultipartUpload(
+                "begin", "multipart/cancel", PutCondition.always()).block(Duration.ofSeconds(5));
+        final Disposable inFlight = accessor.uploadPart(
+                "part", upload, 1, Flux.never()).subscribe();
+
+        inFlight.dispose();
+
+        StepVerifier.create(accessor.uploadPart("part", upload, 1, bodyOf("late")))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+        StepVerifier.create(accessor.get("get", "multipart/cancel"))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+    }
+
+    @Test
+    void test_AC4085_explicit_abort_drains_and_cancels_an_in_flight_part() {
+        final ObjectStoreAccessor accessor = accessor();
+        final MultipartUpload upload = accessor.beginMultipartUpload(
+                "begin", "multipart/drain", PutCondition.always()).block(Duration.ofSeconds(5));
+        final AtomicBoolean upstreamCancelled = new AtomicBoolean();
+        accessor.uploadPart(
+                        "part", upload, 1, Flux.<ByteBuffer>never().doOnCancel(() -> upstreamCancelled.set(true)))
+                .subscribe(ignored -> { }, ignored -> { });
+
+        accessor.abortMultipartUpload("abort", upload).block(Duration.ofSeconds(5));
+
+        Assertions.assertTrue(upstreamCancelled.get(), "abort must cancel and drain in-flight content");
+        StepVerifier.create(accessor.uploadPart("part", upload, 1, bodyOf("late-success")))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+    }
+
+    @Test
+    void test_AC4085_close_aborts_and_drains_active_sessions() {
+        final ObjectStoreAccessor accessor = accessor();
+        final MultipartUpload upload = accessor.beginMultipartUpload(
+                "begin", "multipart/close", PutCondition.always()).block(Duration.ofSeconds(5));
+        final AtomicBoolean upstreamCancelled = new AtomicBoolean();
+        accessor.uploadPart(
+                        "part", upload, 1, Flux.<ByteBuffer>never().doOnCancel(() -> upstreamCancelled.set(true)))
+                .subscribe(ignored -> { }, ignored -> { });
+
+        accessor.close();
+
+        Assertions.assertTrue(upstreamCancelled.get(), "close must cancel and drain active parts");
+        StepVerifier.create(accessor.uploadPart("part", upload, 2, bodyOf("late")))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+    }
+
+    @Test
+    void test_AC4085_part_source_failure_aborts_and_sanitizes_the_session() {
+        final ObjectStoreAccessor accessor = accessor();
+        final MultipartUpload upload = accessor.beginMultipartUpload(
+                "begin", "multipart/provider-failure", PutCondition.always()).block(Duration.ofSeconds(5));
+
+        StepVerifier.create(accessor.uploadPart(
+                        "part", upload, 1, Flux.error(new IllegalStateException("provider-secret"))))
+                .expectErrorSatisfies(error -> {
+                    Assertions.assertInstanceOf(ObjectStoreException.class, error);
+                    Assertions.assertFalse(error.getMessage().contains("provider-secret"));
+                })
+                .verify(Duration.ofSeconds(5));
+        StepVerifier.create(accessor.uploadPart("part", upload, 2, bodyOf("late-success")))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+    }
+
+    @Test
+    void test_AC4085_cancellation_wins_before_late_part_success_and_rejects_the_commit() {
+        final ObjectStoreAccessor accessor = accessor();
+        final MultipartUpload upload = accessor.beginMultipartUpload(
+                "begin", "multipart/late-success", PutCondition.always()).block(Duration.ofSeconds(5));
+        final CountDownLatch commitReady = new CountDownLatch(1);
+        final CountDownLatch releaseCommit = new CountDownLatch(1);
+        final CountDownLatch commitAttempted = new CountDownLatch(1);
+        pauseNextPartCommit(accessor, commitReady, releaseCommit, commitAttempted);
+        final Disposable inFlight = accessor.uploadPart("part", upload, 1, bodyOf("candidate"))
+                .subscribeOn(Schedulers.boundedElastic())
+                .subscribe(ignored -> { }, ignored -> { });
+
+        awaitRelease(commitReady);
+        inFlight.dispose();
+        releaseCommit.countDown();
+        awaitRelease(commitAttempted);
+
+        StepVerifier.create(accessor.get("get", "multipart/late-success"))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+        StepVerifier.create(accessor.uploadPart("part", upload, 2, bodyOf("late")))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+    }
+
+    @Test
+    void test_AC4085_cleanup_failure_is_retryable_with_the_authoritative_handle() {
+        final ObjectStoreAccessor accessor = accessor();
+        final MultipartUpload upload = accessor.beginMultipartUpload(
+                "begin", "multipart/retry-abort", PutCondition.always()).block(Duration.ofSeconds(5));
+        accessor.uploadPart("part", upload, 1, bodyOf("billable-part")).block(Duration.ofSeconds(5));
+        failNextCleanupAfterAdmission(accessor);
+
+        StepVerifier.create(accessor.abortMultipartUpload("abort", upload))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+        StepVerifier.create(accessor.abortMultipartUpload("abort", upload)).verifyComplete();
+        StepVerifier.create(accessor.abortMultipartUpload("abort", upload)).verifyComplete();
+        StepVerifier.create(accessor.uploadPart("part", upload, 2, bodyOf("late")))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+    }
+
+    @Test
+    void test_AC4085_part_byte_bound_fails_incrementally_and_cleans_up() {
+        final ObjectStoreAccessor accessor = accessor();
+        final MultipartUpload upload = accessor.beginMultipartUpload(
+                "begin", "multipart/part-bound", PutCondition.always()).block(Duration.ofSeconds(5));
+        final int chunkSize = 1024 * 1024;
+        final Flux<ByteBuffer> oversized = Flux.range(
+                        0, ObjectStoreAccessor.MAX_MULTIPART_PART_BYTES / chunkSize + 1)
+                .map(ignored -> ByteBuffer.allocate(chunkSize));
+
+        StepVerifier.create(accessor.uploadPart("part", upload, 1, oversized))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+        StepVerifier.create(accessor.uploadPart("part", upload, 2, bodyOf("late")))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+    }
+
+    @Test
+    void test_AC4085_completion_rejects_in_flight_parts_and_part_numbers_are_bounded() {
+        final ObjectStoreAccessor accessor = accessor();
+        final MultipartUpload upload = accessor.beginMultipartUpload(
+                "begin", "multipart/in-flight", PutCondition.always()).block(Duration.ofSeconds(5));
+        final Disposable inFlight = accessor.uploadPart("part", upload, 1, Flux.never()).subscribe();
+
+        StepVerifier.create(accessor.completeMultipartUpload("complete", upload, List.of()))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> accessor.uploadPart("part", upload, 0, bodyOf("invalid")));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> accessor.uploadPart(
+                        "part", upload, ObjectStoreAccessor.MAX_MULTIPART_PARTS + 1, bodyOf("invalid")));
+
+        inFlight.dispose();
+    }
+
+    @Test
+    void test_AC4085_part_upload_bounds_upstream_demand() {
+        final ObjectStoreAccessor accessor = accessor();
+        final MultipartUpload upload = accessor.beginMultipartUpload(
+                "begin", "multipart/backpressure", PutCondition.always()).block(Duration.ofSeconds(5));
+        final AtomicLong maximumRequest = new AtomicLong();
+        final Flux<ByteBuffer> chunks = Flux.just(
+                        ByteBuffer.wrap(new byte[] {1}),
+                        ByteBuffer.wrap(new byte[] {2}),
+                        ByteBuffer.wrap(new byte[] {3}))
+                .doOnRequest(request -> maximumRequest.accumulateAndGet(request, Math::max));
+
+        accessor.uploadPart("part", upload, 1, chunks).block(Duration.ofSeconds(5));
+
+        Assertions.assertTrue(maximumRequest.get() <= 1L,
+                () -> "expected bounded request size, got " + maximumRequest.get());
+    }
+
+    @Test
+    void test_AC4085_completion_rechecks_condition_and_receipts() {
+        final ObjectStoreAccessor accessor = accessor();
+        accessor.put("put", "multipart/conditional", bodyOf("original")).block(Duration.ofSeconds(5));
+        final String originalEtag = accessor.list("list", "multipart/conditional")
+                .blockFirst(Duration.ofSeconds(5)).getEtag();
+        final MultipartUpload upload = accessor.beginMultipartUpload(
+                "begin", "multipart/conditional", PutCondition.ifMatch(originalEtag))
+                .block(Duration.ofSeconds(5));
+        final MultipartPart part = accessor.uploadPart(
+                "part", upload, 1, bodyOf("candidate")).block(Duration.ofSeconds(5));
+        accessor.put("put", "multipart/conditional", bodyOf("newer")).block(Duration.ofSeconds(5));
+
+        StepVerifier.create(accessor.completeMultipartUpload("complete", upload, List.of(part)))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+        StepVerifier.create(accessor.completeMultipartUpload(
+                        "complete", upload, List.of(new MultipartPart(1, "wrong-etag"))))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+        StepVerifier.create(accessor.uploadPart("part", upload, 2, bodyOf("late")))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+        final InputStream result = accessor.get("get", "multipart/conditional").block(Duration.ofSeconds(5));
+        Assertions.assertDoesNotThrow(() -> Assertions.assertEquals("newer", readAll(result)));
+    }
+
+    @Test
+    void test_AC4085_completion_and_abort_race_has_an_atomic_terminal_outcome() {
+        final ObjectStoreAccessor accessor = accessor();
+        final MultipartUpload upload = accessor.beginMultipartUpload(
+                "begin", "multipart/race", PutCondition.always()).block(Duration.ofSeconds(5));
+        final MultipartPart part = accessor.uploadPart(
+                "part", upload, 1, bodyOf("complete-value")).block(Duration.ofSeconds(5));
+        final CountDownLatch ready = new CountDownLatch(2);
+        final CountDownLatch start = new CountDownLatch(1);
+
+        final CompletableFuture<Boolean> completion = CompletableFuture.supplyAsync(() -> {
+            ready.countDown();
+            awaitRelease(start);
+            try {
+                accessor.completeMultipartUpload("complete", upload, List.of(part)).block(Duration.ofSeconds(5));
+                return true;
+            } catch (final ObjectStoreException abortedFirst) {
+                return false;
+            }
+        });
+        final CompletableFuture<Void> abort = CompletableFuture.runAsync(() -> {
+            ready.countDown();
+            awaitRelease(start);
+            accessor.abortMultipartUpload("abort", upload).block(Duration.ofSeconds(5));
+        });
+
+        awaitRelease(ready);
+        start.countDown();
+        final boolean published = completion.join();
+        abort.join();
+
+        if (published) {
+            final InputStream result = accessor.get("get", "multipart/race").block(Duration.ofSeconds(5));
+            Assertions.assertDoesNotThrow(() -> Assertions.assertEquals("complete-value", readAll(result)));
+        } else {
+            StepVerifier.create(accessor.get("get", "multipart/race"))
+                    .expectError(ObjectStoreException.class)
+                    .verify(Duration.ofSeconds(5));
+        }
+        StepVerifier.create(accessor.uploadPart("part", upload, 2, bodyOf("late")))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+    }
+
+    @Test
+    void test_AC4085_cancelled_completion_can_be_aborted_without_partial_publication() {
+        final ObjectStoreAccessor accessor = accessor();
+        final MultipartUpload upload = accessor.beginMultipartUpload(
+                "begin", "multipart/cancel-complete", PutCondition.always()).block(Duration.ofSeconds(5));
+        final MultipartPart part = accessor.uploadPart(
+                "part", upload, 1, bodyOf("whole-value")).block(Duration.ofSeconds(5));
+        final Disposable completion = accessor.completeMultipartUpload("complete", upload, List.of(part))
+                .subscribeOn(Schedulers.parallel())
+                .subscribe();
+
+        completion.dispose();
+        accessor.abortMultipartUpload("abort", upload).block(Duration.ofSeconds(5));
+
+        try {
+            final InputStream result = accessor.get("get", "multipart/cancel-complete")
+                    .block(Duration.ofSeconds(5));
+            Assertions.assertEquals("whole-value", Assertions.assertDoesNotThrow(() -> readAll(result)));
+        } catch (final ObjectStoreException absent) {
+            Assertions.assertTrue(absent.getMessage().contains("key not found"));
+        }
+        StepVerifier.create(accessor.uploadPart("part", upload, 2, bodyOf("late")))
+                .expectError(ObjectStoreException.class)
+                .verify(Duration.ofSeconds(5));
+    }
+
     private static CompletableFuture<Optional<String>> racedPut(
             final ObjectStoreAccessor accessor,
             final String key,
@@ -335,18 +663,24 @@ public abstract class ObjectStoreAccessorContractTest {
     {
         return CompletableFuture.supplyAsync(() -> {
             ready.countDown();
+            awaitRelease(start);
             try {
-                if (!start.await(5, TimeUnit.SECONDS)) {
-                    throw new IllegalStateException("concurrent put start was not released");
-                }
                 accessor.put("put", key, bodyOf(value), condition).block(Duration.ofSeconds(5));
                 return Optional.of(value);
             } catch (final ObjectStoreException rejected) {
                 return Optional.empty();
-            } catch (final InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                throw new IllegalStateException("concurrent put interrupted", interrupted);
             }
         });
+    }
+
+    private static void awaitRelease(final CountDownLatch latch) {
+        try {
+            if (!latch.await(5, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("concurrent operation was not released");
+            }
+        } catch (final InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("concurrent operation interrupted", interrupted);
+        }
     }
 }

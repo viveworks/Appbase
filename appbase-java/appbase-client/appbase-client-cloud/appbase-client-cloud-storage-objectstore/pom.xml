@@ -33,7 +33,7 @@
     <packaging>jar</packaging>
     <name>Appbase Client Cloud Storage Object Store</name>
     <description>Provider-neutral object-store SPI (architecture doc §2.1): streaming put/get,
-        conditional/versioned operations, ranges, delete, and pagination. No
+        conditional/versioned operations, ranges, delete, pagination, multipart upload. No
         provider SDK dependency -- AWS/GCP/Azure leaves depend on this and on
         appbase-client-cloud-core, never the reverse.</description>
 

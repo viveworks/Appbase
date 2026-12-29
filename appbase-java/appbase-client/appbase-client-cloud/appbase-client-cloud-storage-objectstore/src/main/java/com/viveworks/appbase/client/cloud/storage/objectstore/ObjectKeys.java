@@ -37,7 +37,7 @@ package com.viveworks.appbase.client.cloud.storage.objectstore;
  * @author Navaneeth Mysore G
  * @since 2.0.0
  */
-final class ObjectKeys {
+public final class ObjectKeys {
 
     private static final int MAX_LENGTH = 1024;
 
@@ -52,7 +52,7 @@ final class ObjectKeys {
      * @throws IllegalArgumentException if {@code key} is blank, over {@link #MAX_LENGTH} bytes, or contains a
      *         control character
      */
-    static String requireValid(final String key) {
+    public static String requireValid(final String key) {
         if (key == null || key.isBlank()) {
             throw new IllegalArgumentException("key must not be blank");
         }

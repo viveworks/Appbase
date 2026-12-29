@@ -204,9 +204,10 @@ jobs:
     outputs:
       tested_sha: ${{ steps.verify-sha.outputs.tested_sha }}
     runs-on: ubuntu-24.04
-    # Changed-module scope is deliberately bounded at 20 minutes; Surefire's 8-minute fork timeout
-    # remains smaller so Maven can report the failed module before the job is cancelled.
-    timeout-minutes: 20
+    # Fail-closed generated API changes deliberately select ALL. Exact run 51840164631 was still
+    # executing passing tests after 20m08s, so 30 minutes retains a bounded hosted ceiling while
+    # the 8-minute Surefire fork timeout remains smaller and can still report a failed module.
+    timeout-minutes: 30
     env:
       MAVEN_ARGS: -B -ntp
       MODULES: ${{ needs.changed-modules.outputs.modules }}
