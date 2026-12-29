@@ -12,7 +12,7 @@ License at http://www.apache.org/licenses/LICENSE-2.0
 THIRD-PARTY DEPENDENCIES
 ================================================================================
 
-This product redistributes the 559 third-party works listed below, on a compile or
+This product redistributes the 561 third-party works listed below, on a compile or
 runtime path. Test- and provided-scope dependencies are excluded: they are not
 redistributed, so Apache-2.0 section 4(d) attribution does not attach to them.
 
@@ -208,6 +208,8 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
       Apache License, Version 2.0
   * AWS Java SDK :: AWS Core (software.amazon.awssdk:aws-core:2.17.290)
       Apache License, Version 2.0
+  * AWS Java SDK :: Core :: Protocols :: AWS Json Protocol (software.amazon.awssdk:aws-json-protocol:2.17.290)
+      Apache License, Version 2.0
   * AWS Java SDK :: Core :: Protocols :: AWS Query Protocol (software.amazon.awssdk:aws-query-protocol:2.17.290)
       Apache License, Version 2.0
   * AWS Java SDK :: Core :: Protocols :: AWS Xml Protocol (software.amazon.awssdk:aws-xml-protocol:2.17.290)
@@ -231,6 +233,8 @@ HOW THIS LIST IS PRODUCED, AND WHAT IT DOES NOT SAY
   * AWS Java SDK :: SDK Core (software.amazon.awssdk:sdk-core:2.17.290)
       Apache License, Version 2.0
   * AWS Java SDK :: Services :: Amazon S3 (software.amazon.awssdk:s3:2.17.290)
+      Apache License, Version 2.0
+  * AWS Java SDK :: Services :: AWS Secrets Manager (software.amazon.awssdk:secretsmanager:2.17.290)
       Apache License, Version 2.0
   * AWS Java SDK :: Third Party :: Jackson-core (software.amazon.awssdk:third-party-jackson-core:2.17.290)
       Apache License, Version 2.0
