@@ -5,14 +5,14 @@
   "package_classification": {
     "explicit": 14,
     "package_rule": "owner-approved rule-based default recorded on 2026-09-27",
-    "rule": 291
+    "rule": 292
   },
   "schema": 1,
   "summary": {
     "deferred-unsupported": 5,
     "generated-only": 1,
     "internal-implementation": 12,
-    "supported-public": 56
+    "supported-public": 57
   },
   "artifacts": [
    {
@@ -820,6 +820,29 @@
     "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-identity-jwks",
     "packages": [
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.identity.jwks", "public_members": 8, "public_type_count": 6, "public_types": ["JwksTokenVerifier", "JwksVerificationException", "JwksVerificationFailureReason", "JwksVerificationPolicy", "JwksVerifiedToken", "NimbusJwksVerifier"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "supported-public",
+    "type": "maven-jar",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-client-cloud-secrets",
+    "backend": "None in this module -- the deterministic fake stores only version identifiers; real values and provider SDKs remain outside the neutral boundary.",
+    "doc_issue": 1404,
+    "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+    "entry_points": ["`SecretResolver`, `SecretLocator`, `SecretPolicy`, `SecretReference`", "`SecretAccessException`, `SecretFailureReason`", "`InMemorySecretResolver`, `SecretResolverContractTest`"],
+    "evidence": "navaneeth-mysore/Appbase#3364 (Secrets and Identity SPIs with Three-cloud Leaves) -- merged Spec+Plan #3082 and shared neutral contract; test: com.viveworks.appbase.client.cloud.secrets.InMemorySecretResolverTest#revokedVersionIsUnavailableAfterInvalidation",
+    "exported_by_bom": true,
+    "family": "client",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-client-cloud-secrets",
+    "limitations": "Neutral reference-only secrets foundation only. AWS/GCP/Azure leaves, managed account/rotation/outage evidence, service integration, and native blocking sibling remain later #3364/#3072 work. Release coordinate: `2.0.0`.",
+    "module_group": "cloud",
+    "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-secrets",
+    "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-secrets",
+    "packages": [
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.secrets", "public_members": 32, "public_type_count": 7, "public_types": ["InMemorySecretResolver", "SecretAccessException", "SecretFailureReason", "SecretLocator", "SecretPolicy", "SecretReference", "SecretResolver"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 16, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "supported-public",
