@@ -132,7 +132,8 @@ public final class AwsSecretsManagerResolver implements SecretResolver {
     private Mono<SecretReference> fetch(final String providerId, final SecretLocator locator,
             final java.util.function.Predicate<SecretVersionsListEntry> selector,
             final SecretFailureReason missing) {
-        return Mono.<SecretReference>create(sink -> {
+        // FluxSink.onRequest waits for downstream demand; MonoSink invokes it on subscription.
+        return Flux.<SecretReference>create(sink -> {
             final AtomicBoolean started = new AtomicBoolean();
             sink.onRequest(ignored -> {
                 if (started.compareAndSet(false, true)) {
@@ -141,14 +142,17 @@ public final class AwsSecretsManagerResolver implements SecretResolver {
                                 .filter(selector)
                                 .map(entry -> new SecretReference(locator, entry.versionId()))
                                 .next()
-                                .subscribe(sink::success, sink::error, sink::success);
+                                .subscribe(reference -> {
+                                    sink.next(reference);
+                                    sink.complete();
+                                }, sink::error, sink::complete);
                         sink.onCancel(subscription);
                     } catch (RuntimeException error) {
                         sink.error(error);
                     }
                 }
             });
-        }).switchIfEmpty(Mono.error(SecretAccessException.forReason(missing)))
+        }).next().switchIfEmpty(Mono.error(SecretAccessException.forReason(missing)))
                 .onErrorMap(error -> !(error instanceof SecretAccessException),
                         error -> SecretAccessException.forReason(SecretFailureReason.PROVIDER_UNAVAILABLE));
     }
