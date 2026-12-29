@@ -5,14 +5,14 @@
   "package_classification": {
     "explicit": 14,
     "package_rule": "owner-approved rule-based default recorded on 2026-09-27",
-    "rule": 292
+    "rule": 293
   },
   "schema": 1,
   "summary": {
     "deferred-unsupported": 5,
     "generated-only": 1,
     "internal-implementation": 12,
-    "supported-public": 57
+    "supported-public": 58
   },
   "artifacts": [
    {
@@ -611,6 +611,29 @@
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.aws.s3.accessor.reactive", "public_members": 20, "public_type_count": 1, "public_types": ["ReactiveS3Accessor"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.aws.s3.configuration", "public_members": 35, "public_type_count": 5, "public_types": ["AwsSdkS3Configuration", "DefaultS3ClientsIntegrationServiceConfiguration", "DefaultS3ClientsServiceConfiguration", "S3ClientsIntegrationServiceConfiguration", "S3ClientsServiceConfiguration"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0},
       {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.aws.s3.objectstore", "public_members": 33, "public_type_count": 4, "public_types": ["S3MaterializationConfiguration", "S3MaterializationLeaseManager", "S3MultipartConfiguration", "S3ObjectStoreAccessor"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "supported-public",
+    "type": "maven-jar",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-client-cloud-aws-secrets",
+    "backend": "AWS Secrets Manager ListSecretVersionIds metadata API; injected asynchronous SDK client and exact tenant-scoped binding map",
+    "doc_issue": 1404,
+    "docs_destination": "This module's own README.md; Javadoc is not published yet (internal work item 1404)",
+    "entry_points": ["`AwsSecretsManagerResolver`"],
+    "evidence": "navaneeth-mysore/Appbase#3364 (Secrets and Identity SPIs with Three-cloud Leaves) -- AWS reference-only metadata adapter; test: com.viveworks.appbase.client.cloud.aws.secrets.AwsSecretsManagerResolverTest",
+    "exported_by_bom": true,
+    "family": "client",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-client-cloud-aws-secrets",
+    "limitations": "No GetSecretValue/raw value path. Hosted CI and managed AWS rotation/outage/tenant execution remain unmeasured until their own evidence is recorded. Release coordinate: `2.0.0`.",
+    "module_group": "cloud",
+    "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-aws/appbase-client-cloud-aws-secrets",
+    "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-aws/appbase-client-cloud-aws-secrets",
+    "packages": [
+      {"basis": "rule", "classification": "supported-public", "package": "com.viveworks.appbase.client.cloud.aws.secrets", "public_members": 4, "public_type_count": 1, "public_types": ["AwsSecretsManagerResolver"], "reason": "package rule: default for a supported-public artifact", "undocumented_members": 0, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "supported-public",
