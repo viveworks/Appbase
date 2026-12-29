@@ -31,7 +31,11 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Deterministic reference-only fake binding for the shared suite. */
+/**
+ * Deterministic reference-only fake binding for the shared suite.
+ *
+ * @author Navaneeth Mysore G
+ */
 public final class InMemorySecretResolverTest extends SecretResolverContractTest {
 
     private final MutableClock clock = new MutableClock();

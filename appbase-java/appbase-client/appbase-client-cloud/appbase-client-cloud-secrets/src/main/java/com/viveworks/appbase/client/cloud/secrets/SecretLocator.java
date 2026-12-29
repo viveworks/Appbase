@@ -62,8 +62,8 @@ public final class SecretLocator {
             return false;
         }
         final SecretLocator that = (SecretLocator) other;
-        return tenantId.equals(that.tenantId) && connectionId.equals(that.connectionId)
-                && secretId.equals(that.secretId);
+        return tenantId.equals(that.tenantId) && connectionId.equals(that.connectionId) &&
+                secretId.equals(that.secretId);
     }
 
     @Override

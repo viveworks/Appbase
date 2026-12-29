@@ -17,4 +17,9 @@
  * limitations under the License.
  */
 
+/**
+ * Provider-neutral secret reference resolution and deterministic fake.
+ *
+ * @author Navaneeth Mysore G
+ */
 package com.viveworks.appbase.client.cloud.secrets;
