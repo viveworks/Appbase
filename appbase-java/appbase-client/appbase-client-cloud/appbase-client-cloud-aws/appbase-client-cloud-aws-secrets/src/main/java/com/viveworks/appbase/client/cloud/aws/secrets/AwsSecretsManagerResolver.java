@@ -70,12 +70,14 @@ public final class AwsSecretsManagerResolver implements SecretResolver {
      * @param clock cache clock
      */
     public AwsSecretsManagerResolver(final SecretsManagerAsyncClient client,
-            final Map<SecretLocator, String> bindings, final Clock clock) {
+            final Map<SecretLocator, String> bindings, final Clock clock)
+    {
         this(bindings, clock, sdkVersions(Objects.requireNonNull(client, "client")));
     }
 
     AwsSecretsManagerResolver(final Map<SecretLocator, String> bindings, final Clock clock,
-            final Function<String, Flux<SecretVersionsListEntry>> versions) {
+            final Function<String, Flux<SecretVersionsListEntry>> versions)
+    {
         Objects.requireNonNull(bindings, "bindings");
         final Map<SecretLocator, String> copy = new HashMap<>();
         bindings.forEach((locator, providerId) -> {
@@ -95,8 +97,9 @@ public final class AwsSecretsManagerResolver implements SecretResolver {
             final String providerId = requireBinding(locator, policy);
             final long generation = generation(locator);
             final Cached cached = currentCache.get(locator);
-            if (cached != null && cached.generation == generation && !policy.getMaxCacheAge().isZero()
-                    && clock.instant().isBefore(cached.fetchedAt.plus(policy.getMaxCacheAge()))) {
+            if (cached != null && cached.generation == generation && !policy.getMaxCacheAge().isZero() &&
+                    clock.instant().isBefore(cached.fetchedAt.plus(policy.getMaxCacheAge())))
+            {
                 return Mono.just(cached.reference);
             }
             return fetch(providerId, locator, entry -> entry.versionStages().contains(CURRENT_STAGE),
@@ -111,7 +114,8 @@ public final class AwsSecretsManagerResolver implements SecretResolver {
 
     @Override
     public Mono<SecretReference> resolveVersion(final SecretLocator locator, final String versionId,
-            final SecretPolicy policy) {
+            final SecretPolicy policy)
+    {
         return Mono.defer(() -> {
             final String providerId = requireBinding(locator, policy);
             final String exactVersion = requireVersion(versionId);
@@ -131,25 +135,22 @@ public final class AwsSecretsManagerResolver implements SecretResolver {
 
     private Mono<SecretReference> fetch(final String providerId, final SecretLocator locator,
             final java.util.function.Predicate<SecretVersionsListEntry> selector,
-            final SecretFailureReason missing) {
+            final SecretFailureReason missing)
+    {
         // FluxSink.onRequest waits for downstream demand; MonoSink invokes it on subscription.
         return Flux.<SecretReference>create(sink -> {
             final AtomicBoolean started = new AtomicBoolean();
             sink.onRequest(ignored -> {
                 if (started.compareAndSet(false, true)) {
-                    try {
-                        final Disposable subscription = Flux.defer(() -> versions.apply(providerId))
-                                .filter(selector)
-                                .map(entry -> new SecretReference(locator, entry.versionId()))
-                                .next()
-                                .subscribe(reference -> {
-                                    sink.next(reference);
-                                    sink.complete();
-                                }, sink::error, sink::complete);
-                        sink.onCancel(subscription);
-                    } catch (RuntimeException error) {
-                        sink.error(error);
-                    }
+                    final Disposable subscription = Flux.defer(() -> versions.apply(providerId))
+                            .filter(selector)
+                            .map(entry -> new SecretReference(locator, entry.versionId()))
+                            .next()
+                            .subscribe(reference -> {
+                                sink.next(reference);
+                                sink.complete();
+                            }, sink::error, sink::complete);
+                    sink.onCancel(subscription);
                 }
             });
         }).next().switchIfEmpty(Mono.error(SecretAccessException.forReason(missing)))
@@ -158,9 +159,10 @@ public final class AwsSecretsManagerResolver implements SecretResolver {
     }
 
     private String requireBinding(final SecretLocator locator, final SecretPolicy policy) {
-        if (locator == null || policy == null
-                || !locator.getTenantId().equals(policy.getTenantId())
-                || !locator.getConnectionId().equals(policy.getConnectionId())) {
+        if (locator == null || policy == null ||
+                !locator.getTenantId().equals(policy.getTenantId()) ||
+                !locator.getConnectionId().equals(policy.getConnectionId()))
+        {
             throw SecretAccessException.forReason(SecretFailureReason.POLICY_MISMATCH);
         }
         final String providerId = bindings.get(locator);
@@ -173,7 +175,7 @@ public final class AwsSecretsManagerResolver implements SecretResolver {
     private static String requireVersion(final String versionId) {
         try {
             return SafeIdentifiers.require(versionId, "versionId");
-        } catch (RuntimeException error) {
+        } catch (IllegalArgumentException error) {
             throw SecretAccessException.forReason(SecretFailureReason.VERSION_NOT_FOUND);
         }
     }
@@ -183,7 +185,8 @@ public final class AwsSecretsManagerResolver implements SecretResolver {
     }
 
     private static Function<String, Flux<SecretVersionsListEntry>> sdkVersions(
-            final SecretsManagerAsyncClient client) {
+            final SecretsManagerAsyncClient client)
+    {
         return providerId -> Flux.from(client.listSecretVersionIdsPaginator(
                 ListSecretVersionIdsRequest.builder().secretId(providerId).includeDeprecated(true).build()))
                 .concatMapIterable(response -> response.versions());

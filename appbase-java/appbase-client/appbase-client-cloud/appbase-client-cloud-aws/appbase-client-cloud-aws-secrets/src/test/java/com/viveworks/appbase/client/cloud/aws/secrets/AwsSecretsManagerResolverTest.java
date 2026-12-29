@@ -68,8 +68,8 @@ public final class AwsSecretsManagerResolverTest extends SecretResolverContractT
                 }
                 return Flux.fromIterable(available).map(version -> SecretVersionsListEntry.builder()
                         .versionId(version)
-                        .versionStages(version.equals(current)
-                                ? Collections.singletonList("AWSCURRENT") : Collections.emptyList())
+                        .versionStages(version.equals(current) ?
+                                Collections.singletonList("AWSCURRENT") : Collections.emptyList())
                         .build()).doOnRequest(ignored -> work.incrementAndGet());
             }));
 
@@ -79,10 +79,10 @@ public final class AwsSecretsManagerResolverTest extends SecretResolverContractT
         final SecretResolver sdkResolver = new AwsSecretsManagerResolver(client,
                 Collections.singletonMap(locator, PROVIDER_ID), clock);
         StepVerifier.create(sdkResolver.resolveVersion(locator, FIRST_VERSION, policy))
-                .expectErrorMatches(error -> error instanceof SecretAccessException
-                        && ((SecretAccessException) error).getReason()
-                        == SecretFailureReason.PROVIDER_UNAVAILABLE
-                        && !error.getMessage().contains(PROVIDER_ID))
+                .expectErrorMatches(error -> error instanceof SecretAccessException &&
+                        ((SecretAccessException) error).getReason() ==
+                                SecretFailureReason.PROVIDER_UNAVAILABLE &&
+                        !error.getMessage().contains(PROVIDER_ID))
                 .verify();
         Mockito.verify(client).listSecretVersionIdsPaginator(
                 Mockito.any(ListSecretVersionIdsRequest.class));
