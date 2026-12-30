@@ -583,7 +583,7 @@
     "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-aws/appbase-client-cloud-aws-lambda",
     "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-aws/appbase-client-cloud-aws-lambda",
     "packages": [
-      {"basis": "artifact", "classification": "implementation-detail", "package": "com.viveworks.appbase.client.cloud.aws.lambda", "public_members": 22, "public_type_count": 8, "reason": "artifact is internal-implementation", "undocumented_members": 10, "undocumented_types": 0}
+      {"basis": "artifact", "classification": "implementation-detail", "package": "com.viveworks.appbase.client.cloud.aws.lambda", "public_members": 26, "public_type_count": 9, "reason": "artifact is internal-implementation", "undocumented_members": 14, "undocumented_types": 0}
     ],
     "reactor_profile": null,
     "support": "internal-implementation",

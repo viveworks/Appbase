@@ -21,6 +21,8 @@ package com.viveworks.appbase.client.cloud.aws.lambda;
 
 import com.viveworks.appbase.client.cloud.core.SafeIdentifiers;
 
+import java.util.OptionalInt;
+
 /**
  * The provider explicitly rejected one invoke attempt for being over its concurrency/rate limit
  * (the real SDK's {@code TooManyRequestsException}). This is a definitively known provider
@@ -40,13 +42,26 @@ public final class AwsLambdaThrottlingException extends RuntimeException {
     private static final long serialVersionUID = 1L;
 
     private final String requestId;
+    private final Integer retryAfterSeconds;
 
     public AwsLambdaThrottlingException(final String requestId) {
+        this(requestId, null);
+    }
+
+    public AwsLambdaThrottlingException(final String requestId, final Integer retryAfterSeconds) {
         super("AWS Lambda rejected this invoke attempt: over its concurrency/rate limit");
         this.requestId = SafeIdentifiers.require(requestId, "requestId");
+        if (retryAfterSeconds != null && retryAfterSeconds < 0) {
+            throw new IllegalArgumentException("retryAfterSeconds must be nonnegative");
+        }
+        this.retryAfterSeconds = retryAfterSeconds;
     }
 
     public String getRequestId() {
         return requestId;
+    }
+
+    public OptionalInt getRetryAfterSeconds() {
+        return retryAfterSeconds == null ? OptionalInt.empty() : OptionalInt.of(retryAfterSeconds);
     }
 }

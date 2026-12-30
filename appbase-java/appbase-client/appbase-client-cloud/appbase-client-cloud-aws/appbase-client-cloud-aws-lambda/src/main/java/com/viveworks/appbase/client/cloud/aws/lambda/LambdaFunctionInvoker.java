@@ -32,8 +32,8 @@ import reactor.core.publisher.Mono;
  * The N02 AWS Lambda leaf: extends the N01 shared contract kit's {@code
  * AbstractSequencedFunctionInvoker} unchanged, adding only what is specific to Lambda --
  * qualifier/invocation-type configuration, the asynchronous invocation's stricter payload bound,
- * and mapping one {@link AwsLambdaInvokeResponse} (or a known {@link
- * AwsLambdaThrottlingException}) to a {@link DispatchOutcome}. Everything else -- stage ordering,
+ * and mapping one {@link AwsLambdaInvokeResponse} or client failure to a {@link
+ * DispatchOutcome}. Everything else -- stage ordering,
  * default no-retry, the timeout/cancellation mechanisms -- is inherited, not reimplemented.
  *
  * <p><b>One invoker, one function/qualifier target.</b> The function name, qualifier, and
@@ -42,13 +42,10 @@ import reactor.core.publisher.Mono;
  * scoping choice for this checkpoint -- see this module's README for why, and for what a later
  * checkpoint might change about it.
  *
- * <p><b>Error mapping covers exactly two shapes so far.</b> A function's own reported error
- * (resolved {@link AwsLambdaInvokeResponse#getFunctionError()}) and a known throttling rejection
- * ({@link AwsLambdaThrottlingException}) both map to a {@link DispatchOutcome}, never a raw error.
- * Any other exception {@link AwsLambdaClient#invoke} raises -- for example, a genuine mid-call
- * transport failure -- is not yet classified and propagates as {@link #invoke}'s own error
- * signal; this is a known, explicit limitation of this checkpoint (see the README), not a claim
- * that every provider/transport failure shape is already covered.
+ * <p>A function's own reported error, a typed provider rejection, and throttling are definitive
+ * failures. Other client-publisher errors may follow delivery, so they become {@link
+ * com.viveworks.appbase.client.cloud.serverless.invoke.DispatchState#OUTCOME_UNKNOWN} without a
+ * second send. An empty client publisher remains a programming-contract error.
  *
  * @author Navaneeth Mysore G
  * @since 2.0.0
@@ -61,7 +58,7 @@ public final class LambdaFunctionInvoker extends AbstractSequencedFunctionInvoke
      * "leaf's own real, mode/generation-specific limits... can be, and are expected to be,
      * stricter" case {@link Payload}'s own javadoc names.
      */
-    static final int ASYNCHRONOUS_PAYLOAD_LIMIT_BYTES = 256 * 1024;
+    static final int ASYNCHRONOUS_PAYLOAD_LIMIT_BYTES = 1024 * 1024;
 
     private final AwsLambdaClient client;
     private final LambdaInvocationType invocationType;
@@ -111,10 +108,29 @@ public final class LambdaFunctionInvoker extends AbstractSequencedFunctionInvoke
     protected Mono<DispatchOutcome> dispatch(final FunctionRef ref, final Payload payload) {
         final AwsLambdaInvokeRequest request =
                 new AwsLambdaInvokeRequest(ref.getSelector(), qualifier, invocationType, payload.getBody());
-        return client.invoke(request)
-                .map(response -> toDispatchOutcome(ref, response))
-                .onErrorResume(AwsLambdaThrottlingException.class, e -> Mono.just(DispatchOutcome.completedWithFailure(
-                        FunctionInvocationException.forFunction("invoke", ref, e), e.getRequestId())));
+        return client.invoke(request).materialize().map(signal -> {
+            if (signal.isOnNext()) {
+                return toDispatchOutcome(ref, signal.get());
+            }
+            if (signal.isOnError()) {
+                return toErrorOutcome(ref, signal.getThrowable());
+            }
+            throw new IllegalStateException("AWS Lambda client completed without a response");
+        });
+    }
+
+    private DispatchOutcome toErrorOutcome(final FunctionRef ref, final Throwable error) {
+        if (error instanceof AwsLambdaThrottlingException) {
+            final AwsLambdaThrottlingException throttling = (AwsLambdaThrottlingException) error;
+            return DispatchOutcome.completedWithFailure(
+                    FunctionInvocationException.forFunction("invoke", ref, throttling), throttling.getRequestId());
+        }
+        if (error instanceof AwsLambdaRejectedException) {
+            final AwsLambdaRejectedException rejection = (AwsLambdaRejectedException) error;
+            return DispatchOutcome.completedWithFailure(
+                    FunctionInvocationException.forFunction("invoke", ref, rejection), rejection.getRequestId());
+        }
+        return DispatchOutcome.outcomeUnknown(null);
     }
 
     private DispatchOutcome toDispatchOutcome(final FunctionRef ref, final AwsLambdaInvokeResponse response) {

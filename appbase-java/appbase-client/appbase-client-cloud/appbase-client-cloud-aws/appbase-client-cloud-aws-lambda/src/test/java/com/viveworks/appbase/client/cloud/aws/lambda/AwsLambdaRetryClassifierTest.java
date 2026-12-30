@@ -25,6 +25,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class AwsLambdaRetryClassifierTest {
 
@@ -34,6 +36,12 @@ class AwsLambdaRetryClassifierTest {
     void throttlingException_classifiesAsRetryableThrottled() {
         assertEquals(CloudRetryClassification.RETRYABLE_THROTTLED,
                 classifier.classify(new AwsLambdaThrottlingException("req-1")));
+    }
+
+    @Test
+    void retryAfterHint_isOptionalAndRejectsNegativeValues() {
+        assertFalse(new AwsLambdaThrottlingException("req-1").getRetryAfterSeconds().isPresent());
+        assertThrows(IllegalArgumentException.class, () -> new AwsLambdaThrottlingException("req-1", -1));
     }
 
     @Test

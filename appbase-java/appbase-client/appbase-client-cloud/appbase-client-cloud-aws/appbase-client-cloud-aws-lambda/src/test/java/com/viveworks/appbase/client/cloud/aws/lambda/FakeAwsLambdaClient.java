@@ -49,6 +49,11 @@ final class FakeAwsLambdaClient implements AwsLambdaClient {
         return new FakeAwsLambdaClient(request -> Mono.error(new AwsLambdaThrottlingException(requestId)));
     }
 
+    static FakeAwsLambdaClient throttling(final String requestId, final int retryAfterSeconds) {
+        return new FakeAwsLambdaClient(request ->
+                Mono.error(new AwsLambdaThrottlingException(requestId, retryAfterSeconds)));
+    }
+
     @Override
     public Mono<AwsLambdaInvokeResponse> invoke(final AwsLambdaInvokeRequest request) {
         invokeCalls.incrementAndGet();

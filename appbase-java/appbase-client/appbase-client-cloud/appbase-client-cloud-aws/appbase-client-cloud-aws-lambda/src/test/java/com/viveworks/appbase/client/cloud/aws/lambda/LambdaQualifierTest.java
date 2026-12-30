@@ -22,7 +22,6 @@ package com.viveworks.appbase.client.cloud.aws.lambda;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class LambdaQualifierTest {
@@ -42,19 +41,30 @@ class LambdaQualifierTest {
     }
 
     @Test
-    void versionAndAlias_withTheSameStringValue_areNeverEqual() {
-        // the kind is part of identity: a version "3" and an alias named "3" are different
-        // qualifiers, never conflated.
-        assertNotEquals(LambdaQualifier.version("3"), LambdaQualifier.alias("3"));
+    void alias_acceptsAwsAliasCharactersIncludingLeadingUnderscore() {
+        assertEquals("_PROD-2", LambdaQualifier.alias("_PROD-2").getValue());
     }
 
     @Test
-    void version_rejectsAnInvalidIdentifier() {
-        assertThrows(IllegalArgumentException.class, () -> LambdaQualifier.version("has spaces"));
+    void version_rejectsAliasNamesAndAwsLatestToken() {
+        assertThrows(IllegalArgumentException.class, () -> LambdaQualifier.version("PROD"));
+        assertThrows(IllegalArgumentException.class, () -> LambdaQualifier.version("v3"));
+        assertThrows(IllegalArgumentException.class, () -> LambdaQualifier.version("$LATEST"));
+        assertThrows(IllegalArgumentException.class, () -> LambdaQualifier.version("3-4"));
     }
 
     @Test
-    void alias_rejectsAnInvalidIdentifier() {
+    void alias_rejectsNumericVersionsAndNonAwsAliasCharacters() {
+        assertThrows(IllegalArgumentException.class, () -> LambdaQualifier.alias("3"));
+        assertThrows(IllegalArgumentException.class, () -> LambdaQualifier.alias("003"));
+        assertThrows(IllegalArgumentException.class, () -> LambdaQualifier.alias("PROD.v2"));
         assertThrows(IllegalArgumentException.class, () -> LambdaQualifier.alias(""));
+    }
+
+    @Test
+    void bothKinds_rejectValuesLongerThanTheInvokeQualifierLimit() {
+        final String overlong = "1".repeat(129);
+        assertThrows(IllegalArgumentException.class, () -> LambdaQualifier.version(overlong));
+        assertThrows(IllegalArgumentException.class, () -> LambdaQualifier.alias("A" + overlong));
     }
 }

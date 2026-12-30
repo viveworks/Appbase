@@ -19,9 +19,8 @@
 
 package com.viveworks.appbase.client.cloud.aws.lambda;
 
-import com.viveworks.appbase.client.cloud.core.SafeIdentifiers;
-
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * A Lambda version or alias qualifier for one {@link LambdaFunctionInvoker}. The merged Plan
@@ -38,6 +37,10 @@ import java.util.Objects;
  * @since 2.0.0
  */
 public final class LambdaQualifier {
+
+    private static final Pattern VERSION_PATTERN = Pattern.compile("[0-9]{1,128}");
+    private static final Pattern ALIAS_PATTERN = Pattern.compile("[a-zA-Z0-9_-]{1,128}");
+    private static final Pattern NUMERIC_PATTERN = Pattern.compile("[0-9]+");
 
     /** Which of the two permitted qualifier kinds a {@link LambdaQualifier} holds. */
     public enum Kind {
@@ -61,7 +64,10 @@ public final class LambdaQualifier {
      * @return a new {@link LambdaQualifier} of {@link Kind#VERSION}
      */
     public static LambdaQualifier version(final String version) {
-        return new LambdaQualifier(Kind.VERSION, SafeIdentifiers.require(version, "version"));
+        if (version == null || !VERSION_PATTERN.matcher(version).matches()) {
+            throw new IllegalArgumentException("Lambda version must be a numbered version (1-128 digits)");
+        }
+        return new LambdaQualifier(Kind.VERSION, version);
     }
 
     /**
@@ -72,7 +78,11 @@ public final class LambdaQualifier {
      * @return a new {@link LambdaQualifier} of {@link Kind#ALIAS}
      */
     public static LambdaQualifier alias(final String aliasName) {
-        return new LambdaQualifier(Kind.ALIAS, SafeIdentifiers.require(aliasName, "aliasName"));
+        if (aliasName == null || !ALIAS_PATTERN.matcher(aliasName).matches() ||
+                NUMERIC_PATTERN.matcher(aliasName).matches()) {
+            throw new IllegalArgumentException("Lambda alias must be 1-128 AWS alias characters and not all numeric");
+        }
+        return new LambdaQualifier(Kind.ALIAS, aliasName);
     }
 
     public Kind getKind() {

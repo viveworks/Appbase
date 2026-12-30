@@ -16,21 +16,26 @@ Landed so far:
   ordering, default no-retry, the timeout/cancellation mechanisms are all inherited, never
   reimplemented. Adds: a Lambda-provider check (`authorize`), the asynchronous (Event) invocation's
   stricter payload bound -- `Payload`'s own neutral ceiling is 6 MiB, far looser than Lambda's real
-  256 KiB asynchronous limit, so this leaf enforces the stricter bound itself, exactly the "a
+  1 MiB asynchronous limit, so this leaf enforces the stricter bound itself, exactly the "a
   leaf's own real, mode/generation-specific limits... are expected to be stricter" case `Payload`'s
   own javadoc names -- and dispatch-outcome mapping for exactly two provider-response shapes (see
   "Error and ambiguity mapping" below).
 - `AwsLambdaClient` -- the injected AWS client seam the task's scope names: an interface, not a
   concrete SDK type, so a fake implementation can stand in for tests exactly as
   `RecordingSequencedFunctionInvoker` stands in for a leaf in N01's own tests.
-- `LambdaQualifier` -- a version or a named, mutable alias. Only two factories exist; neither is
-  named or documented as "immutable" -- the merged Plan's restriction (`VERSION` or mutable
-  `ALIAS`, never immutable) is kept at the type's own surface, not merely in prose.
+- `LambdaQualifier` -- a numbered version or a named, mutable alias, validated with the respective
+  AWS grammars (aliases cannot be all numeric). Only two factories exist; neither is named or
+  documented as "immutable" -- the merged Plan's `VERSION`/mutable `ALIAS` distinction is kept
+  at the type's surface.
 - `AwsLambdaThrottlingException` / `AwsLambdaRetryClassifier` -- a known, classified provider
   rejection (AWS's `TooManyRequestsException`) is mapped to a `DispatchOutcome`, never retried by
   this leaf itself; `AwsLambdaRetryClassifier` extends N01-core's `DefaultCloudRetryClassifier`,
-  supplying classification knowledge to a caller's own shared retry wiring -- the "leaf-owned
-  retry stacks" prohibition applied to throttling specifically, the same as every other shape.
+  supplying classification knowledge to a caller's own shared retry wiring. The exception carries
+  AWS's optional `retryAfterSeconds` hint through the result's failure cause, without triggering
+  any leaf-owned automatic retry.
+- `AwsLambdaRejectedException` -- the seam's typed proof of a non-throttling Lambda rejection with
+  a provider request id. A timeout or broken connection must not use this type: the leaf maps any
+  unclassified client-publisher error to `OUTCOME_UNKNOWN` without sending again.
 - `LambdaFunctionInvokerTest` -- invocation-mode mapping (`REQUEST_RESPONSE` to `COMPLETED`,
   `EVENT` to `ACCEPTED` always), qualifier routing, both payload bounds (Payload's own neutral
   ceiling and this leaf's own stricter Event bound), a function's own reported error versus a
@@ -47,9 +52,17 @@ Landed so far:
 | `REQUEST_RESPONSE` success | `COMPLETED` (no failure) | The function's own response payload. |
 | `EVENT` acknowledged | `ACCEPTED` | Always, regardless of what the response otherwise reports -- the provider only confirms receipt. |
 | Function's own reported error | `COMPLETED` (with failure) | A known, definitive outcome, not a transport failure. |
-| Throttling (`AwsLambdaThrottlingException`) | `COMPLETED` (with failure) | A known, definitive provider rejection, carrying its own request id -- never `OUTCOME_UNKNOWN`, which is reserved for genuine ambiguity. |
+| Throttling (`AwsLambdaThrottlingException`) | `COMPLETED` (with failure) | A known provider rejection, carrying request id and optional `retryAfterSeconds` in the failure cause; no leaf-owned retry. |
+| Other proven provider rejection (`AwsLambdaRejectedException`) | `COMPLETED` (with failure) | Typed only after an explicit provider rejection response with request id. |
+| Unclassified client-publisher error (for example, connection reset) | `OUTCOME_UNKNOWN` | The request may have been delivered; no second send or raw reactive error. |
 | Post-dispatch timeout / true cancellation | `OUTCOME_UNKNOWN` | Inherited unchanged from `AbstractSequencedFunctionInvoker#invokeWithTimeout` / `#possibleOutcomeUnknownFromCancellationCount`; not reimplemented by this leaf. |
 | Pre-dispatch validation failure (wrong provider, oversized Event payload) | `NOT_DISPATCHED` | Nothing ever sent to the client. |
+
+The current [AWS Invoke API](https://docs.aws.amazon.com/lambda/latest/api/API_Invoke.html)
+specifies the 1 MiB asynchronous payload ceiling and the `TooManyRequestsException`
+`retryAfterSeconds` hint. The [CreateAlias API](https://docs.aws.amazon.com/lambda/latest/api/API_CreateAlias.html)
+specifies alias name characters and excludes all-numeric names; this leaf also applies Invoke's
+128-character qualifier length limit.
 
 ## Explicit limitations, not silent omissions
 
@@ -63,11 +76,10 @@ named next step:
 - **One invoker, one function/qualifier/invocation-type target**, fixed at construction, not
   per-call -- a deliberate scoping choice for this checkpoint, not yet reconciled against whether
   the merged Plan expects per-call qualifier selection.
-- **Mid-call transport-failure mapping is not yet classified.** Only `AwsLambdaThrottlingException`
-  is mapped to a `DispatchOutcome` today; any other exception `AwsLambdaClient#invoke` raises (for
-  example, a genuine connection reset mid-call) propagates as `invoke()`'s own raw error signal
-  rather than `OUTCOME_UNKNOWN`. This is `LambdaFunctionInvoker`'s own javadoc'd known gap, not a
-  claim that every provider/transport failure shape is already covered.
+- **Real SDK error classification is still deferred with the adapter.** This checkpoint's seam
+  distinguishes proven Lambda rejection from ambiguous transport break. The future SDK adapter
+  must construct typed rejection exceptions only after a provider response proves rejection;
+  unknown network errors must stay unclassified and therefore map to `OUTCOME_UNKNOWN`.
 - **No DI/configuration wiring, no Guice module, no `CloudClientFactory`-built real client, no
   stacktest/IT suite against a real or emulated Lambda.** `appbase-client-cloud-aws-s3`'s own
   `*ClientsService`/`*ClientsServiceGuiceModule`/configuration-class pattern is the natural

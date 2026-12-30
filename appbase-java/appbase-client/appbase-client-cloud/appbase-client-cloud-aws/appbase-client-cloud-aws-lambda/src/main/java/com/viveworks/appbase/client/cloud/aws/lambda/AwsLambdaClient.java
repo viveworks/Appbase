@@ -33,8 +33,10 @@ import reactor.core.publisher.Mono;
  * depend only on this interface.
  *
  * <p>Must resolve to exactly one {@link AwsLambdaInvokeResponse}, or error with {@link
- * AwsLambdaThrottlingException} for a definitively known throttling rejection; {@link
- * LambdaFunctionInvoker#dispatch} maps both outcomes without ever retrying either itself.
+ * AwsLambdaThrottlingException} or {@link AwsLambdaRejectedException} only for a definitively
+ * known provider rejection. A transport break or timeout cannot prove rejection and must not
+ * use either typed exception. {@link LambdaFunctionInvoker#dispatch} maps unknown client errors
+ * to an ambiguous outcome without retrying.
  *
  * @author Navaneeth Mysore G
  * @since 2.0.0
@@ -48,7 +50,7 @@ public interface AwsLambdaClient {
      *
      * @param request the function name, qualifier, invocation type, and payload to send
      * @return a {@link Mono} resolving to exactly one {@link AwsLambdaInvokeResponse}, or
-     *         erroring with {@link AwsLambdaThrottlingException} for a known throttling rejection
+     *         erroring with a typed known rejection or an unclassified client error
      */
     Mono<AwsLambdaInvokeResponse> invoke(AwsLambdaInvokeRequest request);
 }

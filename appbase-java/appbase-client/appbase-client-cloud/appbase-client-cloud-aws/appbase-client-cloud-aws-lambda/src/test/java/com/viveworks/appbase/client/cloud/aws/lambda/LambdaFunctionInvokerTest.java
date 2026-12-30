@@ -35,13 +35,15 @@ import java.util.Collections;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Proves {@link LambdaFunctionInvoker}'s own dispatch-mapping logic against {@link
  * FakeAwsLambdaClient}: invocation-mode mapping, qualifier routing, payload bounds, function
- * versus throttling (provider-known) failure, ambiguity/cancellation inherited unchanged from the
- * N01 kit, and secret redaction. Not a substitute for N01's own {@code SequencedFunctionInvokerTest}
+ * versus proven provider rejection and ambiguous transport break, throttling retry-after,
+ * ambiguity/cancellation inherited unchanged from the N01 kit, and secret redaction. Not a
+ * substitute for N01's own {@code SequencedFunctionInvokerTest}
  * -- stage ordering, default no-retry, and the timeout/cancellation mechanisms are that suite's
  * proof, inherited here unchanged by extending {@code AbstractSequencedFunctionInvoker}.
  */
@@ -90,17 +92,57 @@ class LambdaFunctionInvokerTest {
     }
 
     @Test
-    void throttling_resolvesToCompletedWithFailure_carryingTheProvidersOwnRequestId() {
+    void throttling_resolvesToCompletedWithFailure_carryingRequestIdAndRetryAfterHint() {
         // a known, definitive provider rejection -- never OUTCOME_UNKNOWN, which is reserved for
         // a genuinely ambiguous outcome.
-        final FakeAwsLambdaClient client = FakeAwsLambdaClient.throttling("req-4");
+        final FakeAwsLambdaClient client = FakeAwsLambdaClient.throttling("req-4", 7);
         final LambdaFunctionInvoker invoker =
                 new LambdaFunctionInvoker(client, LambdaInvocationType.REQUEST_RESPONSE, null);
         final InvokeResult result = invoker.invoke(REF, payloadOfSize(3)).block();
         assertEquals(DispatchState.COMPLETED, result.getState());
         assertTrue(result.getFailure().isPresent());
         assertEquals("req-4", result.getProviderRequestId().orElseThrow());
+        final AwsLambdaThrottlingException cause = assertInstanceOf(AwsLambdaThrottlingException.class,
+                result.getFailure().orElseThrow().getCause());
+        assertEquals(7, cause.getRetryAfterSeconds().orElseThrow());
         assertEquals(1, client.invokeCallCount(), "LambdaFunctionInvoker itself never retries a throttling rejection");
+    }
+
+    @Test
+    void provenNonThrottlingRejection_isCompletedWithFailure_withoutResend() {
+        final FakeAwsLambdaClient client = new FakeAwsLambdaClient(request ->
+                Mono.error(new AwsLambdaRejectedException("req-rejected")));
+        final LambdaFunctionInvoker invoker =
+                new LambdaFunctionInvoker(client, LambdaInvocationType.REQUEST_RESPONSE, null);
+        final InvokeResult result = invoker.invoke(REF, payloadOfSize(3)).block();
+        assertEquals(DispatchState.COMPLETED, result.getState());
+        assertEquals("req-rejected", result.getProviderRequestId().orElseThrow());
+        assertInstanceOf(AwsLambdaRejectedException.class, result.getFailure().orElseThrow().getCause());
+        assertEquals(1, client.invokeCallCount());
+    }
+
+    @Test
+    void postDispatchTransportBreak_isOutcomeUnknown_withoutRawErrorOrResend() {
+        final FakeAwsLambdaClient client = new FakeAwsLambdaClient(request ->
+                Mono.error(new java.io.IOException("secret transport detail")));
+        final LambdaFunctionInvoker invoker =
+                new LambdaFunctionInvoker(client, LambdaInvocationType.REQUEST_RESPONSE, null);
+        final InvokeResult result = invoker.invoke(REF, payloadOfSize(3)).block();
+        assertEquals(DispatchState.OUTCOME_UNKNOWN, result.getState());
+        assertFalse(result.getFailure().isPresent());
+        assertFalse(result.getProviderRequestId().isPresent());
+        assertEquals(1, client.invokeCallCount());
+    }
+
+    @Test
+    void emptyClientPublisher_isAProgrammingContractError() {
+        final FakeAwsLambdaClient client = new FakeAwsLambdaClient(request -> Mono.empty());
+        final LambdaFunctionInvoker invoker =
+                new LambdaFunctionInvoker(client, LambdaInvocationType.REQUEST_RESPONSE, null);
+        StepVerifier.create(invoker.invoke(REF, payloadOfSize(3)))
+                .expectError(IllegalStateException.class)
+                .verify();
+        assertEquals(1, client.invokeCallCount());
     }
 
     @Test
@@ -139,7 +181,7 @@ class LambdaFunctionInvokerTest {
 
     @Test
     void event_payloadOverItsStricterAsynchronousLimit_isNotDispatched_nothingSentToTheClient() {
-        // Payload's own neutral ceiling (6 MiB) is far looser than Lambda's real 256 KiB
+        // Payload's own neutral ceiling (6 MiB) is far looser than Lambda's real 1 MiB
         // asynchronous limit; this leaf's own authorize() must catch the gap before any call.
         final FakeAwsLambdaClient client = FakeAwsLambdaClient.resolvingTo(
                 new AwsLambdaInvokeResponse(new byte[0], null, "should-never-be-reached"));
@@ -156,6 +198,16 @@ class LambdaFunctionInvokerTest {
                 new AwsLambdaInvokeResponse(new byte[0], null, "req-8"));
         final LambdaFunctionInvoker invoker = new LambdaFunctionInvoker(client, LambdaInvocationType.EVENT, null);
         invoker.invoke(REF, payloadOfSize(LambdaFunctionInvoker.ASYNCHRONOUS_PAYLOAD_LIMIT_BYTES)).block();
+        assertEquals(1, client.invokeCallCount());
+    }
+
+    @Test
+    void event_payloadAboveTheOld256KiBLimit_butBelowOneMiB_isDispatched() {
+        final FakeAwsLambdaClient client = FakeAwsLambdaClient.resolvingTo(
+                new AwsLambdaInvokeResponse(new byte[0], null, "req-event-current-limit"));
+        final LambdaFunctionInvoker invoker = new LambdaFunctionInvoker(client, LambdaInvocationType.EVENT, null);
+        final InvokeResult result = invoker.invoke(REF, payloadOfSize(256 * 1024 + 1)).block();
+        assertEquals(DispatchState.ACCEPTED, result.getState());
         assertEquals(1, client.invokeCallCount());
     }
 
