@@ -11,7 +11,7 @@
   "summary": {
     "deferred-unsupported": 5,
     "generated-only": 1,
-    "internal-implementation": 10,
+    "internal-implementation": 12,
     "supported-public": 49
   },
   "artifacts": [
@@ -568,6 +568,29 @@
     "version": "2.0.0-SNAPSHOT"
    },
    {
+    "artifact_id": "appbase-client-cloud-aws-lambda",
+    "backend": null,
+    "doc_issue": 1404,
+    "docs_destination": null,
+    "entry_points": null,
+    "evidence": "P02-E02 N02 (Appbase#3073 / #3382): first checkpoint only -- LambdaFunctionInvoker's core dispatch-mapping engine against an injected AwsLambdaClient seam, not yet the real AWS SDK adapter, DI/configuration wiring, or a stacktest/IT suite. Held internal-implementation until N02 completes and a supported-public classification is recorded with that evidence, the same posture appbase-client-cloud-serverless-invoke (N01) records below.",
+    "exported_by_bom": false,
+    "family": "client",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-client-cloud-aws-lambda",
+    "limitations": null,
+    "module_group": "cloud",
+    "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-aws/appbase-client-cloud-aws-lambda",
+    "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-aws/appbase-client-cloud-aws-lambda",
+    "packages": [
+      {"basis": "artifact", "classification": "implementation-detail", "package": "com.viveworks.appbase.client.cloud.aws.lambda", "public_members": 26, "public_type_count": 9, "reason": "artifact is internal-implementation", "undocumented_members": 14, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "internal-implementation",
+    "type": "maven-jar",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
     "artifact_id": "appbase-client-cloud-aws-s3",
     "backend": "YAML S3 configuration; needs an S3 endpoint (AWS, or an S3-compatible local store) and credentials",
     "doc_issue": 1404,
@@ -619,6 +642,29 @@
     ],
     "reactor_profile": null,
     "support": "supported-public",
+    "type": "maven-jar",
+    "version": "2.0.0-SNAPSHOT"
+   },
+   {
+    "artifact_id": "appbase-client-cloud-serverless-invoke",
+    "backend": null,
+    "doc_issue": 1404,
+    "docs_destination": null,
+    "entry_points": null,
+    "evidence": "P02-E02 N01 (Appbase#3073 / #3380): initial provider-neutral invocation models (FunctionRef, Payload, DispatchState/InvokeResult, FunctionInvoker contract). Mid-epic — N02-N05 (Lambda/Cloud Functions/Azure Functions leaves, cross-provider conformance, close gates) are not yet landed, and no Release-1.0.0 baseline section or owner support ruling exists yet for this capability. Held internal-implementation until the epic completes and a supported-public classification is recorded with that evidence.",
+    "exported_by_bom": false,
+    "family": "client",
+    "group_id": "com.viveworks.appbase",
+    "id": "com.viveworks.appbase:appbase-client-cloud-serverless-invoke",
+    "limitations": null,
+    "module_group": "cloud",
+    "module_path": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-serverless-invoke",
+    "owning_module": "appbase-java/appbase-client/appbase-client-cloud/appbase-client-cloud-serverless-invoke",
+    "packages": [
+      {"basis": "artifact", "classification": "implementation-detail", "package": "com.viveworks.appbase.client.cloud.serverless.invoke", "public_members": 36, "public_type_count": 9, "reason": "artifact is internal-implementation", "undocumented_members": 9, "undocumented_types": 0}
+    ],
+    "reactor_profile": null,
+    "support": "internal-implementation",
     "type": "maven-jar",
     "version": "2.0.0-SNAPSHOT"
    },
