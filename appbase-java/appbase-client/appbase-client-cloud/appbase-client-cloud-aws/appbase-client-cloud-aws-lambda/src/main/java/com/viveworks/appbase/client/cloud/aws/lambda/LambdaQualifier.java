@@ -62,6 +62,7 @@ public final class LambdaQualifier {
      *
      * @param version the version number, e.g. {@code "3"}
      * @return a new {@link LambdaQualifier} of {@link Kind#VERSION}
+     * @throws IllegalArgumentException if the version is not a numbered version
      */
     public static LambdaQualifier version(final String version) {
         if (version == null || !VERSION_PATTERN.matcher(version).matches()) {
@@ -76,10 +77,12 @@ public final class LambdaQualifier {
      *
      * @param aliasName the alias name, e.g. {@code "PROD"}
      * @return a new {@link LambdaQualifier} of {@link Kind#ALIAS}
+     * @throws IllegalArgumentException if the alias is invalid or all numeric
      */
     public static LambdaQualifier alias(final String aliasName) {
         if (aliasName == null || !ALIAS_PATTERN.matcher(aliasName).matches() ||
-                NUMERIC_PATTERN.matcher(aliasName).matches()) {
+                NUMERIC_PATTERN.matcher(aliasName).matches())
+        {
             throw new IllegalArgumentException("Lambda alias must be 1-128 AWS alias characters and not all numeric");
         }
         return new LambdaQualifier(Kind.ALIAS, aliasName);
